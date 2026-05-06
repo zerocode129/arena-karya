@@ -1,0 +1,64 @@
+.why {
+  padding: 80px 20px;
+  text-align: center;
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 50px;
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  align-items: center;
+}
+
+/* CARD */
+.card {
+  width: 80%;
+  max-width: 800px;
+  border: 2px solid #1A73E8;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  position: relative;
+  background: white;
+}
+
+/* ICON (di atas kotak biru) */
+.iconWrapper {
+  position: absolute;
+  left: 60px;
+  top: -25px;
+  background: white;
+  padding: 5px;
+}
+
+/* BLUE BOX */
+.blueBox {
+  width: 100px;
+  height: 100px;
+  background: #1A73E8;
+  border-radius: 20px 0 0 20px;
+}
+
+/* TEXT */
+.text {
+  margin-left: 20px;
+  text-align: left;
+}
+
+.text h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.text p {
+  font-size: 14px;
+  color: #555;
+}

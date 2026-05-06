@@ -1,7 +1,15 @@
+import Hero from "@/components/sections/Hero";
+import About from "@/components/sections/About";
+import Roles from "@/components/sections/Roles";
+import Why from "@/components/sections/Why";
+
 export default function HomePage() {
   return (
     <main>
-      <div className="text-xl font-semibold text-center">Halaman Beranda</div>
+      <Hero />
+      <About />
+      <Roles />
+      <Why />
     </main>
   );
 }

@@ -1,0 +1,23 @@
+.about {
+  display: flex;
+  align-items: center;
+  padding: 80px;
+  gap: 40px;
+}
+
+.aboutLeft {
+  flex: 1;
+}
+
+.aboutRight {
+  flex: 1;
+  background: #1A73E8;
+  color: white;
+  padding: 40px;
+  transform: skewX(-10deg);
+}
+
+.aboutRight h2,
+.aboutRight p {
+  transform: skewX(10deg);
+}
