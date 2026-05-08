@@ -17,7 +17,7 @@ const plex = IBM_Plex_Sans({
 
 export const metadata: Metadata = {
   title: "Arena Karya",
-  description: "Platform manajemen kompetisi",
+  description: "Platform Manajemen Kompetisi",
 };
 
 export default function RootLayout({
