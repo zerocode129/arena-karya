@@ -1,37 +1,33 @@
-import Image from "next/image";
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export default function Navbar() {
+  const pathname = usePathname();
+
+  const navClass = (href: string) =>
+    pathname === href
+      ? "border-b-2 border-[#1A73E8] pb-2 font-semibold text-[#1A73E8]"
+      : "text-gray-500 hover:text-[#1A73E8]";
+
   return (
-    <header className="fixed top-0 left-0 w-full z-50 bg-background shadow-sm">
-      <div className="max-w-7xl mx-auto flex items-center justify-between px-4 py-3">
-        
-        {/* Logo */}
-        <div className="flex items-center gap-2">
-          <Image src="/logo/arka_blue.png" alt="ARKA" width={85} height={20} />
+    <header className="fixed top-0 w-full bg-[#F4F4F4] shadow-sm">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <img src="/logo/arka_blue.png" className="w-20" />
+
+        <div className="flex gap-8">
+          <Link href="/" className={navClass("/")}>Beranda</Link>
+          <Link href="/paket" className={navClass("/paket")}>Paket</Link>
+          <Link href="/event" className={navClass("/event")}>Event</Link>
+          <Link href="/kontak" className={navClass("/kontak")}>Kontak</Link>
         </div>
 
-        {/* Navigation */}
-        <nav className="hidden md:flex gap-8 font-inter text-sm">
-          <Link href="/" className="text-primary font-medium">Beranda</Link>
-          <Link href="/event" className="text-gray-600 hover:text-primary">Event</Link>
-          <Link href="/paket" className="text-gray-600 hover:text-primary">Paket</Link>
-          <Link href="/kontak" className="text-gray-600 hover:text-primary">Kontak</Link>
-        </nav>
-
-        {/* Auth Buttons */}
-        <div className="flex items-center gap-4 font-inter">
-          <Link href="/login" className="text-primary text-sm">
-            Login
-          </Link>
-          <Link
-            href="/register"
-            className="bg-primary text-white px-4 py-2 rounded-md text-sm hover:bg-primary-hover"
-          >
-            Register
-          </Link>
+        <div className="flex gap-4">
+          <Link href="/login" className="text-[#1A73E8]">Login</Link>
+          <Link href="/register" className="bg-[#1A73E8] text-white px-4 py-2 rounded-lg">Register</Link>
         </div>
-      </div>
+      </nav>
     </header>
   );
 }
