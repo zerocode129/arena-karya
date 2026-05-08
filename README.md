@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Supabase CLI
 
 [![Coverage Status](https://coveralls.io/repos/github/supabase/cli/badge.svg?branch=develop)](https://coveralls.io/github/supabase/cli?branch=develop) [![Bitbucket Pipelines](https://img.shields.io/bitbucket/pipelines/supabase-cli/setup-cli/master?style=flat-square&label=Bitbucket%20Canary)](https://bitbucket.org/supabase-cli/setup-cli/pipelines) [![Gitlab Pipeline Status](https://img.shields.io/gitlab/pipeline-status/sweatybridge%2Fsetup-cli?label=Gitlab%20Canary)
@@ -175,3 +176,101 @@ To run from source:
 # Go >= 1.22
 go run . help
 ```
+=======
+# Arena Karya 🎨
+
+Project web berbasis **Next.js** untuk platform Arena Karya.
+
+---
+
+## 🚀 Cara Menjalankan Project
+
+Ikuti langkah berikut setelah clone repository ini:
+
+### 1. Clone Repository
+
+```bash
+git clone https://github.com/username/arena-karya.git
+cd arena-karya
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+> ⚠️ Penting: Folder `node_modules` tidak ikut ke Git, jadi wajib install dulu.
+
+### 3. Jalankan Development Server
+
+```bash
+npm run dev
+```
+
+Buka di browser:
+
+```
+http://localhost:3000
+```
+
+---
+
+## 🧠 Catatan Penting
+
+* Jika muncul error:
+
+  ```
+  next: not found
+  ```
+
+  artinya dependencies belum di-install. Jalankan:
+
+  ```bash
+  npm install
+  ```
+
+* Jika masih error, coba:
+
+  ```bash
+  rm -rf node_modules package-lock.json
+  npm install
+  ```
+
+---
+
+## ⚙️ Tech Stack
+
+* Next.js
+* React
+* TypeScript
+
+---
+
+## 📁 Struktur Project
+
+```
+app/
+ ├── layout.tsx
+ ├── page.tsx
+ └── globals.css
+```
+
+---
+
+## 👨‍💻 Developer
+
+* Your Name
+
+---
+
+## 📌 Notes
+
+Project ini dibuat menggunakan:
+
+```bash
+npx create-next-app
+```
+
+---
+>>>>>>> 4587bae1bf84b4125bc767a2c4d40b26d218a7c8
