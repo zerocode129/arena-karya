@@ -1,106 +1,169 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
-import { User, Users, GraduationCap, Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { useRouter } from 'next/navigation';
+import { Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const router = useRouter();
+
+  const handleLogin = async () => {
+    setMessage('Loading...')
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+
+     if (error) {
+      setMessage(error.message)
+      return
+    }
+
+    const user = data.user
+
+    const { data: profile, error: errProfile } = await supabase
+        .from('profiles')
+        .select('role_id')
+        .eq('id', user.id)
+        .single()
+
+    if (errProfile || !profile) {
+      setMessage('Profile Tidak Ditemukan')
+      return
+    }
+    setMessage(`Login success | role_id: ${profile.role_id}`)
+
+    switch (profile.role_id) {
+      case 1:
+        router.push('/dashboard/admin')
+        break
+      case 2:
+        router.push('/dashboard/penyelenggara')
+        break
+      case 3:
+        router.push('/dashboard/juri')
+        break
+      case 4:
+        router.push('/dashboard/peserta')
+        break
+      default:
+        setMessage('Role tidak valid')
+    }
+  } 
+  
 
   return (
-    <div className="min-h-screen flex bg-white">
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-6">
       
-      {/* SISI KIRI - Gambar (40%) */}
-      <div className="hidden lg:flex w-[45%] p-5"> 
-        <div className="relative w-full h-full">
-          <Image
-            src="/bg-login.png" // Pastikan gambar ini tersedia
-            alt="Background"
-            fill
-            className="object-cover rounded-[24px]"
-            priority
-          />
-        </div>
-      </div>
-
-      {/* SISI KANAN - Form (60%) */}
-      <div className="w-full lg:w-[55%] flex flex-col px-8 lg:px-20 py-12 justify-center">
+      {/* CONTAINER TENGAH */}
+      <div className="w-full max-w-6xl bg-white rounded-2xl shadow-lg flex overflow-hidden">
         
-        {/* Kontainer Utama Form - Kita batasi lebarnya agar tidak terlalu melar ke kanan */}
-        <div className="w-full max-w-xl">
-          
-          {/* LOGO - Rata Kiri */}
-          <div className="mb-6">
+        {/* KIRI */}
+        <div className="hidden lg:flex w-[45%] p-5">
+          <div className="relative w-full h-full">
             <Image
-              src="/logo.png" // Pastikan logo Arena Karya kamu sesuai
-              alt="Logo Arena Karya"
-              width={240}
-              height={150}
-              className="object-contain"
+              src="/bg-login.png"
+              alt="Background"
+              fill
+              className="object-cover rounded-xl"
             />
           </div>
+        </div>
 
-          {/* TITLE & SUBTITLE */}
-          <div className="mb-8 text-left">
-            <h1 className="text-[30px] font-bold text-[#2A2A2A] leading-tight">
-              Selamat Datang
-            </h1>
-            <p className="text-[14px] text-gray-500">
-              Daftar dan mulai perjalanan Anda
-            </p>
-          </div>
-
-          {/* INPUT FIELDS */}
-          <div className="space-y-8">
-            <div className="space-y-2">
-              <label className="block text-[14px] font-medium text-gray-600">Email</label>
-              <input
-                type="email"
-                placeholder="Masukkan email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8] transition-all"
+        {/* KANAN */}
+        <div className="w-full lg:w-[55%] flex flex-col px-8 lg:px-16 py-10 justify-center">
+          
+          <div className="w-full max-w-md mx-auto">
+            
+            {/* LOGO */}
+            <div className="mb-6">
+              <Image
+                src="/logo.png"
+                alt="Logo"
+                width={200}
+                height={100}
               />
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-[14px] font-medium text-gray-600">Password</label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Masukkan password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8] transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"
-                >
-                  {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
-                </button>
-              </div>
+            {/* TITLE */}
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-[#2A2A2A]">
+                Selamat Datang
+              </h1>
+              <p className="text-sm text-gray-500">
+                Masuk ke akun Anda
+              </p>
             </div>
-          </div>
 
-          {/* LOGIN BUTTON & FOOTER */}
-          <div className="mt-20 space-y-4">
-            <button className="w-full bg-[#1A73E8] hover:bg-[#1557B0] text-white py-2 rounded-lg font-bold text-[16px] transition-all shadow-lg shadow-blue-100">
-              Masuk
-            </button>
-            <p className="text-center text-[13px] text-gray-500">
-              Belum Punya Akun?{" "}
-              <span className="text-[#1A73E8] font-bold cursor-pointer hover:underline">
-                Daftar Sekarang
-              </span>
-            </p>
+            {/* INPUT */}
+            <div className="space-y-6">
+              
+              <div>
+                <label className="text-sm text-gray-600">Email</label>
+                <input
+                  type="email"
+                  placeholder="Masukkan email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full mt-1 border rounded-lg px-4 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm text-gray-600">Password</label>
+                <div className="relative mt-1">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Masukkan password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full border rounded-lg px-4 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                  >
+                    {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
+                  </button>
+                </div>
+              </div>
+
+            </div>
+
+            {/* BUTTON */}
+            <div className="mt-10 space-y-3">
+              <button
+                onClick={handleLogin}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-semibold"
+              >
+                Masuk
+              </button>
+
+              {message && (
+                <p className="text-center text-sm text-gray-600">
+                  {message}
+                </p>
+              )}
+
+              <p className="text-center text-sm text-gray-500">
+                Belum punya akun?{" "}
+                <Link href="/register" className="text-blue-600 font-semibold cursor-pointer">
+                  Daftar
+                </Link>
+              </p>
+            </div>
+
           </div>
-          
         </div>
       </div>
     </div>
-  );
+  )
 }
