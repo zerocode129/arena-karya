@@ -14,7 +14,7 @@ export default function ContactPage() {
   };
   return (
     <main>
-      <section className="mx-auto max-w-6xl mt-10">
+      <section className="mx-auto max-w-6xl mt-28">
         <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2">
           <div>
             <h1 className="text-5xl font-bold text-[#222]">Hubungi Kami</h1>
@@ -75,7 +75,7 @@ export default function ContactPage() {
             rel="noopener noreferrer"
             className="block rounded-md border border-[#1A73E8] bg-white p-8 text-center shadow-md transition hover:-translate-y-1 hover:shadow-xl"
           >
-            <img src="/logo/whatsapp.png" className="mx-auto mb-4 w-20" />
+            <img src="/icons/whatsapp.png" className="mx-auto mb-4 w-20" />
             <h3 className="text-2xl font-bold">WhatsApp</h3>
             <p className="mt-3 text-sm text-gray-600">+62 813-2887-2526</p>
           </a>
@@ -86,7 +86,7 @@ export default function ContactPage() {
             rel="noopener noreferrer"
             className="block rounded-md border border-[#1A73E8] bg-white p-8 text-center shadow-md transition hover:-translate-y-1 hover:shadow-xl"
           >
-            <img src="/logo/email.png" className="mx-auto mb-4 w-20" />
+            <img src="/icons/email.png" className="mx-auto mb-4 w-20" />
             <h3 className="text-2xl font-bold">Email</h3>
             <p className="mt-3 text-sm text-gray-600">arenakarya.cs@gmail.com</p>
           </a>
@@ -97,7 +97,7 @@ export default function ContactPage() {
             rel="noopener noreferrer"
             className="block rounded-md border border-[#1A73E8] bg-white p-8 text-center shadow-md transition hover:-translate-y-1 hover:shadow-xl"
           >
-            <img src="/logo/location.png" className="mx-auto mb-4 w-20" />
+            <img src="/icons/location.png" className="mx-auto mb-4 w-20" />
             <h3 className="text-2xl font-bold">Alamat</h3>
             <p className="mt-3 text-sm text-gray-600">
               Jl. Prof. Soedarto, Tembalang, Semarang

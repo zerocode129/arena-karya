@@ -1,18 +1,24 @@
 'use client'
 
-import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from 'next/navigation';
 import { User, Users, GraduationCap, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 export default function RegisterPage() {
+  // ROUTE
+  const router = useRouter();
+
   // STATE GLOBAL & AUTH
-  const [role, setRole] = useState("peserta"); // Default role
+  const [role, setRole] = useState("penyelenggara");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -29,9 +35,8 @@ export default function RegisterPage() {
   const [speciality, setSpeciality] = useState("");
   const [lastEducation, setLastEducation] = useState("");
   const [institution, setInstitution] = useState("");
-  const [phone, setPhone] = useState(""); // Dipakai juri & peserta
-  const [frontTitle, setFrontTitle] = useState("");
-  const [backTitle, setBackTitle] = useState("");
+  const [prefix, setPrefix] = useState("");
+  const [suffix, setSuffix] = useState("");
 
   // STATE KHUSUS PESERTA
   const [birthPlace, setBirthPlace] = useState("");
@@ -49,17 +54,18 @@ export default function RegisterPage() {
 
     if (!role) return alert("Pilih role terlebih dahulu!");
     if (!email || !password) return alert("Email dan Password wajib diisi!");
-    if (password !== confirmPassword) return alert("Password dan Konfirmasi Password tidak sama!");
+    if (password !== confirmPassword) return alert("Password dan Konfirmasi Password tidak sama!");    
 
     try {
-      // 1. Buat User di Auth Supabase
+      // Buat User di Auth Supabase
       const { data, error: authError } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             role: role,
-            full_name: fullName,
+            username: username,
+            phone: phone,
           }
         }
       });
@@ -67,96 +73,118 @@ export default function RegisterPage() {
       if (authError) throw authError;
       if (!data.user) throw new Error("User gagal dibuat. Cek konfigurasi Supabase.");
 
-      const user = data.user;
+      // Auto Login
+      const { error: loginError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
 
-      // 2. Insert ke tabel berdasarkan Role
+      if (loginError) throw loginError
+
+      // Ambil user dari session
+      const {
+        data: { user }
+      } = await supabase.auth.getUser()
+
+      if (!user) throw new Error("User session tidak ditemukan")
+
+      // Insert ke tabel berdasarkan Role
       if (role === "penyelenggara") {
-        const { error: dbError } = await supabase.from("organizers").insert({
-          user_id: user.id,
-          full_name: fullName,
-          organization_name: orgName,
-          organization_description: orgDesc,
-          pic_name: picName,
-          pic_phone: picPhone,
-          website: website,
-          address: orgAddress,
+        // Validasi Data
+        if (!orgName || !picName || !picPhone) {
+          return alert("Nama Organisasi, Nama PIC, dan No PIC wajib diisi!");
+        }
+        const { error: rpcError } = await supabase.rpc('register_organizer', {
+          o_org_name: orgName,
+          o_org_desc: orgDesc,
+          o_pic_name: picName,
+          o_pic_phone: picPhone,
+          o_addr: orgAddress,
+          o_web: website
         });
-        if (dbError) throw dbError;
+        if (rpcError) throw new Error(`Gagal menyimpan data penyelenggara: ${rpcError.message}`);
       } 
       
       else if (role === "juri") {
-        const { error: dbError } = await supabase.from("judges").insert({
-          user_id: user.id,
-          full_name: fullName,
-          bio: bio,
-          speciality: speciality,
-          last_education: lastEducation,
-          institution: institution,
-          phone: phone,
-          front_title: frontTitle,
-          back_title: backTitle,
+        // Validasi Data
+        if (!institution || !lastEducation) {
+          return alert("Institusi dan Pendidikan Terakhir wajib diisi!");
+        }
+        const { error: rpcError } = await supabase.rpc('register_judge', {
+          j_bio: bio,
+          j_speciality: speciality,
+          j_institution: institution,
+          j_last_education: lastEducation ?? null,
+          j_prefix: prefix,
+          j_suffix: suffix
         });
-        if (dbError) throw dbError;
-      } 
+        
+        if (rpcError) throw new Error(`Gagal menyimpan data juri: ${rpcError.message}`);
+      }
       
       else if (role === "peserta") {
-        const { error: dbError } = await supabase.from("participants").insert({
-          user_id: user.id,
-          full_name: fullName,
-          birth_place: birthPlace,
-          birth_date: birthDate,
-          education_level: educationLevel,
-          school_name: schoolName,
-          phone: phone,
-          province: province,
-          city: city,
-          district: district,
-          address: schoolAddress,
+         // Validasi Data
+        if (!educationLevel) {
+          return alert("Pilih jenjang pendidikan terlebih dahulu!");
+        }
+        const { error: rpcError } = await supabase.rpc('register_participant', {
+          p_city: birthPlace,
+          p_birth_date: birthDate ?? null,
+          p_edu_level: educationLevel ?? null,
+          p_school: schoolName,
+          p_prov: province,
+          p_reg: city,
+          p_dist: district,
+          p_addr: schoolAddress
         });
-        if (dbError) throw dbError;
+        
+        if (rpcError) throw new Error(`Gagal menyimpan data peserta: ${rpcError.message}`);
       }
+      alert("Register berhasil!");
 
-      alert("Register berhasil! Silakan cek database/email Anda.");
+      // REDIRECT KE DASHBOARD SESUAI ROLE DAN ID
+      router.push('/' + role + '/home')
+      
+      // REDIRECT KE VERIFIKASI EMAIL
+      // router.push('/verify-email-notice');
       
     } catch (error) {
       console.error("Error Registrasi:", error);
-      alert(`Gagal mendaftar: ${error.message}`);
+      alert(error.message || "Terjadi kesalahan sistem saat mendaftar");
     }
   };
 
   return (
-    <div className="min-h-screen flex bg-white">
-      {/* SISI KIRI - Gambar */}
-      <div className="hidden lg:flex w-[45%] p-5"> 
-        <div className="relative w-full h-full">
+    <div className="flex min-h-screen w-full bg-white overflow-hidden">      {/* SISI KIRI - Gambar */}
+      {/* SISI KIRI - Gambar Full */}
+      <div className="hidden lg:block lg:w-1/2 relative">
           <Image
             src="/bg-login.png" 
             alt="Background"
             fill
-            className="object-cover rounded-[24px]"
+            className="object-cover"
             priority
           />
-        </div>
       </div>
 
-      {/* SISI KANAN - Form */}
-      <div className="w-full lg:w-[55%] flex flex-col px-8 lg:px-20 py-12 justify-center max-h-screen overflow-y-auto">
-        <div className="w-full max-w-xl mx-auto">
+      {/* SISI KANAN - Form Scrollable */}
+      <div className="w-full lg:w-1/2 flex flex-col justify-center p-8 md:p-16 lg:p-24 overflow-y-auto">
+        <div className="w-full max-w-md mx-auto py-10">
           
           {/* LOGO */}
-          <div className="mb-6 mt-10 lg:mt-0">
+          <div className="mb-8">
             <Image
               src="/logo.png"
               alt="Logo Arena Karya"
-              width={240}
-              height={150}
+              width={220}
+              height={100}
               className="object-contain"
             />
           </div>
 
           {/* TITLE */}
-          <div className="mb-8 text-left">
-            <h1 className="text-[30px] font-bold text-[#2A2A2A] leading-tight">
+          <div className="mb-8">
+            <h1 className="text-[32px] font-bold text-[#2A2A2A] leading-tight">
               Selamat Datang
             </h1>
             <p className="text-[14px] text-gray-500">
@@ -165,11 +193,11 @@ export default function RegisterPage() {
           </div>
 
           {/* ROLE SELECTOR */}
-          <div className="flex gap-4 mb-10 w-full">
+          <div className="flex gap-3 mb-8 w-full">
             {[
-              { id: "penyelenggara", label: "Penyelenggara", icon: <User size={18} /> },
-              { id: "juri", label: "Juri", icon: <Users size={18} /> },
-              { id: "peserta", label: "Peserta", icon: <GraduationCap size={18} /> },
+              { id: "penyelenggara", label: "Penyelenggara", icon: <User size={16} /> },
+              { id: "juri", label: "Juri", icon: <Users size={16} /> },
+              { id: "peserta", label: "Peserta", icon: <GraduationCap size={16} /> },
             ].map((item) => (
               <button
                 key={item.id}
@@ -196,8 +224,8 @@ export default function RegisterPage() {
               <label className="text-[13px] font-medium text-gray-600">Nama Lengkap</label>
               <input
                 type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 placeholder="Masukkan nama lengkap"
                 className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]"
                 required
@@ -263,9 +291,11 @@ export default function RegisterPage() {
                     <div className="relative">
                       <select value={lastEducation} onChange={(e) => setLastEducation(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none appearance-none bg-white focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]">
                         <option value="">Pilih salah satu</option>
-                        <option value="S1">S1</option>
-                        <option value="S2">S2</option>
-                        <option value="S3">S3</option>
+                        <option value="diploma">D3</option>
+                        <option value="bachelor">S1</option>
+                        <option value="magister">S2</option>
+                        <option value="doctor">S3</option>
+                        <option value="professor">Profesor</option>
                       </select>
                       <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                     </div>
@@ -288,11 +318,11 @@ export default function RegisterPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Gelar Depan</label>
-                    <input type="text" value={frontTitle} onChange={(e) => setFrontTitle(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={prefix} onChange={(e) => setPrefix(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Gelar Belakang</label>
-                    <input type="text" value={backTitle} onChange={(e) => setBackTitle(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={suffix} onChange={(e) => setSuffix(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
               </>
@@ -319,8 +349,10 @@ export default function RegisterPage() {
                     <div className="relative">
                       <select value={educationLevel} onChange={(e) => setEducationLevel(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none appearance-none bg-white focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]">
                         <option value="">Pilih salah satu</option>
-                        <option value="SMA">SMA/SMK</option>
-                        <option value="S1">S1/Diploma</option>
+                        <option value="elementary_school">SD/MI</option>
+                        <option value="middle_school">SMP/MTs</option>
+                        <option value="high_school">SMA/SMK</option>
+                        <option value="college">Perguruan Tinggi</option>
                       </select>
                       <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                     </div>
@@ -346,7 +378,7 @@ export default function RegisterPage() {
                     <input type="text" value={province} onChange={(e) => setProvince(e.target.value)} placeholder="Provinsi" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[13px] font-medium text-gray-600">Kota/Kabupaten</label>
+                    <label className="text-[13px] font-medium text-gray-600">Kota/Kabupaten (Sekolah)</label>
                     <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Kota/Kabupaten" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
@@ -401,10 +433,17 @@ export default function RegisterPage() {
             <div className="mt-10 pt-4">
               <button 
                 type="submit" 
-                className="w-full bg-[#1A73E8] hover:bg-[#1557B0] text-white py-2 rounded-lg font-bold text-[16px] transition-all shadow-lg shadow-blue-100"
+                className="w-full bg-[#1A73E8] hover:bg-[#1557B0] text-white py-2.5 rounded-lg font-bold text-[16px] transition-all shadow-lg shadow-blue-100"
               >
                 Daftar
               </button>
+
+              <p className="text-center text-[14px] text-gray-500 mt-4">
+                Sudah punya akun?{" "}
+                <Link href="/login" className="text-blue-600 font-semibold cursor-pointer">
+                  Masuk
+                </Link>
+              </p>
             </div>
 
           </form>

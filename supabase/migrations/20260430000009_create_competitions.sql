@@ -13,5 +13,6 @@ CREATE TABLE competitions (
   price            DECIMAL(12,2) DEFAULT 0,
   status           competition_status_enum DEFAULT 'draft',
   created_at       TIMESTAMP DEFAULT now(),
+  published_at     DATE,
   updated_at       TIMESTAMP
 );

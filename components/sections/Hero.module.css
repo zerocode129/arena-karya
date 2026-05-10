@@ -1,3 +1,11 @@
+html {
+  scroll-behavior: smooth;
+}
+
+#roles {
+  scroll-padding-top: 100px;
+}
+
 .hero {
   position: relative;
   height: 100vh;
@@ -23,23 +31,22 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 80px;
   width: 100%;
 }
 
 .heroText {
-  max-width: 520px;
+  max-width: 550px;
 }
 
 .heroText h1 {
-  font-size: 40px;
+  font-size: 42px;
   font-weight: 700;
   margin-bottom: 16px;
 }
 
 .heroText p {
-  font-size: 16px;
-  color: #555;
+  font-size: 18px;
+  color: #474747;
   margin-bottom: 24px;
 }
 

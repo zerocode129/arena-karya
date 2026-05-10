@@ -1,7 +1,7 @@
 export default function Footer() {
   return (
     <footer className="bg-[#1A73E8] text-white px-10 py-12 mt-20">
-      <div className="max-w-6xl mx-auto grid md:grid-cols-5 gap-10">  
+      <div className="mx-auto max-w-6xl px-6 grid md:grid-cols-5 gap-10">  
 
         <div>
           <img src="/logo/arena_karya_white.png" className="w-40 mb-4" />

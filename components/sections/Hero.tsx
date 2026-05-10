@@ -1,5 +1,6 @@
 import styles from "./Hero.module.css";
 import Image from "next/image";
+import Link from "next/link";
 
 export default function Hero() {
   return (
@@ -15,34 +16,36 @@ export default function Hero() {
       </div>
 
       {/* Content */}
-      <div className={styles.heroContent}>
-        <div className={styles.heroText}>
-          <h1>Satu Platform untuk Semua Kebutuhan Kompetisi</h1>
+      <div className="mx-auto max-w-6xl px-6 relative z-1 w-full">
+        <div className={styles.heroContent}>
+          <div className={styles.heroText}>
+            <h1>Satu Platform untuk Semua Kebutuhan Kompetisi</h1>
 
-          <p>
-            Platform digital terpadu untuk digitalisasi proses pendaftaran dan
-            penjurian. Skalakan event Anda dengan sistem paket yang fleksibel dan
-            transparan.
-          </p>
+            <p>
+              Platform digital terpadu untuk digitalisasi proses pendaftaran dan
+              penjurian. Skalakan event Anda dengan sistem paket yang fleksibel dan
+              transparan.
+            </p>
 
-          <div className={styles.heroButtons}>
-            <button className={styles.btnPrimary}>
-              Mulai Sekarang
-            </button>
+            <div className={styles.heroButtons}>
+              <Link href="/register" className={styles.btnPrimary}>
+                Mulai Sekarang
+              </Link>
 
-            <button className={styles.btnOutline}>
-              Lihat Cara Kerja ↗
-            </button>
+              <a href="#roles" className={styles.btnOutline}>
+                Lihat Cara Kerja ↗
+              </a>
+            </div>
           </div>
-        </div>
 
-        <div className={styles.heroImage}>
-          <Image
-            src="/images/vector1_landing.png"
-            alt="vector"
-            width={420}
-            height={320}
-          />
+          <div className={styles.heroImage}>
+            <Image
+              src="/images/decor_hero.png"
+              alt="vector"
+              width={470}
+              height={470}
+            />
+          </div>
         </div>
       </div>
     </section>
