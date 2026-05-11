@@ -31,7 +31,7 @@ export default function RootLayout({
       className={`${inter.variable} ${plex.variable}`}
     >
       <body className="flex flex-col min-h-screen">
-        
+
         {/* Navbar */}
         <Navbar />
 
