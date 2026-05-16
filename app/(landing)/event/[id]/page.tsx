@@ -63,6 +63,14 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     return acc;
   }, {});
 
+  // Dapatkan Public URL untuk file Juknis
+  const { data: guidebookData } = supabase
+    .storage
+    .from('events')
+    .getPublicUrl(`guidebooks/${event.event_guidebook}`);
+
+  const juknisUrl = event.event_guidebook ? guidebookData.publicUrl : '#';
+
   return (
     <main className="min-h-screen pb-20 pt-20">
       <div className="max-w-6xl mx-auto px-4 pt-8">
@@ -131,12 +139,16 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               
               {/* Link Juknis */}
               <a 
-                href={event.event_guidebook_url || ''} 
+                href={juknisUrl} 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="w-full bg-[#fbbc05] hover:bg-[#e0a800] text-white text-center font-bold py-3.5 rounded-xl shadow-sm transition-colors"
+                className={`w-full text-white text-center font-bold py-3.5 rounded-xl shadow-sm transition-colors block ${
+                  event.event_guidebook 
+                    ? 'bg-[#fbbc05] hover:bg-[#e0a800]' 
+                    : 'bg-gray-400 cursor-not-allowed pointer-events-none'
+                }`}
               >
-                Lihat Petunjuk Teknis
+                {event.event_guidebook ? 'Lihat Petunjuk Teknis' : 'Juknis Belum Tersedia'}
               </a>
             </div>
           </div>
