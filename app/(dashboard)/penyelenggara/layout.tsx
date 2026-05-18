@@ -5,16 +5,16 @@ import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { Home, CreditCard, Calendar, Users, User, UserSearch, Menu } from "lucide-react";
 
-export default function PenyelenggaraLayout({ children }: { children: React.ReactNode }) {
+export default function OrganizerLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
 
     const menuItems = [
-        { icon: <Home size={24} />, path: "/penyelenggara/dashboard" },
+        { icon: <Home size={24} />, path: "/penyelenggara/beranda" },
         { icon: <CreditCard size={24} />, path: "/penyelenggara/paket" },
         { icon: <Calendar size={24} />, path: "/penyelenggara/event" },
         { icon: <UserSearch size={24} />, path: "/penyelenggara/peserta" },
         { icon: <Users size={24} />, path: "/penyelenggara/settings" },
-        { icon: <User size={24} />, path: "/profile" },
+        { icon: <User size={24} />, path: "/penyelenggara/profile" },
     ];
 
     return (
