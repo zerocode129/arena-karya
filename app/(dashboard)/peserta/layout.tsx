@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Home, Flag, History, Trophy, User, ChevronRight } from "lucide-react";
 import React from "react";
+import ProfileDropdown from "@/components/layout/ProfileDropdown";
 
 export default function ParticipantLayout({
   children,
@@ -109,16 +110,7 @@ export default function ParticipantLayout({
                 )}
               </div>
 
-              {/* Bagian Kanan Header (Foto Profil) */}
-              <div className="w-12 h-12 rounded-full overflow-hidden border border-gray-200 shrink-0 relative">
-                <Image
-                  src="/images/default-avatar.png"
-                  alt="Profile"
-                  width={50}
-                  height={50}
-                  className="object-cover w-full h-full"
-                />
-              </div>
+              <ProfileDropdown name="Alif Octavius" />
             </header>
 
             {/* ================= KONTEN HALAMAN ================= */}
