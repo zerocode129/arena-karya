@@ -1,0 +1,97 @@
+"use client";
+
+import { useState } from "react";
+import { supabase } from "@/lib/supabase";
+import Image from "next/image";
+import Link from "next/link";
+
+export default function ForgotPassword() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) setMessage(`Gagal: ${error.message}`);
+      else setMessage("Berhasil! Cek email kamu untuk link reset.");
+    } catch (err) {
+      setMessage("Terjadi kesalahan sistem.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen w-full bg-white overflow-hidden">
+      {/* SISI KIRI - Gambar Full */}
+      <div className="hidden lg:block lg:w-1/2 relative">
+        <Image
+          src="/images/alea_ecta_est.png"
+          alt="Background"
+          fill
+          className="object-cover"
+          priority
+        />
+      </div>
+
+      {/* KANAN: Form Lupa Password (Setengah Layar) */}
+      <div className="flex w-full md:w-1/2 items-center justify-center p-8 md:p-12">
+        <div className="w-full max-w-md">
+          <div className="mb-8">
+            <img 
+              src="/images/arena-karya.png" 
+              alt="Logo Arena Karya" 
+              className="h-24 w-auto object-contain mx-auto md:mx-0" 
+            />
+          </div>
+
+          <h1 className="mb-2 text-3xl font-bold text-gray-900">
+            Lupa Kata Sandi
+          </h1>
+          <p className="mb-8 text-sm text-gray-600">
+            Masukkan email Anda untuk mengatur ulang kata sandi
+          </p>
+
+          <form onSubmit={handleReset} className="space-y-6">
+            <div className="space-y-1.5"> 
+              <label htmlFor="email" className="text-[13px] font-medium text-gray-600 block">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Masukkan Email Anda"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8] transition-all"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-lg bg-[#3B82F6] py-2.5 text-[14px] font-bold text-white transition-colors hover:bg-blue-600 disabled:opacity-70"
+            >
+              {loading ? "Memproses..." : "Kirim Tautan Reset"}
+            </button>
+          </form>
+
+          {message && (
+            <p className={`mt-4 text-[13px] text-center font-medium ${message.includes('Gagal') ? 'text-red-500' : 'text-green-500'}`}>
+              {message}
+            </p>
+          )}
+
+          <div className="mt-8 text-center text-[13px] text-gray-600">
+            Kembali ke <Link href="/login" className="font-semibold text-[#3B82F6] underline hover:text-[#2563EB]">Login</Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

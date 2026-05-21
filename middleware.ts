@@ -42,11 +42,21 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 2. (Opsional) Jika sudah login, jangan biarkan akses halaman login/register
-  if (user && (pathname === '/login' || pathname === '/register')) {
+  // 2. Jika sudah login, jangan biarkan akses halaman login, register, dan reset-password
+  if (user && (pathname === '/login' || pathname === '/register' || pathname.startsWith('/reset-password'))) {
     const userRole = user.user_metadata?.role
     if (userRole) {
       return NextResponse.redirect(new URL(`/${userRole}/home`, request.url))
+    }
+  }
+
+  // 3. Amankan halaman reset-password untuk user yang BELUM login
+  if (pathname.startsWith('/reset-password')) {
+    const hasCode = request.nextUrl.searchParams.has('code')
+
+    // Hanya redirect jika TIDAK ada user DAN TIDAK ada parameter 'code' di URL
+    if (!user && !hasCode) {
+      return NextResponse.redirect(new URL('/forgot-password', request.url))
     }
   }
 
@@ -60,6 +70,7 @@ export const config = {
     '/penyelenggara/:path*',
     '/admin/:path*',
     '/login',
-    '/register'
+    '/register',
+    '/reset-password'
   ],
 }

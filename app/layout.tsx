@@ -27,10 +27,8 @@ export default function RootLayout({
       lang="id"
       className={`${inter.variable} ${plex.variable}`}
     >
-      <body className="flex flex-col min-h-screen">
-        <main>
-          {children}
-        </main>
+      <body>
+        {children}
       </body>
     </html>
   );

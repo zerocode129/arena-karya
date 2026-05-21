@@ -62,11 +62,11 @@ export default function LoginPage() {
   
 
 return (
-    <div className="flex min-h-screen w-full bg-white overflow-hidden">     
+    <div className="flex min-h-screen w-full bg-white overflow-hidden">
       {/* SISI KIRI - Gambar Full */}
       <div className="hidden lg:block lg:w-1/2 relative">
         <Image
-          src="/bg-login.png"
+          src="/images/alea_ecta_est.png"
           alt="Background"
           fill
           className="object-cover"
@@ -100,7 +100,12 @@ return (
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[13px] font-medium text-gray-600">Password</label>
+              <div className="flex justify-between items-center">
+                <label className="text-[13px] font-medium text-gray-600">Password</label>
+                <Link href="/forgot-password" className="text-[12px] font-semibold text-[#3B82F6] underline hover:text-[#2563EB]">
+                  Lupa Kata Sandi?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}

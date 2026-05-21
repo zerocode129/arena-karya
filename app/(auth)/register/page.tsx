@@ -159,7 +159,7 @@ export default function RegisterPage() {
       {/* SISI KIRI - Gambar Full */}
       <div className="hidden lg:block lg:w-1/2 relative">
           <Image
-            src="/bg-login.png" 
+            src="/images/alea_ecta_est.png" 
             alt="Background"
             fill
             className="object-cover"

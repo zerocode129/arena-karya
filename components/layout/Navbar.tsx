@@ -33,9 +33,9 @@ export default function Navbar() {
         {/* Menu */}
         <div className="flex items-center gap-8">
           <Link href="/" className={navClass("/")}>Beranda</Link>
-          <Link href="/paket" className={navClass("/paket")}>Paket</Link>
+          <Link href="/package" className={navClass("/package")}>Paket</Link>
           <Link href="/event" className={navClass("/event")}>Event</Link>
-          <Link href="/kontak" className={navClass("/kontak")}>Kontak</Link>
+          <Link href="/contact" className={navClass("/contact")}>Kontak</Link>
         </div>
 
         {/* Auth */}
