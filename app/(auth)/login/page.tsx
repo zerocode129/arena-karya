@@ -6,25 +6,39 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from "lucide-react";
+import Toast from "@/components/ui/Toast";
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
 
+  const [toast, setToast] = useState({
+    show: false,
+    message: "",
+    type: "success",
+  });
+
   const handleLogin = async () => {
-    setMessage('Loading...')
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     })
 
      if (error) {
-      setMessage(error.message)
-      return
-    }
+      setToast({
+        show: true,
+        message: error.message,
+        type: "error",
+      });
+
+      setTimeout(() => {
+        setToast((prev) => ({ ...prev, show: false }));
+      }, 3000);
+
+      return;
+     }
 
     const user = data.user
 
@@ -35,10 +49,28 @@ export default function LoginPage() {
         .single()
 
     if (errProfile || !profile) {
-      setMessage('Profile Tidak Ditemukan')
-      return
+      setToast({
+        show: true,
+        message: "Profile tidak ditemukan",
+        type: "error",
+      });
+
+      setTimeout(() => {
+        setToast((prev) => ({ ...prev, show: false }));
+      }, 3000);
+      return;
     }
-    setMessage(`Login success | role_id: ${profile.role_id}`)
+
+    setToast({
+      show: true,
+      message: "Login berhasil!",
+      type: "success",
+    });
+
+    setTimeout(() => {
+      setToast((prev) => ({ ...prev, show: false }));
+    }, 2000);
+
     console.log("Data user:", user);
     console.log("Data profile:", profile);
 
@@ -56,7 +88,15 @@ export default function LoginPage() {
         router.push('/peserta/home')
         break
       default:
-        setMessage('Role tidak valid')
+        setToast({
+          show: true,
+          message: "Role tidak valid",
+          type: "error",
+        });
+
+        setTimeout(() => {
+          setToast((prev) => ({ ...prev, show: false }));
+        }, 3000);
     }
   } 
   
@@ -79,7 +119,13 @@ return (
         <div className="w-full max-w-md mx-auto">
           
           <div className="mb-8">
-            <Image src="/logo.png" alt="Logo" width={220} height={100} className="object-contain" />
+            <Image
+              src="/logo/logo.png"
+              alt="Logo Arena Karya"
+              width={220}
+              height={100}
+              className="object-contain"
+            />
           </div>
 
           <div className="mb-10">
@@ -125,9 +171,6 @@ return (
             <button onClick={handleLogin} className="w-full bg-[#1A73E8] hover:bg-[#1557B0] text-white py-2.5 rounded-lg font-bold text-[16px] transition-all shadow-lg shadow-blue-100">
               Masuk
             </button>
-
-            {message && <p className="text-center text-sm text-red-500">{message}</p>}
-
             <p className="text-center text-[14px] text-gray-500">
               Belum punya akun? <Link href="/register" className="text-[#1A73E8] font-semibold hover:underline">Daftar</Link>
             </p>
@@ -135,6 +178,11 @@ return (
 
         </div>
       </div>
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+      />
     </div>
   )
 }

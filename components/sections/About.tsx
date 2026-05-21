@@ -12,7 +12,7 @@ export default function About() {
         
         <div className={styles.aboutLeft}>
           <Image
-            src="/logo/arena_karya_question.png"
+            src="/images/arena_karya_question.png"
             alt="logo"
             width={500}
             height={200}

@@ -38,7 +38,7 @@ export async function middleware(request: NextRequest) {
     // Jika path yang diakses TIDAK diawali dengan role user tersebut
     if (userRole && !pathname.startsWith(`/${userRole}`)) {
       // Arahkan paksa ke home milik role-nya sendiri
-      return NextResponse.redirect(new URL(`/${userRole}/home`, request.url))
+      return NextResponse.redirect(new URL(`/${userRole}/beranda`, request.url))
     }
   }
 
@@ -46,7 +46,7 @@ export async function middleware(request: NextRequest) {
   if (user && (pathname === '/login' || pathname === '/register' || pathname.startsWith('/reset-password'))) {
     const userRole = user.user_metadata?.role
     if (userRole) {
-      return NextResponse.redirect(new URL(`/${userRole}/home`, request.url))
+      return NextResponse.redirect(new URL(`/${userRole}/beranda`, request.url))
     }
   }
 

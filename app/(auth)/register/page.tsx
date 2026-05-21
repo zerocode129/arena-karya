@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useRouter } from 'next/navigation';
 import { User, Users, GraduationCap, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import Toast from "@/components/ui/Toast";
 
 export default function RegisterPage() {
   // ROUTE
@@ -48,13 +49,41 @@ export default function RegisterPage() {
   const [district, setDistrict] = useState("");
   const [schoolAddress, setSchoolAddress] = useState("");
 
+  const [toast, setToast] = useState({
+    show: false,
+    message: "",
+    type: "success",
+  });
+
+  // Toast Helper
+  const showToast = (message, type = "success") => {
+    setToast({ show: true, message, type });
+
+    setTimeout(() => {
+      setToast((prev) => ({ ...prev, show: false }));
+    }, 3000);
+  };
+
+  const showError = (msg) => showToast(msg, "error");
+
   // LOGIC REGISTER SUPABASE
   const handleRegister = async (e) => {
     e.preventDefault();
 
-    if (!role) return alert("Pilih role terlebih dahulu!");
-    if (!email || !password) return alert("Email dan Password wajib diisi!");
-    if (password !== confirmPassword) return alert("Password dan Konfirmasi Password tidak sama!");    
+    if (!role) {
+      showError("Pilih role terlebih dahulu!");
+      return;
+    }
+
+    if (!email || !password) {
+      showError("Email dan Password wajib diisi!");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      showError("Password tidak sama!");
+      return;
+    }  
 
     try {
       // Buat User di Auth Supabase
@@ -92,7 +121,8 @@ export default function RegisterPage() {
       if (role === "penyelenggara") {
         // Validasi Data
         if (!orgName || !picName || !picPhone) {
-          return alert("Nama Organisasi, Nama PIC, dan No PIC wajib diisi!");
+          showError("Nama Organisasi, PIC, dan No PIC wajib!");
+          return;
         }
         const { error: rpcError } = await supabase.rpc('register_organizer', {
           o_org_name: orgName,
@@ -108,7 +138,8 @@ export default function RegisterPage() {
       else if (role === "juri") {
         // Validasi Data
         if (!institution || !lastEducation) {
-          return alert("Institusi dan Pendidikan Terakhir wajib diisi!");
+          showError("Institusi dan Pendidikan Terakhir wajib diisi!");
+          return;
         }
         const { error: rpcError } = await supabase.rpc('register_judge', {
           j_bio: bio,
@@ -125,7 +156,8 @@ export default function RegisterPage() {
       else if (role === "peserta") {
          // Validasi Data
         if (!educationLevel) {
-          return alert("Pilih jenjang pendidikan terlebih dahulu!");
+          showError("Pilih jenjang pendidikan terlebih dahulu!");
+          return;
         }
         const { error: rpcError } = await supabase.rpc('register_participant', {
           p_city: birthPlace,
@@ -140,22 +172,22 @@ export default function RegisterPage() {
         
         if (rpcError) throw new Error(`Gagal menyimpan data peserta: ${rpcError.message}`);
       }
-      alert("Register berhasil!");
+      showToast("Register berhasil!", "success");
 
       // REDIRECT KE DASHBOARD SESUAI ROLE DAN ID
-      router.push('/' + role + '/home')
+      router.push('/' + role + '/beranda')
       
       // REDIRECT KE VERIFIKASI EMAIL
       // router.push('/verify-email-notice');
       
     } catch (error) {
       console.error("Error Registrasi:", error);
-      alert(error.message || "Terjadi kesalahan sistem saat mendaftar");
+      showError(error.message || "Terjadi kesalahan sistem");
     }
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-white overflow-hidden">      {/* SISI KIRI - Gambar */}
+    <div className="flex min-h-screen w-full bg-white overflow-hidden">
       {/* SISI KIRI - Gambar Full */}
       <div className="hidden lg:block lg:w-1/2 relative">
           <Image
@@ -174,7 +206,7 @@ export default function RegisterPage() {
           {/* LOGO */}
           <div className="mb-8">
             <Image
-              src="/logo.png"
+              src="/logo/logo.png"
               alt="Logo Arena Karya"
               width={220}
               height={100}
@@ -239,7 +271,7 @@ export default function RegisterPage() {
               <>
                 <div className="space-y-1.5">
                   <label className="text-[13px] font-medium text-gray-600">Nama Organisasi</label>
-                  <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                  <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="Masukkan nama organisasi" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[13px] font-medium text-gray-600">Deskripsi Organisasi</label>
@@ -248,21 +280,21 @@ export default function RegisterPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Nama PIC</label>
-                    <input type="text" value={picName} onChange={(e) => setPicName(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={picName} onChange={(e) => setPicName(e.target.value)} placeholder="Masukkan nama pic" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Nomor Telepon PIC</label>
-                    <input type="tel" value={picPhone} onChange={(e) => setPicPhone(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="tel" value={picPhone} onChange={(e) => setPicPhone(e.target.value)} placeholder="Masukkan nomor telepon pic" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Email</label>
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" required />
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Masukkan email" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" required />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Website</label>
-                    <input type="text" value={website} onChange={(e) => setWebsite(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="Masukkan nama website" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
                 <div className="space-y-1.5">
@@ -283,7 +315,7 @@ export default function RegisterPage() {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[13px] font-medium text-gray-600">Keahlian</label>
-                  <input type="text" value={speciality} onChange={(e) => setSpeciality(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                  <input type="text" value={speciality} onChange={(e) => setSpeciality(e.target.value)} placeholder="Masukkan keahlian" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
@@ -302,27 +334,27 @@ export default function RegisterPage() {
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Nama Instansi</label>
-                    <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="Masukkan nama instansi" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Email</label>
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" required />
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Masukkan email" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" required />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Nomor Telepon</label>
-                    <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Masukkan nomor telepon" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Gelar Depan</label>
-                    <input type="text" value={prefix} onChange={(e) => setPrefix(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="Masukkan gelar depan" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Gelar Belakang</label>
-                    <input type="text" value={suffix} onChange={(e) => setSuffix(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={suffix} onChange={(e) => setSuffix(e.target.value)} placeholder="Masukkan gelar belakang" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
               </>
@@ -336,7 +368,7 @@ export default function RegisterPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Tempat Lahir</label>
-                    <input type="text" value={birthPlace} onChange={(e) => setBirthPlace(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={birthPlace} onChange={(e) => setBirthPlace(e.target.value)} placeholder="Masukkan tempat lahir" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Tanggal Lahir</label>
@@ -359,17 +391,17 @@ export default function RegisterPage() {
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Nama Sekolah</label>
-                    <input type="text" value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="Ketik nama sekolah" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="text" value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="Masukkan nama sekolah" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Email</label>
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" required />
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Masukkan email" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" required />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[13px] font-medium text-gray-600">Nomor Telepon</label>
-                    <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
+                    <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Masukkan nomor telepon" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]" />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -449,6 +481,11 @@ export default function RegisterPage() {
           </form>
         </div>
       </div>
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+      />
     </div>
   );
 }

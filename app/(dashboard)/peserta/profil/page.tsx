@@ -10,8 +10,8 @@ import { Icon } from "@iconify/react";
 
 import { supabase } from "@/lib/supabase";
 
-import ConfirmPopup from "./components/ConfirmPopup";
-import ToastSuccess from "./components/ToastSuccess";
+import ConfirmPopup from "@/components/ui/ConfirmPopup";
+import Toast from "@/components/ui/Toast";
 
 import {
   profileData,
@@ -27,8 +27,11 @@ export default function ProfilePage() {
   const [showConfirm, setShowConfirm] =
     useState(false);
 
-  const [showToast, setShowToast] =
-    useState(false);
+  const [toast, setToast] = useState({
+    show: false,
+    message: "",
+    type: "success",
+  });
 
   /* ========================================
      PROFILE
@@ -187,10 +190,17 @@ export default function ProfilePage() {
       }
 
     } catch (error) {
-      console.error(
-        "Fetch profile error:",
-        error
-      );
+      console.error("Update profile error:", error);
+
+      setToast({
+        show: true,
+        message: error?.message || "Terjadi kesalahan!",
+        type: "error",
+      });
+
+      setTimeout(() => {
+        setToast((prev) => ({ ...prev, show: false }));
+      }, 3000);
     }
   }
 
@@ -297,10 +307,14 @@ export default function ProfilePage() {
 
       setShowConfirm(false);
 
-      setShowToast(true);
+      setToast({
+        show: true,
+        message: "Profil berhasil diupdate!",
+        type: "success",
+      });
 
       setTimeout(() => {
-        setShowToast(false);
+        setToast((prev) => ({ ...prev, show: false }));
       }, 3000);
 
     } catch (error) {
@@ -538,7 +552,11 @@ export default function ProfilePage() {
       )}
 
       {/* TOAST */}
-      {showToast && <ToastSuccess />}
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+      />
     </div>
   );
 }
@@ -658,7 +676,6 @@ function SelectField({
         ))}
 
       </select>
-
     </div>
   );
 }

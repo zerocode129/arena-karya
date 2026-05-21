@@ -4,24 +4,52 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Image from "next/image";
 import Link from "next/link";
+import Toast from "@/components/ui/Toast";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState({
+    show: false,
+    message: "",
+    type: "success",
+  });
+    
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setMessage("");
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
       });
-      if (error) setMessage(`Gagal: ${error.message}`);
-      else setMessage("Berhasil! Cek email kamu untuk link reset.");
+      if (error) {
+        setToast({
+          show: true,
+          message: error.message,
+          type: "error",
+        });
+      } else {
+        setToast({
+          show: true,
+          message: "Cek email kamu untuk link reset password!",
+          type: "success",
+        });
+      }
+
+    setTimeout(() => {
+      setToast((prev) => ({ ...prev, show: false }));
+    }, 3000);
     } catch (err) {
-      setMessage("Terjadi kesalahan sistem.");
+      setToast({
+        show: true,
+        message: "Terjadi kesalahan sistem",
+        type: "error",
+      });
+
+      setTimeout(() => {
+        setToast((prev) => ({ ...prev, show: false }));
+      }, 3000);
     } finally {
       setLoading(false);
     }
@@ -44,10 +72,12 @@ export default function ForgotPassword() {
       <div className="flex w-full md:w-1/2 items-center justify-center p-8 md:p-12">
         <div className="w-full max-w-md">
           <div className="mb-8">
-            <img 
-              src="/images/arena-karya.png" 
-              alt="Logo Arena Karya" 
-              className="h-24 w-auto object-contain mx-auto md:mx-0" 
+            <Image
+              src="/logo/logo.png"
+              alt="Logo Arena Karya"
+              width={220}
+              height={100}
+              className="object-contain"
             />
           </div>
 
@@ -80,18 +110,16 @@ export default function ForgotPassword() {
               {loading ? "Memproses..." : "Kirim Tautan Reset"}
             </button>
           </form>
-
-          {message && (
-            <p className={`mt-4 text-[13px] text-center font-medium ${message.includes('Gagal') ? 'text-red-500' : 'text-green-500'}`}>
-              {message}
-            </p>
-          )}
-
           <div className="mt-8 text-center text-[13px] text-gray-600">
             Kembali ke <Link href="/login" className="font-semibold text-[#3B82F6] underline hover:text-[#2563EB]">Login</Link>
           </div>
         </div>
       </div>
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+      />
     </div>
   );
 }

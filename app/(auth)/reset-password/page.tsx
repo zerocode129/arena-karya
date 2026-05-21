@@ -5,27 +5,43 @@ import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import Toast from "@/components/ui/Toast";
 
 export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const [toast, setToast] = useState({
+    show: false,
+    message: "",
+    type: "success",
+  });
+
+
+  // Helper Toast
+  const showToast = (message, type = "success") => {
+    setToast({ show: true, message, type });
+
+    setTimeout(() => {
+      setToast((prev) => ({ ...prev, show: false }));
+    }, 3000);
+  };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
-      setMessage("Gagal: Kata sandi tidak cocok.");
+      showToast("Password tidak cocok", "error");
       return;
     }
     setLoading(true);
-    setMessage("");
     try {
       const { error } = await supabase.auth.updateUser({ password });
-      if (error) setMessage(`Gagal: ${error.message}`);
+      if (error) {
+        showToast(error.message, "error");
+      }
       else {
-        setMessage("Berhasil! Kata sandi telah diperbarui. Silakan login kembali.");
+        showToast("Password berhasil diperbarui! Silakan login kembali", "success");
         
         // Keluarkan pengguna dari sesi sementara
         await supabase.auth.signOut(); 
@@ -34,7 +50,7 @@ export default function ResetPassword() {
         setTimeout(() => router.replace("/login"), 2000); 
       }
     } catch (err) {
-      setMessage("Terjadi kesalahan sistem.");
+      showToast("Terjadi kesalahan sistem", "error");
     } finally {
       setLoading(false);
     }
@@ -57,10 +73,12 @@ export default function ResetPassword() {
       <div className="flex w-full md:w-1/2 items-center justify-center p-8 md:p-12">
         <div className="w-full max-w-md">
           <div className="mb-8">
-            <img 
-              src="/images/arena-karya.png" 
-              alt="Logo Arena Karya" 
-              className="h-24 w-auto object-contain mx-auto md:mx-0" 
+            <Image
+              src="/logo/logo.png"
+              alt="Logo Arena Karya"
+              width={220}
+              height={100}
+              className="object-contain"
             />
           </div>
 
@@ -118,18 +136,16 @@ export default function ResetPassword() {
               {loading ? "Menyimpan..." : "Simpan Kata Sandi"}
             </button>
           </form>
-
-          {message && (
-            <p className={`mt-4 text-[13px] text-center font-medium ${message.includes('Gagal') ? 'text-red-500' : 'text-green-500'}`}>
-              {message}
-            </p>
-          )}
-
           <div className="mt-8 text-center text-[13px] text-gray-600">
             Tiba-tiba ingat? <Link href="/login" className="font-semibold text-[#3B82F6] underline hover:text-[#2563EB]">Login</Link>
           </div>
         </div>
       </div>
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+      />
     </div>
   );
 }
