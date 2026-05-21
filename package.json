@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.3",
-    "@supabase/supabase-js": "^2.106.0",
+    "@supabase/supabase-js": "^2.106.1",
+    "@iconify/react": "^6.0.2",
     "lucide-react": "^1.14.0",
     "midtrans-client": "^1.4.3",
     "next": "^16.2.4",
