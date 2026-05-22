@@ -80,6 +80,15 @@ export default function ParticipantCompetitionPage() {
             ),
             entry_payments (
               status
+            ),
+            stage_participants (
+              qualification_status,
+              stages (
+                stage_name
+              )
+            ),
+            awards (
+              award_id
             )
           `)
           .eq('entry_members.participant_id', participantData.participant_id);
@@ -90,7 +99,20 @@ export default function ParticipantCompetitionPage() {
         }
 
         if (data) {
-          const formattedData = data.map((item: any) => {
+          const activeData = data.filter((item: any) => {
+            const comp = item.competitions || {};
+            if (comp.status === 'end') return false;
+
+            const sps = item.stage_participants || [];
+            if (sps.some((sp: any) => sp.qualification_status === 'eliminated')) return false;
+
+            const awards = item.awards || [];
+            if (awards.length > 0) return false;
+
+            return true;
+          });
+
+          const formattedData = activeData.map((item: any) => {
             // Karena relasi, object bisa berupa array atau single object tergantung schema (one-to-many atau many-to-one).
             // `competitions` adalah many-to-one dari `entries`, jadi berupa single object.
             const comp = item.competitions || {};
@@ -102,10 +124,13 @@ export default function ParticipantCompetitionPage() {
               ? item.entry_payments[0].status
               : 'Belum Bayar';
 
-            // `stages` adalah one-to-many dari `competitions`
-            const activeStage = (comp.stages && comp.stages.length > 0)
-              ? comp.stages[0].stage_name
-              : 'Pendaftaran';
+            // Ambil tahap dari stage_participants
+            const sps = item.stage_participants || [];
+            let activeStage = 'Pendaftaran';
+            if (sps.length > 0) {
+              const lastSp = sps[sps.length - 1];
+              activeStage = lastSp.stages?.stage_name || 'Tahap Seleksi';
+            }
 
             const jumlah_entries = (comp.entries && comp.entries.length > 0) ? comp.entries[0].count : 0;
 
@@ -128,7 +153,9 @@ export default function ParticipantCompetitionPage() {
 
             // Penyesuaian mapping status database ke tampilan UI
             const statusAktifUI = comp.status === 'active' ? 'Berlangsung' : (comp.status === 'end' ? 'Selesai' : 'Draft');
-            const statusPembayaranUI = paymentStatus === 'terverifikasi' ? 'Lunas' : (paymentStatus === 'pending' ? 'Menunggu Pembayaran' : (paymentStatus === 'ditolak' ? 'Ditolak' : paymentStatus));
+            const statusPembayaranUI = biaya === 'Gratis'
+              ? 'Gratis'
+              : (paymentStatus === 'terverifikasi' ? 'Lunas' : (paymentStatus === 'pending' ? 'Menunggu Pembayaran' : (paymentStatus === 'ditolak' ? 'Ditolak' : paymentStatus)));
 
             // Hitung sisa hari
             let waktuSisaText = 'Berakhir dalam - hari';

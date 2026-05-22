@@ -114,6 +114,9 @@ export default function ParticipantHistoryPage() {
                   profile_image
                 )
               )
+            ),
+            stage_participants (
+              qualification_status
             )
           `);
 
@@ -132,6 +135,17 @@ export default function ParticipantHistoryPage() {
           const formatted: RiwayatLomba[] = data.reduce((acc: RiwayatLomba[], item: any) => {
             const comp = item.competitions;
             if (!comp) return acc;
+
+            const sps = item.stage_participants || [];
+            const isEliminated = sps.some((sp: any) => sp.qualification_status === 'eliminated');
+            const isEnded = comp.status === 'end';
+            const hasAward = item.awards && item.awards.length > 0;
+
+            // Hanya tampilkan lomba yang sudah selesai, peserta tereliminasi, atau sudah mendapat juara
+            if (!isEnded && !isEliminated && !hasAward) {
+              return acc;
+            }
+
             const event = comp.events;
             const organizer = event?.organizers || {};
 
@@ -149,6 +163,9 @@ export default function ParticipantHistoryPage() {
                 else if (catName.toLowerCase().includes('2')) hasilColor = 'bg-[#E5E7EB] text-[#4B5563]';
                 else hasilColor = 'bg-[rgba(244,180,0,0.49)] text-[#2A2A2A]';
               }
+            } else if (isEliminated) {
+              hasil = 'Tereliminasi';
+              hasilColor = 'bg-red-100 text-red-600';
             }
 
             const avatars = (item.entry_members || []).map((m: any) => m.participants?.profiles?.profile_image || '/images/default-avatar.png');
