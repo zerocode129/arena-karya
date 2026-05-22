@@ -394,7 +394,7 @@ export default function ParticipantHistoryPage() {
                         <div className="flex -space-x-4">
                           {row.avatars.map((avatar: string, i: number) => (
                             <div key={i} className="w-12 h-12 rounded-full border border-white overflow-hidden bg-gray-200 relative">
-                              <Image src={avatar} alt={`Team member ${i + 1}`} fill className="object-cover" />
+                              <img src={avatar || '/images/default-avatar.png'} alt={`Team member ${i + 1}`} className="w-full h-full object-cover" />
                             </div>
                           ))}
                         </div>

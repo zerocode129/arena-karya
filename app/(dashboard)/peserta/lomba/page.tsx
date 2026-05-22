@@ -31,10 +31,30 @@ export default function ParticipantCompetitionPage() {
   useEffect(() => {
     const fetchLomba = async () => {
       try {
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (userError || !userData?.user) {
+          console.error('Error fetching user:', userError);
+          setIsLoading(false);
+          return;
+        }
+
+        const { data: participantData, error: participantError } = await supabase
+          .from('participants')
+          .select('participant_id')
+          .eq('profile_id', userData.user.id)
+          .single();
+
+        if (participantError || !participantData) {
+          console.error('Error fetching participant:', participantError);
+          setIsLoading(false);
+          return;
+        }
+
         const { data, error } = await supabase
           .from('entries')
           .select(`
             entry_id,
+            entry_members!inner(participant_id),
             competitions (
               competition_name,
               description,
@@ -61,7 +81,8 @@ export default function ParticipantCompetitionPage() {
             entry_payments (
               status
             )
-          `);
+          `)
+          .eq('entry_members.participant_id', participantData.participant_id);
 
         if (error) {
           console.error('Error fetching lomba:', error);
