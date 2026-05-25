@@ -1,6 +1,6 @@
 'use client'; 
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   ChevronLeft, 
   Calendar, 
@@ -12,19 +12,373 @@ import {
   User,
   Plus,
   Minus,
-  Phone
+  Phone,
+  Search,
+  Trash2
 } from 'lucide-react';
-import { useRouter } from 'next/navigation'; // Import useRouter untuk tombol kembali cerdas
+import { useParams, useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import Toast from '@/components/ui/Toast';
+// Helper Format Tanggal
+const formatTanggal = (dateString: string) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+};
 
 export default function DaftarLombaKelompokPage() {
-  const router = useRouter(); // Inisialisasi router
+  const params = useParams();
+  const router = useRouter();
+  
+  const eventId = params.id as string;
+  const competitionId = params.lombaKelId as string;
+
+  const [event, setEvent] = useState<any>(null);
+  const [competition, setCompetition] = useState<any>(null);
+  
+  const [leaderProfile, setLeaderProfile] = useState<any>(null);
+  const [leaderParticipant, setLeaderParticipant] = useState<any>(null);
+  const [leaderEducation, setLeaderEducation] = useState<any>(null);
+  const [leaderEmail, setLeaderEmail] = useState('');
+
+  // Form states
+  const [teamName, setTeamName] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [members, setMembers] = useState<any[]>([]); // List of added members
+
+  // Search states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  // Status states
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const [toast, setToast] = useState({
+    show: false,
+    message: '',
+    type: 'success'
+  });
+
+  const showToast = (message: string, type: 'success' | 'error') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => {
+      setToast(prev => ({ ...prev, show: false }));
+    }, 3000);
+  };
+
+  useEffect(() => {
+    if (!eventId || !competitionId) return;
+
+    const fetchData = async () => {
+      try {
+        setIsLoading(true);
+
+        // 1. Fetch Event Details
+        const { data: eventData, error: eventError } = await supabase
+          .from('events')
+          .select('*')
+          .eq('event_id', eventId)
+          .single();
+
+        if (eventError) throw eventError;
+        setEvent(eventData);
+
+        // 2. Fetch Competition Details
+        const { data: compData, error: compError } = await supabase
+          .from('competitions')
+          .select('*')
+          .eq('competition_id', competitionId)
+          .single();
+
+        if (compError) throw compError;
+        setCompetition(compData);
+
+        // 3. Fetch current logged-in user profile, participant & education info
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          setLeaderEmail(user.email || '');
+
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .single();
+
+          if (profile) {
+            setLeaderProfile(profile);
+            setWhatsapp(profile.phone || '');
+
+            const { data: participant } = await supabase
+              .from('participants')
+              .select('*')
+              .eq('profile_id', user.id)
+              .single();
+
+            if (participant) {
+              setLeaderParticipant(participant);
+
+              const { data: edu } = await supabase
+                .from('participant_education')
+                .select('*')
+                .eq('participant_id', participant.participant_id)
+                .single();
+
+              setLeaderEducation(edu);
+            }
+          }
+        }
+      } catch (err: any) {
+        console.error('Error fetching registration data:', err);
+        showToast(err.message || 'Gagal memuat data pendaftaran.', 'error');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [eventId, competitionId]);
+
+  const handleSearchParticipants = async () => {
+    if (!searchQuery.trim()) return;
+
+    try {
+      setIsSearching(true);
+      const { data, error } = await supabase
+        .from('participants')
+        .select(`
+          participant_id,
+          profiles!inner (
+            id,
+            username,
+            phone,
+            profile_image
+          ),
+          participant_education (
+            institution_name
+          )
+        `)
+        .neq('profile_id', leaderProfile?.id)
+        .ilike('profiles.username', `%${searchQuery}%`);
+
+      if (error) throw error;
+
+      // Filter out participants who are already members
+      const existingMemberIds = members.map(m => m.participant_id);
+      const filtered = (data || []).filter(
+        (p: any) => !existingMemberIds.includes(p.participant_id)
+      );
+
+      setSearchResults(filtered);
+    } catch (err: any) {
+      console.error('Error searching participants:', err);
+      showToast(err.message || 'Gagal mencari partisipan.', 'error');
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const addMember = (participant: any) => {
+    const maxAllowedMembers = (competition?.team_size_max || 3) - 1; // Minus leader
+    if (members.length >= maxAllowedMembers) {
+      showToast(`Jumlah anggota tim (termasuk ketua) maksimal ${competition?.team_size_max} orang.`, 'error');
+      return;
+    }
+
+    const newMember = {
+      participant_id: participant.participant_id,
+      username: participant.profiles?.username || 'Anggota',
+      phone: participant.profiles?.phone || '-',
+      institution: participant.participant_education?.[0]?.institution_name || 
+                   participant.participant_education?.institution_name || '-'
+    };
+
+    setMembers([...members, newMember]);
+    // Clear search
+    setSearchQuery('');
+    setSearchResults([]);
+  };
+
+  const removeMember = (index: number) => {
+    const updated = [...members];
+    updated.splice(index, 1);
+    setMembers(updated);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    if (!leaderParticipant) {
+      showToast('Profil Anda tidak lengkap. Silakan lengkapi profil Anda terlebih dahulu di menu Profile.', 'error');
+      return;
+    }
+
+    if (event && !event.allow_multi_comp) {
+      const { data: eventComps } = await supabase
+        .from('competitions')
+        .select('competition_id')
+        .eq('event_id', event.event_id);
+
+      if (eventComps && eventComps.length > 0) {
+        const compIds = eventComps.map(c => c.competition_id);
+        
+        const { data: existingMemberships } = await supabase
+          .from('entry_members')
+          .select(`
+            entry_id,
+            entries!inner (
+              competition_id
+            )
+          `)
+          .eq('participant_id', leaderParticipant.participant_id)
+          .in('entries.competition_id', compIds);
+
+        if (existingMemberships && existingMemberships.length > 0) {
+          showToast('Anda sudah terdaftar di lomba lain pada event ini. Hanya diperbolehkan mendaftar satu lomba.', 'error');
+          return;
+        }
+      }
+    }
+
+    if (competition?.type === 'team') {
+      if (!teamName.trim()) {
+        showToast('Nama Tim harus diisi.', 'error');
+        return;
+      }
+
+      const totalMembers = members.length + 1; // Leader + members
+      if (competition.team_size_min && totalMembers < competition.team_size_min) {
+        showToast(`Minimal jumlah anggota tim adalah ${competition.team_size_min} orang.`, 'error');
+        return;
+      }
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      // 1. Insert into entries table
+      const { data: entryData, error: entryError } = await supabase
+        .from('entries')
+        .insert({
+          competition_id: competition.competition_id,
+          leader_id: leaderParticipant.participant_id,
+          entry_type: competition.type === 'team' ? 'tim' : 'individu',
+          entry_name: competition.type === 'team' ? teamName : leaderProfile.username,
+        })
+        .select()
+        .single();
+
+      if (entryError) {
+        if (entryError.code === '23505') {
+          throw new Error('Anda sudah terdaftar dalam kompetisi ini.');
+        }
+        throw entryError;
+      }
+
+      // 2. Insert leader into entry_members
+      const { error: leaderMemberError } = await supabase
+        .from('entry_members')
+        .insert({
+          entry_id: entryData.entry_id,
+          participant_id: leaderParticipant.participant_id,
+          role: 'leader'
+        });
+
+      if (leaderMemberError) throw leaderMemberError;
+
+      // 3. Insert other members into entry_members
+      if (competition.type === 'team' && members.length > 0) {
+        const memberInserts = members.map(m => ({
+          entry_id: entryData.entry_id,
+          participant_id: m.participant_id,
+          role: 'member'
+        }));
+
+        const { error: membersError } = await supabase
+          .from('entry_members')
+          .insert(memberInserts);
+
+        if (membersError) throw membersError;
+      }
+
+      // 4. Create pending payment if price > 0
+      if (competition.price && Number(competition.price) > 0) {
+        const orderId = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const { error: paymentError } = await supabase
+          .from('entry_payments')
+          .insert({
+            order_id: orderId,
+            competition_id: competition.competition_id,
+            entry_id: entryData.entry_id,
+            amount: competition.price,
+            status: 'pending'
+          });
+
+        if (paymentError) {
+          console.error('Error inserting payment:', paymentError);
+        }
+      }
+
+      showToast('Pendaftaran berhasil!', 'success');
+      setTimeout(() => {
+        router.push('/peserta/lomba');
+      }, 2000);
+
+    } catch (err: any) {
+      console.error('Submit error:', err);
+      showToast(err.message || 'Gagal mengirimkan pendaftaran.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <p className="text-gray-500 font-medium text-lg">Memuat form pendaftaran...</p>
+      </div>
+    );
+  }
+
+  if (!event || !competition) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-white">
+        <p className="text-red-500 font-semibold text-lg mb-4">Event atau Kompetisi tidak ditemukan.</p>
+        <button onClick={() => router.back()} className="bg-primary text-white px-6 py-2 rounded-lg">Kembali</button>
+      </div>
+    );
+  }
+
+  // Banner image poster or default
+  let bannerUrl = "https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?q=80&w=1000&auto=format&fit=crop";
+  if (event.poster) {
+    const { data: imgData } = supabase.storage.from('events').getPublicUrl(`posters/${event.poster}`);
+    bannerUrl = imgData?.publicUrl || bannerUrl;
+  }
+
+  // Event guidebook URL
+  let juknisUrl = '#';
+  if (event.event_guidebook) {
+    const { data: guidebookData } = supabase
+      .storage
+      .from('events')
+      .getPublicUrl(`guidebooks/${event.event_guidebook}`);
+    juknisUrl = guidebookData?.publicUrl || '#';
+  }
+
+  const isTeam = competition.type === 'team';
 
   return (
     <div className="min-h-screen bg-white text-foreground font-plex pb-12">
       
       {/* HEADER KEMBALI */}
       <div className="max-w-7xl mx-auto pt-6 px-4 md:px-8">
-        {/* Tombol kembali sekarang menggunakan router.back() agar dinamis */}
         <button 
           onClick={() => router.back()} 
           className="inline-flex items-center text-sm font-sans font-bold text-foreground hover:text-primary transition-colors cursor-pointer mb-6"
@@ -44,7 +398,7 @@ export default function DaftarLombaKelompokPage() {
             {/* Banner Image */}
             <div className="w-full h-48 md:h-64 rounded-xl overflow-hidden bg-gray-200">
               <img 
-                src="https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?q=80&w=1000&auto=format&fit=crop" 
+                src={bannerUrl} 
                 alt="Banner Lomba" 
                 className="w-full h-full object-cover"
               />
@@ -54,133 +408,217 @@ export default function DaftarLombaKelompokPage() {
             <div>
               <h1 className="text-2xl font-bold font-sans text-foreground mb-1">Form Pendaftaran</h1>
               <p className="text-sm text-foreground font-sans font-medium">
-                Silahkan Daftar diri anda sebelum dapat melakukan Perlombaan
+                Silahkan daftar sebelum dapat mengikuti Perlombaan
               </p>
             </div>
 
             {/* Main Form Elements */}
-            <form className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
               
               {/* Input: Nama Tim */}
-              <div className="space-y-2">
-                <label className="block text-sm font-sans font-medium text-foreground">Nama Tim</label>
-                <input 
-                  type="text" 
-                  placeholder="Nama dari Tim yang akan mengikuti Lomba"
-                  className="w-full border border-padded-white rounded-md px-4 py-2.5 font-plex text-sm text-foreground placeholder:text-default-gray focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors bg-white"
-                />
-              </div>
+              {isTeam && (
+                <div className="space-y-2">
+                  <label className="block text-sm font-sans font-medium text-foreground">Nama Tim</label>
+                  <input 
+                    type="text" 
+                    required
+                    value={teamName}
+                    onChange={(e) => setTeamName(e.target.value)}
+                    placeholder="Nama dari Tim yang akan mengikuti Lomba"
+                    className="w-full border border-padded-white rounded-md px-4 py-2.5 font-plex text-sm text-foreground placeholder:text-default-gray focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors bg-white"
+                  />
+                </div>
+              )}
 
               {/* Grid 2 Kolom untuk Input Baris ke-2 & ke-3 */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Input: Nama Ketua Tim */}
                 <div className="space-y-2">
-                  <label className="block text-sm font-sans font-medium text-foreground">Nama Ketua Tim</label>
+                  <label className="block text-sm font-sans font-medium text-foreground">
+                    {isTeam ? 'Nama Ketua Tim' : 'Nama Lengkap'}
+                  </label>
                   <input 
                     type="text" 
-                    placeholder="Nama dari ketua Tim"
-                    className="w-full border border-padded-white rounded-md px-4 py-2.5 font-plex text-sm text-foreground placeholder:text-default-gray focus:outline-none focus:border-primary bg-white"
+                    readOnly
+                    value={leaderProfile?.username || ''}
+                    className="w-full border border-gray-200 rounded-md px-4 py-2.5 font-plex text-sm text-gray-500 bg-gray-50 focus:outline-none"
                   />
                 </div>
 
                 {/* Input: Email Ketua Tim */}
                 <div className="space-y-2">
-                  <label className="block text-sm font-sans font-medium text-foreground">Email Ketua Tim</label>
+                  <label className="block text-sm font-sans font-medium text-foreground">
+                    {isTeam ? 'Email Ketua Tim' : 'Email'}
+                  </label>
                   <input 
                     type="email" 
-                    placeholder="Email aktif dari Ketua Tim"
-                    className="w-full border border-padded-white rounded-md px-4 py-2.5 font-plex text-sm text-foreground placeholder:text-default-gray focus:outline-none focus:border-primary bg-white"
+                    readOnly
+                    value={leaderEmail}
+                    className="w-full border border-gray-200 rounded-md px-4 py-2.5 font-plex text-sm text-gray-500 bg-gray-50 focus:outline-none"
                   />
                 </div>
 
                 {/* Select: Institusi */}
                 <div className="space-y-2">
                   <label className="block text-sm font-sans font-medium text-foreground">Institusi/Sekolah/Universitas</label>
-                  <select className="w-full border border-padded-white rounded-md px-4 py-2.5 font-plex text-sm text-default-gray focus:outline-none focus:border-primary bg-white appearance-none cursor-pointer" style={{ backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 1rem center', backgroundSize: '1em' }}>
-                    <option value="" disabled selected>Nama Institusi yang anda Tempati</option>
-                    <option value="polines">Politeknik Negeri Semarang</option>
-                    <option value="undip">Universitas Diponegoro</option>
-                  </select>
+                  <input 
+                    type="text" 
+                    readOnly
+                    value={leaderEducation?.institution_name || 'Belum diisi di profil'} 
+                    className="w-full border border-gray-200 rounded-md px-4 py-2.5 font-plex text-sm text-gray-500 bg-gray-50 focus:outline-none"
+                  />
                 </div>
 
                 {/* Input: Nomor Whatsapp */}
                 <div className="space-y-2">
-                  <label className="block text-sm font-sans font-medium text-foreground">Nomor Whatsapp</label>
+                  <label className="block text-sm font-sans font-medium text-foreground">Nomor Telepon / Whatsapp</label>
                   <input 
                     type="tel" 
-                    placeholder="Nomor Whatsapp aktif Institusi"
+                    required
+                    value={whatsapp}
+                    onChange={(e) => setWhatsapp(e.target.value)}
+                    placeholder="Nomor Whatsapp aktif"
                     className="w-full border border-padded-white rounded-md px-4 py-2.5 font-plex text-sm text-foreground placeholder:text-default-gray focus:outline-none focus:border-primary bg-white"
                   />
                 </div>
 
               </div>
 
-              {/* Input: Jumlah Anggota Tim (Custom Counter) */}
-              <div className="space-y-2">
-                <label className="block text-sm font-sans font-medium text-foreground">Jumlah Anggota Tim (Termasuk Ketua)</label>
-                <div className="flex items-center gap-2">
-                  <div className="relative w-32 border border-padded-white rounded-md bg-white overflow-hidden flex items-center">
-                    <User className="w-4 h-4 text-foreground absolute left-3" />
-                    <input 
-                      type="text" 
-                      value="4" 
-                      readOnly
-                      className="w-full pl-9 pr-3 py-2 font-plex text-sm text-foreground focus:outline-none bg-transparent"
-                    />
+              {/* SEARCH & ADD TEAM MEMBERS (For Team Competition) */}
+              {isTeam && (
+                <div className="space-y-4 pt-4 border-t border-gray-100">
+                  <h3 className="text-base font-bold font-sans text-foreground">Cari & Tambah Anggota Tim</h3>
+                  
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-default-gray absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input 
+                        type="text" 
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleSearchParticipants())}
+                        placeholder="Cari partisipan berdasarkan username..."
+                        className="w-full pl-9 pr-4 py-2.5 border border-padded-white rounded-md font-plex text-sm text-foreground focus:outline-none focus:border-primary bg-white"
+                      />
+                    </div>
+                    <button 
+                      type="button" 
+                      onClick={handleSearchParticipants}
+                      disabled={isSearching}
+                      className="px-5 py-2.5 bg-primary text-white font-sans font-medium text-sm rounded-md hover:bg-primary-hover transition-colors"
+                    >
+                      {isSearching ? 'Mencari...' : 'Cari'}
+                    </button>
                   </div>
-                  <button type="button" className="w-10 h-10 flex items-center justify-center border border-padded-white rounded-md bg-white hover:bg-gray-50 text-foreground transition-colors">
-                    <Plus className="w-4 h-4" />
-                  </button>
-                  <button type="button" className="w-10 h-10 flex items-center justify-center border border-padded-white rounded-md bg-white hover:bg-gray-50 text-foreground transition-colors">
-                    <Minus className="w-4 h-4" />
-                  </button>
+
+                  {/* Search Results */}
+                  {searchResults.length > 0 && (
+                    <div className="border border-padded-white rounded-md bg-white divide-y divide-gray-100 max-h-48 overflow-y-auto shadow-sm">
+                      {searchResults.map((participant) => (
+                        <div key={participant.participant_id} className="flex justify-between items-center p-3 text-sm">
+                          <div>
+                            <p className="font-bold text-foreground">{participant.profiles?.username}</p>
+                            <p className="text-xs text-default-gray">
+                              Instansi: {participant.participant_education?.[0]?.institution_name || participant.participant_education?.institution_name || '-'}
+                            </p>
+                          </div>
+                          <button 
+                            type="button"
+                            onClick={() => addMember(participant)}
+                            className="bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200 px-3 py-1 rounded text-xs font-semibold"
+                          >
+                            Tambah
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {searchQuery && searchResults.length === 0 && !isSearching && (
+                    <p className="text-xs text-gray-500 italic">Tekan Cari untuk menemukan partisipan.</p>
+                  )}
                 </div>
-              </div>
+              )}
+
+              {/* Input: Jumlah Anggota Tim (Custom Counter) */}
+              {isTeam && (
+                <div className="space-y-2 pt-2">
+                  <label className="block text-sm font-sans font-medium text-foreground">Jumlah Anggota Tim (Termasuk Ketua)</label>
+                  <div className="flex items-center gap-2">
+                    <div className="relative w-32 border border-padded-white rounded-md bg-white overflow-hidden flex items-center">
+                      <User className="w-4 h-4 text-foreground absolute left-3" />
+                      <input 
+                        type="text" 
+                        value={members.length + 1} 
+                        readOnly
+                        className="w-full pl-9 pr-3 py-2 font-plex text-sm text-foreground focus:outline-none bg-transparent"
+                      />
+                    </div>
+                    <span className="text-xs text-default-gray">
+                      Min: {competition.team_size_min || 1} | Max: {competition.team_size_max || 3}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* List Anggota Tim */}
-              <div className="space-y-2 pt-2">
-                <label className="block text-sm font-sans font-medium text-foreground">Anggota Tim</label>
-                <div className="border border-padded-white rounded-lg p-2 bg-white">
-                  
-                  <div className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-primary border-b border-padded-white/50">
-                    <div className="col-span-1 font-sans font-semibold">1</div>
-                    <div className="col-span-4 font-medium truncate">Yosan Sonjayas</div>
-                    <div className="col-span-3">Ketua Tim</div>
-                    <div className="col-span-4 truncate">yosansonphoenix@gmail.com</div>
-                  </div>
-                  
-                  <div className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-foreground border-b border-padded-white/50">
-                    <div className="col-span-1 font-sans text-default-gray">2</div>
-                    <div className="col-span-4 truncate">Muhammad Aulia Radzaky</div>
-                    <div className="col-span-3">Anggota Tim</div>
-                    <div className="col-span-4 truncate text-default-gray">auliaraadzaky@gmail.com</div>
-                  </div>
+              {isTeam && (
+                <div className="space-y-2 pt-2">
+                  <label className="block text-sm font-sans font-medium text-foreground">Daftar Anggota Tim</label>
+                  <div className="border border-padded-white rounded-lg p-2 bg-white">
+                    
+                    {/* Leader Row */}
+                    <div className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-primary border-b border-padded-white/50 items-center">
+                      <div className="col-span-1 font-sans font-semibold">1</div>
+                      <div className="col-span-4 font-semibold truncate">{leaderProfile?.username}</div>
+                      <div className="col-span-3">Ketua Tim (Anda)</div>
+                      <div className="col-span-4 truncate text-right text-xs text-default-gray">{leaderEducation?.institution_name || '-'}</div>
+                    </div>
+                    
+                    {/* Members Rows */}
+                    {members.map((member, idx) => (
+                      <div key={member.participant_id} className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-foreground border-b border-padded-white/50 last:border-b-0 items-center">
+                        <div className="col-span-1 font-sans text-default-gray">{idx + 2}</div>
+                        <div className="col-span-4 truncate font-medium">{member.username}</div>
+                        <div className="col-span-3 text-default-gray">Anggota Tim</div>
+                        <div className="col-span-3 truncate text-xs text-default-gray">{member.institution}</div>
+                        <div className="col-span-1 text-right">
+                          <button 
+                            type="button" 
+                            onClick={() => removeMember(idx)}
+                            className="text-red-500 hover:text-red-700 p-1"
+                          >
+                            <Trash2 className="w-4 h-4 inline" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
 
-                  <div className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-foreground border-b border-padded-white/50">
-                    <div className="col-span-1 font-sans text-default-gray">3</div>
-                    <div className="col-span-4 truncate">Novia Nastiti</div>
-                    <div className="col-span-3">Anggota Tim</div>
-                    <div className="col-span-4 truncate text-default-gray">auliaraadzaky@gmail.com</div>
-                  </div>
+                    {members.length === 0 && (
+                      <div className="p-3 text-center text-xs text-default-gray italic">
+                        Belum ada anggota tim tambahan yang ditambahkan.
+                      </div>
+                    )}
 
-                  <div className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-foreground">
-                    <div className="col-span-1 font-sans text-default-gray">4</div>
-                    <div className="col-span-4 truncate">Alif Hakim</div>
-                    <div className="col-span-3">Anggota Tim</div>
-                    <div className="col-span-4 truncate text-default-gray">auliaraadzaky@gmail.com</div>
                   </div>
-
                 </div>
-              </div>
+              )}
 
               {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-4 pt-6">
-                <button type="button" className="px-6 py-2.5 rounded-md border border-primary text-primary font-sans font-medium text-sm hover:bg-blue-50 transition-colors">
+              <div className="flex flex-wrap items-center gap-4 pt-6 border-t border-gray-100">
+                <button 
+                  type="button" 
+                  onClick={() => router.back()}
+                  className="px-6 py-2.5 rounded-md border border-primary text-primary font-sans font-medium text-sm hover:bg-blue-50 transition-colors"
+                >
                   Batal
                 </button>
-                <button type="submit" className="px-6 py-2.5 rounded-md bg-primary text-white font-sans font-medium text-sm hover:bg-primary-hover transition-colors shadow-sm">
-                  Daftar Sekarang
+                <button 
+                  type="submit" 
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-md bg-primary text-white font-sans font-medium text-sm hover:bg-primary-hover transition-colors shadow-sm disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting ? 'Memproses...' : 'Daftar Sekarang'}
                 </button>
               </div>
 
@@ -201,7 +639,9 @@ export default function DaftarLombaKelompokPage() {
                   <Calendar className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Tanggal Pelaksanaan</p>
-                    <p className="text-sm font-bold font-sans text-foreground">26 Maret 2026</p>
+                    <p className="text-sm font-bold font-sans text-foreground">
+                      {formatTanggal(event.start_date)} - {formatTanggal(event.end_date)}
+                    </p>
                   </div>
                 </div>
                 
@@ -209,7 +649,9 @@ export default function DaftarLombaKelompokPage() {
                   <Users className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Tipe Lomba</p>
-                    <p className="text-sm font-bold font-sans text-foreground">Kelompok</p>
+                    <p className="text-sm font-bold font-sans text-foreground capitalize">
+                      {competition.type === 'team' ? 'Kelompok / Tim' : 'Individu'}
+                    </p>
                   </div>
                 </div>
                 
@@ -217,7 +659,9 @@ export default function DaftarLombaKelompokPage() {
                   <Clock className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Batas waktu Pendaftaran</p>
-                    <p className="text-sm font-bold font-sans text-foreground">25 Maret 2026</p>
+                    <p className="text-sm font-bold font-sans text-foreground">
+                      {formatTanggal(event.start_date)}
+                    </p>
                   </div>
                 </div>
                 
@@ -225,7 +669,7 @@ export default function DaftarLombaKelompokPage() {
                   <Flag className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Pelaksanaan Lomba</p>
-                    <p className="text-sm font-bold font-sans text-foreground">Online</p>
+                    <p className="text-sm font-bold font-sans text-foreground">{event.location || 'Online'}</p>
                   </div>
                 </div>
               </div>
@@ -236,19 +680,23 @@ export default function DaftarLombaKelompokPage() {
                 <FileText className="w-5 h-5 text-foreground" /> Dokumen
               </h2>
               
-              <div className="border border-padded-white rounded-lg p-3 flex items-start gap-3 hover:bg-gray-50 transition-colors cursor-pointer group">
-                <div className="flex-1 overflow-hidden">
-                  <p className="text-sm font-medium font-sans text-foreground truncate group-hover:text-primary transition-colors">
-                    Aturan Lomba NEXT Piloting - Revi...
-                  </p>
-                  <p className="text-xs text-default-gray mt-1">PDF</p>
-                </div>
-                <div className="w-16 h-12 bg-gray-900 rounded flex-shrink-0 relative overflow-hidden">
-                   <div className="absolute inset-0 opacity-40 text-[8px] text-white p-1 break-words font-mono">
-                     RULESET NEXT PILOTING v1.0
-                   </div>
-                </div>
-              </div>
+              {event.event_guidebook ? (
+                <a 
+                  href={juknisUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="border border-padded-white rounded-lg p-3 flex items-start gap-3 hover:bg-gray-50 transition-colors cursor-pointer group"
+                >
+                  <div className="flex-1 overflow-hidden">
+                    <p className="text-sm font-medium font-sans text-foreground truncate group-hover:text-primary transition-colors">
+                      Juknis - {event.event_name}
+                    </p>
+                    <p className="text-xs text-default-gray mt-1">PDF</p>
+                  </div>
+                </a>
+              ) : (
+                <p className="text-sm text-gray-500">Juknis belum tersedia</p>
+              )}
             </div>
 
             <div className="bg-primary rounded-xl border border-primary p-6 shadow-sm text-white">
@@ -269,6 +717,12 @@ export default function DaftarLombaKelompokPage() {
 
         </div>
       </main>
+
+      <Toast 
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+      />
     </div>
   );
-}
+}

@@ -151,7 +151,19 @@ export default function ParticipantHistoryPage() {
               }
             }
 
-            const avatars = (item.entry_members || []).map((m: any) => m.participants?.profiles?.profile_image || '/images/default-avatar.png');
+            const avatars = (item.entry_members || []).map((m: any) => {
+              const img = m.participants?.profiles?.profile_image;
+              if (img && typeof img === 'string' && img.trim() !== '') {
+                if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('/')) {
+                  return img;
+                }
+                const { data: publicUrlData } = supabase.storage
+                  .from("profiles")
+                  .getPublicUrl(`participants/${img}`);
+                return publicUrlData?.publicUrl || '/images/default-avatar.png';
+              }
+              return '/images/default-avatar.png';
+            });
 
             acc.push({
               id: item.entry_id,
@@ -390,9 +402,9 @@ export default function ParticipantHistoryPage() {
                     <div className="flex flex-col gap-2">
                       <span className="text-[14px] font-medium text-[#2A2A2A]">{row.tipe}</span>
 
-                      {row.avatars.length > 0 && (
+                      {row.avatars.filter((url: string) => url && (url.startsWith('/') || url.startsWith('http'))).length > 0 && (
                         <div className="flex -space-x-4">
-                          {row.avatars.map((avatar: string, i: number) => (
+                          {row.avatars.filter((url: string) => url && (url.startsWith('/') || url.startsWith('http'))).map((avatar: string, i: number) => (
                             <div key={i} className="w-12 h-12 rounded-full border border-white overflow-hidden bg-gray-200 relative">
                               <Image src={avatar} alt={`Team member ${i + 1}`} fill className="object-cover" />
                             </div>

@@ -1,4 +1,6 @@
-import React from 'react';
+"use client";
+
+import React, { useState, useEffect } from 'react';
 import { 
   Search, 
   Filter, 
@@ -12,17 +14,88 @@ import {
   GraduationCap
 } from 'lucide-react';
 import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
+
+// Helper untuk format tanggal
+const formatTanggal = (dateString: string) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+};
+
+// Helper untuk menghitung sisa hari
+const calculateDaysLeft = (endDateStr: string) => {
+  if (!endDateStr) return '';
+  const end = new Date(endDateStr);
+  const now = new Date();
+  const diffTime = end.getTime() - now.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) return 'Berakhir';
+  return `Berakhir dalam ${diffDays} hari`;
+};
 
 export default function EventDashboard() {
+  const [events, setEvents] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filteredEvents, setFilteredEvents] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchEvents = async () => {
+      try {
+        setIsLoading(true);
+        const { data, error } = await supabase
+          .from('events')
+          .select(`
+            *,
+            organizers (
+              organization_name
+            ),
+            competitions (
+              status
+            )
+          `)
+          .eq('status', 'active')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        setEvents(data || []);
+        setFilteredEvents(data || []);
+      } catch (err: any) {
+        console.error("Gagal memuat event:", err.message);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchEvents();
+  }, []);
+
+  // Filter pencarian
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setFilteredEvents(events);
+    } else {
+      const filtered = events.filter(event => 
+        event.event_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (event.description && event.description.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+      setFilteredEvents(filtered);
+    }
+  }, [searchQuery, events]);
+
   return (
     <div className="min-h-screen bg-white text-foreground flex flex-col font-plex">
       {/* MAIN CONTENT */}
       <main className="flex-1 w-full max-w-7xl mx-auto p-6 md:p-8 space-y-8">
         
         {/* HERO BANNER */}
-        <section className="bg-primary rounded-xl p-6 md:p-8 text-white relative overflow-hidden shadow-md">
-          {/* Efek dekorasi background simpel mirip garis-garis di desain */}
-          <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'linear-gradient(45deg, transparent 48%, rgba(255,255,255,0.3) 50%, transparent 52%)', backgroundSize: '2rem 2rem' }}></div>
+        <section className="bg-[#1A73E8] rounded-xl p-6 md:p-8 text-white relative overflow-hidden shadow-md">
+          <div className="absolute inset-0 z-0 bg-[url('/images/bg.png')] bg-cover bg-center pointer-events-none"></div>
           
           <div className="relative z-10 flex flex-col space-y-6">
             <div className="flex items-center space-x-4">
@@ -42,6 +115,8 @@ export default function EventDashboard() {
                 <Search className="w-5 h-5 text-gray-400" />
                 <input 
                   type="text" 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Telusuri Event yang tersedia" 
                   className="w-full ml-3 outline-none text-foreground font-plex text-sm bg-transparent" 
                 />
@@ -66,8 +141,19 @@ export default function EventDashboard() {
 
         {/* EVENT LIST */}
         <section className="space-y-6">
-          <EventCard />
-          <EventCard />
+          {isLoading ? (
+            <div className="text-center py-12 text-gray-500 font-medium font-plex">
+              Memuat daftar event...
+            </div>
+          ) : filteredEvents.length === 0 ? (
+            <div className="text-center py-12 text-gray-500 font-medium font-plex">
+              Event tidak ditemukan atau belum tersedia.
+            </div>
+          ) : (
+            filteredEvents.map((event) => (
+              <EventCard key={event.event_id} event={event} />
+            ))
+          )}
         </section>
 
       </main>
@@ -76,13 +162,33 @@ export default function EventDashboard() {
 }
 
 {/* REUSABLE EVENT CARD COMPONENT */}
-function EventCard({ eventId = "YR2234455" }: { eventId?: string }) {
+function EventCard({ event }: { event: any }) {
+  const daysLeft = calculateDaysLeft(event.end_date);
+  const totalLomba = event.competitions?.length || 0;
+  
+  // Dapatkan public URL dari bucket 'events' dan folder 'posters'
+  let imageUrl = "https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?q=80&w=1000&auto=format&fit=crop";
+  if (event.poster) {
+    const { data: imgData } = supabase
+      .storage
+      .from('events')
+      .getPublicUrl(`posters/${event.poster}`);
+    imageUrl = imgData?.publicUrl || imageUrl;
+  }
+
+  const organizerData = Array.isArray(event.organizers) ? event.organizers[0] : event.organizers;
+  const namaPenyelenggara = organizerData?.organization_name || 'Penyelenggara';
+
   return (
     <div className="bg-white rounded-xl shadow-sm border border-padded-white overflow-hidden flex flex-col md:flex-row transition-shadow hover:shadow-md">
       
-      {/* ... (Bagian Gambar Thumbnail Tetap Sama) ... */}
-      <div className="w-full md:w-[300px] min-h-[220px] bg-gradient-to-br from-primary to-blue-900 relative">
-        <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 20% 50%, rgba(255,255,255,0.4) 0%, transparent 50%)' }}></div>
+      {/* Gambar Thumbnail */}
+      <div className="w-full md:w-[300px] min-h-[220px] relative bg-gray-100 overflow-hidden">
+        <img 
+          src={imageUrl} 
+          alt={event.event_name} 
+          className="w-full h-full object-cover absolute inset-0"
+        />
       </div>
 
       <div className="flex-1 p-6 flex flex-col justify-between">
@@ -90,10 +196,9 @@ function EventCard({ eventId = "YR2234455" }: { eventId?: string }) {
           
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="flex flex-wrap gap-2 items-center">
-              {/* ... (Bagian Badge Berlangsung & Kategori Tetap Sama) ... */}
               <span className="px-3 py-1 text-xs font-semibold text-arka-green bg-green-50 rounded-sm border border-green-200 flex items-center shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-arka-green mr-2 animate-pulse"></span>
-                Berlangsung <span className="mx-2 text-green-300">|</span> Berakhir dalam 1 hari
+                Berlangsung <span className="mx-2 text-green-300">|</span> {daysLeft}
               </span>
               <span className="px-3 py-1 text-xs font-semibold text-yellow-800 bg-accent/90 rounded-sm flex items-center shadow-sm">
                 <GraduationCap className="w-3.5 h-3.5 mr-1.5" />
@@ -101,27 +206,43 @@ function EventCard({ eventId = "YR2234455" }: { eventId?: string }) {
               </span>
             </div>
             
-            {/* INI BAGIAN YANG BERUBAH: <button> menjadi <Link> */}
-            {/* Arahkan href ke struktur folder dinamis yang kita bahas sebelumnya */}
             <Link 
-  href={`/peserta/beranda/detail_event/${eventId}`} // Tambahkan /beranda di depannya
-  className="bg-primary hover:bg-primary-hover text-white text-sm font-medium px-4 py-2 rounded-md transition-colors flex items-center gap-1 font-sans shadow-sm whitespace-nowrap"
->
-  Lihat Detail <ChevronRight className="w-4 h-4 ml-1" />
-</Link>
+              href={`/peserta/beranda/detail_event/${event.event_id}`}
+              className="bg-primary hover:bg-primary-hover text-white text-sm font-medium px-4 py-2 rounded-md transition-colors flex items-center gap-1 font-sans shadow-sm whitespace-nowrap"
+            >
+              Lihat Detail <ChevronRight className="w-4 h-4 ml-1" />
+            </Link>
           </div>
 
-          {/* ... (Sisa kode Title, Deskripsi, dan Grid Meta Info tetap sama persis) ... */}
           <div>
             <h3 className="text-xl md:text-2xl font-bold font-sans text-foreground mb-2">
-              Hackaton #{eventId}
+              {event.event_name}
             </h3>
             <p className="text-sm font-plex text-default-gray leading-relaxed line-clamp-2 max-w-4xl">
-              Linux Mint is an operating system for desktop and laptop computers...
+              {event.description || 'Tidak ada deskripsi event.'}
             </p>
           </div>
           
-          {/* ... */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-padded-white/60">
+            <div>
+              <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><User className="w-3 h-3" /> Penyelenggara</p>
+              <p className="text-xs font-semibold text-foreground font-sans truncate">{namaPenyelenggara}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><MapPin className="w-3 h-3" /> Lokasi</p>
+              <p className="text-xs font-semibold text-foreground font-sans truncate">{event.location || 'Online'}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><Calendar className="w-3 h-3" /> Pelaksanaan</p>
+              <p className="text-xs font-semibold text-[#1A73E8] font-sans truncate">
+                {formatTanggal(event.start_date)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><Trophy className="w-3 h-3" /> Jumlah Lomba</p>
+              <p className="text-xs font-semibold text-foreground font-sans">{totalLomba} Jenis Lomba</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>

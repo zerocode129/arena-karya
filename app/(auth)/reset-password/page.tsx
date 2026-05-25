@@ -20,7 +20,7 @@ export default function ResetPassword() {
 
 
   // Helper Toast
-  const showToast = (message, type = "success") => {
+  const showToast = (message: string, type: "success" | "error" | "warning" = "success") => {
     setToast({ show: true, message, type });
 
     setTimeout(() => {

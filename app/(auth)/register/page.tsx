@@ -56,7 +56,7 @@ export default function RegisterPage() {
   });
 
   // Toast Helper
-  const showToast = (message, type = "success") => {
+  const showToast = (message: string, type: "success" | "error" | "warning" = "success") => {
     setToast({ show: true, message, type });
 
     setTimeout(() => {
@@ -64,10 +64,10 @@ export default function RegisterPage() {
     }, 3000);
   };
 
-  const showError = (msg) => showToast(msg, "error");
+  const showError = (msg: string) => showToast(msg, "error");
 
   // LOGIC REGISTER SUPABASE
-  const handleRegister = async (e) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!role) {
@@ -180,7 +180,7 @@ export default function RegisterPage() {
       // REDIRECT KE VERIFIKASI EMAIL
       // router.push('/verify-email-notice');
       
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error Registrasi:", error);
       showError(error.message || "Terjadi kesalahan sistem");
     }

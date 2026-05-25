@@ -189,7 +189,7 @@ export default function ProfilePage() {
         }
       }
 
-    } catch (error) {
+    } catch (error: any) {
       console.error("Update profile error:", error);
 
       setToast({
