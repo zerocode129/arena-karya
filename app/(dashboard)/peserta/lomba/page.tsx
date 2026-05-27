@@ -75,6 +75,9 @@ export default function ParticipantCompetitionPage() {
               ),
               stages (
                 stage_name,
+                stage_order,
+                start_date,
+                end_date,
                 status
               )
             ),
@@ -84,7 +87,8 @@ export default function ParticipantCompetitionPage() {
             stage_participants (
               qualification_status,
               stages (
-                stage_name
+                stage_name,
+                stage_order
               )
             ),
             awards (
@@ -99,41 +103,62 @@ export default function ParticipantCompetitionPage() {
         }
 
         if (data) {
-          const activeData = data.filter((item: any) => {
-            const comp = item.competitions || {};
-            if (comp.status === 'end') return false;
-
-            const sps = item.stage_participants || [];
-            if (sps.some((sp: any) => sp.qualification_status === 'eliminated')) return false;
-
-            const awards = item.awards || [];
-            if (awards.length > 0) return false;
-
-            return true;
-          });
-
-          const formattedData = activeData.map((item: any) => {
-            // Karena relasi, object bisa berupa array atau single object tergantung schema (one-to-many atau many-to-one).
-            // `competitions` adalah many-to-one dari `entries`, jadi berupa single object.
+          // FORMAT & KALKULASI DATA DAHULU
+          const processedData = data.map((item: any) => {
             const comp = item.competitions || {};
             const event = comp.events || {};
             const organizer = event.organizers || {};
+            const compStages = comp.stages || [];
+            const sps = item.stage_participants || [];
 
-            // `entry_payments` adalah one-to-many dari `entries`
+            // Cari Tahap Lomba Aktif Berdasarkan Tanggal
+            let activeStageName = 'Pendaftaran';
+            let activeStageOrder = 0;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const sortedStages = [...compStages].sort((a, b) => (a.stage_order || 0) - (b.stage_order || 0));
+            
+            for (const stage of sortedStages) {
+              if (stage.start_date) {
+                const stageStartDate = new Date(stage.start_date + 'T00:00:00');
+                stageStartDate.setHours(0, 0, 0, 0);
+                if (today >= stageStartDate) {
+                  activeStageName = stage.stage_name;
+                  activeStageOrder = stage.stage_order;
+                }
+              }
+            }
+
+            // Cari Status dan Tahap Tertinggi Peserta Saat Ini
+            let userHighestStageOrder = 0;
+            let isUserEliminated = false;
+
+            if (sps.length > 0) {
+              // Urutkan tahapan yang diikuti peserta berdasarkan stage_order
+              const sortedSps = [...sps].sort((a, b) => (a.stages?.stage_order || 0) - (b.stages?.stage_order || 0));
+              const lastSp = sortedSps[sortedSps.length - 1]; // Ambil tahap terakhir
+              
+              userHighestStageOrder = lastSp.stages?.stage_order || 0;
+              isUserEliminated = lastSp.qualification_status === 'eliminated';
+            }
+
+            // Tentukan Apakah Lomba Masih Boleh Tampil
+            let shouldShow = true;
+            if (comp.status === 'end' || (item.awards && item.awards.length > 0)) {
+              shouldShow = false; // Lomba benar-benar selesai
+            } else if (isUserEliminated && activeStageOrder > userHighestStageOrder) {
+              // Jika peserta tereliminasi DAN lomba sudah beralih ke tahap selanjutnya (Order Lomba > Order Peserta),
+              // maka sembunyikan lomba dari daftar "Berlangsung".
+              shouldShow = false;
+            }
+
+            // Siapkan Data UI
             const paymentStatus = (item.entry_payments && item.entry_payments.length > 0)
               ? item.entry_payments[0].status
               : 'Belum Bayar';
 
-            // Ambil tahap dari stage_participants
-            const sps = item.stage_participants || [];
-            let activeStage = 'Pendaftaran';
-            if (sps.length > 0) {
-              const lastSp = sps[sps.length - 1];
-              activeStage = lastSp.stages?.stage_name || 'Tahap Seleksi';
-            }
-
             const jumlah_entries = (comp.entries && comp.entries.length > 0) ? comp.entries[0].count : 0;
-
             let sisaTimPribCalc = '-';
             if (comp.type === 'individu' && comp.max_participants) {
               sisaTimPribCalc = `sisa ${comp.max_participants - jumlah_entries}/${comp.max_participants} peserta`;
@@ -149,35 +174,26 @@ export default function ParticipantCompetitionPage() {
               ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(Number(comp.price))
               : 'Gratis';
 
-            const ketentuan = comp.type === 'team' ? `Tim (Max ${comp.team_size_max || '-'} Orang)` : 'Individu';
-
-            // Penyesuaian mapping status database ke tampilan UI
             const statusAktifUI = comp.status === 'active' ? 'Berlangsung' : (comp.status === 'end' ? 'Selesai' : 'Draft');
             const statusPembayaranUI = biaya === 'Gratis'
               ? 'Gratis'
               : (paymentStatus === 'terverifikasi' ? 'Lunas' : (paymentStatus === 'pending' ? 'Menunggu Pembayaran' : (paymentStatus === 'ditolak' ? 'Ditolak' : paymentStatus)));
 
-            // Hitung sisa hari
             let waktuSisaText = 'Berakhir dalam - hari';
             if (event.end_date) {
-              const endDateObj = new Date(event.end_date);
-              const today = new Date();
-              today.setHours(0, 0, 0, 0);
-              endDateObj.setHours(0, 0, 0, 0);
+              const endDateObj = new Date(event.end_date + 'T00:00:00');
               const diffTime = endDateObj.getTime() - today.getTime();
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-              if (diffDays > 0) {
-                waktuSisaText = `Berakhir dalam ${diffDays} hari`;
-              } else if (diffDays === 0) {
-                waktuSisaText = 'Berakhir hari ini';
-              } else {
-                waktuSisaText = 'Sudah berakhir';
-              }
+              const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+              
+              if (diffDays > 0) waktuSisaText = `Berakhir dalam ${diffDays} hari`;
+              else if (diffDays === 0) waktuSisaText = 'Berakhir hari ini';
+              else waktuSisaText = 'Sudah berakhir';
             }
 
             return {
               id: item.entry_id,
+              shouldShow,
+              isUserEliminated,
               statusAktif: statusAktifUI,
               waktuSisa: waktuSisaText,
               tagsKategori: comp.type === 'team' ? 'Tim' : 'Individu',
@@ -186,15 +202,16 @@ export default function ParticipantCompetitionPage() {
               description: comp.description || 'Tidak ada deskripsi',
               penyelenggara: organizer.organization_name || '-',
               event: event.event_name || '-',
-              tahap: activeStage,
-              ketentuan: ketentuan,
+              tahap: activeStageName, 
+              ketentuan: comp.type === 'team' ? `Tim (Max ${comp.team_size_max || '-'} Orang)` : 'Individu',
               biaya: biaya,
               dateRange: dateRange,
               statusPembayaran: statusPembayaranUI
             };
           });
-
-          setDaftarLomba(formattedData);
+          // FILTER DATA YANG BOLEH TAMPIL
+          const finalData = processedData.filter((item: any) => item.shouldShow);
+          setDaftarLomba(finalData);
         }
       } catch (err) {
         console.error('Unexpected error:', err);
@@ -333,7 +350,7 @@ export default function ParticipantCompetitionPage() {
               </div>
 
               <h3 className="text-[20px] font-bold text-[#2A2A2A] mb-1.5">{lomba.title}</h3>
-              <p className="text-[16px] text-[#777777] mb-6 leading-relaxed max-w-5xl">{lomba.description}</p>
+              <p className="text-[16px] text-[#777777] mb-6 leading-relaxed line-clamp-2 max-w-6xl">{lomba.description}</p>
 
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
                 <div className="flex flex-col gap-1">
