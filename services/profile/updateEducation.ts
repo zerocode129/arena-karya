@@ -1,10 +1,12 @@
 import { supabase } from '@/lib/supabase'
 
 interface UpdateEducationPayload {
-  school_name: string
+  institution_name: string
   education_level: string
-  major: string
-  graduation_year: number
+  province?: string
+  regency?: string
+  district?: string
+  school_address?: string
 }
 
 export async function updateEducation(
