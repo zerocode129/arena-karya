@@ -414,7 +414,7 @@ export default function ParticipantHistoryPage() {
                     <div className="flex flex-col gap-2">
                       <span className="text-[14px] font-medium text-[#2A2A2A]">{row.tipe}</span>
 
-                      {row.avatars.length > 0 && (
+                      {row.avatars.filter((url: string) => url && (url.startsWith('/') || url.startsWith('http'))).length > 0 && (
                         <div className="flex -space-x-4">
                           {/* Hanya merender maksimal 5 gambar */}
                           {row.avatars.slice(0, 5).map((avatar: string, i: number) => {
