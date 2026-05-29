@@ -14,7 +14,7 @@ import {
 
 import { useState } from "react";
 
-export default function DaftarEventPage() {
+export default function ParticipantCompetitionRegisterPage() {
   const [members, setMembers] = useState([
     {
       id: 1,

@@ -168,7 +168,15 @@ export default function ParticipantHistoryPage() {
               hasilColor = 'bg-red-100 text-red-600';
             }
 
-            const avatars = (item.entry_members || []).map((m: any) => m.participants?.profiles?.profile_image || '/images/default-avatar.png');
+            const avatars = (item.entry_members || []).map((m: any) => {
+            const fileName = m.participants?.profiles?.profile_image;
+              if (!fileName) return '/images/default-avatar.png';
+              if (fileName.startsWith('http')) return fileName;
+              const { data } = supabase.storage
+                .from('profiles')
+                .getPublicUrl(`participants/${fileName}`);
+              return data.publicUrl;
+            });
 
             acc.push({
               id: item.entry_id,
@@ -199,8 +207,7 @@ export default function ParticipantHistoryPage() {
     fetchRiwayat();
   }, []);
 
-  // 3. LOGIKA FILTERING & SORTING
-  // 3. LOGIKA FILTERING & SORTING
+  // LOGIKA FILTERING & SORTING
   const filteredAndSortedData = dataRiwayat
     .filter((lomba) => {
       // Pencarian text
@@ -223,7 +230,7 @@ export default function ParticipantHistoryPage() {
       }
     });
 
-  // 4. LOGIKA PAGINATION
+  // LOGIKA PAGINATION
   const totalPages = Math.max(1, Math.ceil(filteredAndSortedData.length / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -409,11 +416,28 @@ export default function ParticipantHistoryPage() {
 
                       {row.avatars.length > 0 && (
                         <div className="flex -space-x-4">
-                          {row.avatars.map((avatar: string, i: number) => (
-                            <div key={i} className="w-12 h-12 rounded-full border border-white overflow-hidden bg-gray-200 relative">
-                              <img src={avatar || '/images/default-avatar.png'} alt={`Team member ${i + 1}`} className="w-full h-full object-cover" />
-                            </div>
-                          ))}
+                          {/* Hanya merender maksimal 5 gambar */}
+                          {row.avatars.slice(0, 5).map((avatar: string, i: number) => {
+                            const isLastImage = i === 4 && row.avatars.length > 5;
+                            const remainingCount = row.avatars.length - 4; 
+                            return (
+                              <div key={i} className="w-12 h-12 rounded-full border border-white overflow-hidden bg-gray-200 relative z-10">
+                                {/* Gambar Profil */}
+                                <img 
+                                  src={avatar} 
+                                  alt={`Peserta ${i + 1}`} 
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => { (e.target as HTMLImageElement).src = '/images/default-avatar.png'; }} 
+                                />
+                                {/* Overlay Gelap dengan Angka (Hanya muncul di gambar ke-5 jika sisa peserta masih ada) */}
+                                {isLastImage && (
+                                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-xs font-bold">
+                                    +{remainingCount}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

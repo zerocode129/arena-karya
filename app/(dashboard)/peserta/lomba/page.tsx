@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import Link from 'next/link';
 import {
   Search,
   Filter,
@@ -344,9 +345,12 @@ export default function ParticipantCompetitionPage() {
                   </div>
                 </div>
 
-                <button className="bg-primary hover:bg-primary-hover text-white px-5 py-1.5 rounded-lg text-[15px] font-semibold flex items-center gap-1 transition-colors shrink-0">
+                <Link 
+                  href={`/peserta/lomba/${lomba.id}`} 
+                  className="bg-primary hover:bg-primary-hover text-white px-5 py-1.5 rounded-lg text-[15px] font-semibold flex items-center gap-1 transition-colors shrink-0"
+                >
                   Detail <ChevronRight className="h-4 w-4" />
-                </button>
+                </Link>
               </div>
 
               <h3 className="text-[20px] font-bold text-[#2A2A2A] mb-1.5">{lomba.title}</h3>
