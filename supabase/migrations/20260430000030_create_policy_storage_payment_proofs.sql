@@ -16,7 +16,7 @@ USING (
   AND auth.uid()::text = (storage.foldername(name))[2]
 );
 
--- Policy (Opsional): User hanya bisa MENGHAPUS/UPDATE file di foldernya sendiri
+-- Policy: User hanya bisa MENGHAPUS/UPDATE file di foldernya sendiri
 CREATE POLICY "Allow users to update/delete their own folder"
 ON storage.objects FOR UPDATE
 TO authenticated

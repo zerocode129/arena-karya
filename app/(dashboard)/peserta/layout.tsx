@@ -95,8 +95,7 @@ export default function ParticipantLayout({
     { name: "Dashboard", path: "/peserta/beranda", icon: Home },
     { name: "Lomba yang Diikuti", path: "/peserta/lomba", icon: Flag },
     { name: "Riwayat Lomba", path: "/peserta/riwayat-lomba", icon: History },
-    { name: "Penghargaan", path: "/peserta/penghargaan", icon: Trophy },
-    { name: "Profile", path: "/peserta/profil", icon: User },
+    { name: "Profil", path: "/peserta/profil", icon: User },
   ];
 
   // Logika Pemisah Variant Header & Breadcrumb

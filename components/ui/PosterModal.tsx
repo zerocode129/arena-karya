@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { X, ZoomIn } from 'lucide-react';
 
@@ -18,7 +19,7 @@ export default function PosterModal({ src, alt }: { src: string, alt: string }) 
           src={src} 
           alt={alt} 
           fill 
-          className="object-cover group-hover:scale-105 transition-transform duration-500"
+          className="object-cover object-top group-hover:scale-105 transition-transform duration-500"
           sizes="(max-width: 768px) 100vw, 50vw"
         />
         
@@ -31,9 +32,9 @@ export default function PosterModal({ src, alt }: { src: string, alt: string }) 
       </div>
 
       {/* Pop-up Modal */}
-      {isOpen && (
+      {isOpen && createPortal(
         <div 
-          className="fixed inset-0 z-200 flex items-center justify-center bg-black/90 p-4 md:p-8 backdrop-blur-sm"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-4 md:p-8 backdrop-blur-sm"
           onClick={() => setIsOpen(false)}
         >
           {/* Tombol Close */}
@@ -58,7 +59,8 @@ export default function PosterModal({ src, alt }: { src: string, alt: string }) 
               sizes="100vw"
             />
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

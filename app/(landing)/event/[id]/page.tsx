@@ -45,6 +45,10 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const { data: { session } } = await supabase.auth.getSession();
   const isLoggedIn = !!session;
 
+  // Cek apakah user adalah peserta
+  const userRole = session?.user?.user_metadata?.role;
+  const isPeserta = userRole === 'peserta';
+
   // Logic Extract Data
   const organizerData = Array.isArray(event.organizers) ? event.organizers[0] : event.organizers;
   const namaPenyelenggara = organizerData?.organization_name || 'Penyelenggara Tidak Diketahui';
@@ -89,8 +93,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           
           {/* Kolom Kiri: Poster */}
           <div className="lg:col-span-5">
-            <div className="bg-white p-3 rounded-3xl shadow-md border border-gray-100 sticky top-24">
-              <div className="relative w-full aspect-[3/4] bg-gray-100 rounded-2xl overflow-hidden">
+            <div className="bg-white p-3 rounded-3xl shadow-md border border-gray-100 sticky top-24 min-h-[600px]">
+              <div className="relative w-full h-full aspect-[3/4] bg-gray-100 rounded-2xl overflow-hidden">
                 {(() => {
                   const { data: imgData } = supabase.storage.from('events').getPublicUrl(`posters/${event.poster}`);
                   const imageUrl = event.poster ? imgData.publicUrl : '/hackathon.png';
@@ -120,22 +124,38 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             </div>
 
             {/* Card Deskripsi */}
-            <div className="bg-white p-6 rounded-2xl border border-[#bed3f3] shadow-sm flex-grow">
-              <h2 className="text-xl font-bold mb-3 text-gray-900">Deskripsi</h2>
-              <p className="text-gray-600 leading-relaxed text-sm lg:text-base">
-                {event.description || 'Tidak ada deskripsi event.'}
-              </p>
+            <div className="bg-white p-6 rounded-2xl border border-[#bed3f3] shadow-sm flex flex-col">
+              <h2 className="text-xl font-bold mb-3 text-gray-900">Deskripsi Event</h2>
+                <div className="text-gray-600 leading-relaxed text-sm lg:text-base h-48 overflow-y-auto pr-2">
+                  {event.description || 'Tidak ada deskripsi event.'}
+                </div>
             </div>
 
             {/* Tombol Aksi */}
             <div className="flex flex-col gap-3">
               {/* Login Logic untuk Daftar */}
-              <Link 
-                href={isLoggedIn ? `/daftar-event/${event.event_id}` : '/login'}
-                className="w-full bg-primary hover:bg-[#3367d6] text-white text-center font-bold py-3.5 rounded-xl shadow-sm transition-colors"
-              >
-                Daftar Event
-              </Link>
+              {!isLoggedIn ? (
+                <Link
+                  href="/login"
+                  className="w-full bg-primary hover:bg-[#3367d6] text-white text-center font-bold py-3.5 rounded-xl shadow-sm transition-colors"
+                >
+                  Login untuk Mendaftar
+                </Link>
+              ) : isPeserta ? (
+                <Link
+                  href={`/peserta/beranda/detail-event/${event.event_id}`}
+                  className="w-full bg-primary hover:bg-[#3367d6] text-white text-center font-bold py-3.5 rounded-xl shadow-sm transition-colors"
+                >
+                  Daftar Event
+                </Link>
+              ) : (
+                <button
+                  disabled
+                  className="w-full bg-gray-400 text-white text-center font-bold py-3.5 rounded-xl shadow-sm cursor-not-allowed"
+                >
+                  Hanya Peserta yang Dapat Mendaftar
+                </button>
+              )}
               
               {/* Link Juknis */}
               <a 

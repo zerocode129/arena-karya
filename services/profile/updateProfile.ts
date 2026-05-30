@@ -1,9 +1,9 @@
 import { supabase } from '@/lib/supabase'
 
 interface UpdateProfilePayload {
-  full_name: string
+  username: string
   phone: string
-  avatar_url?: string
+  profile_image?: string
 }
 
 export async function updateProfile(

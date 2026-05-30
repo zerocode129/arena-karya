@@ -26,3 +26,5 @@ CREATE TYPE entry_member_role_enum AS ENUM ('leader', 'member');
 CREATE TYPE qualification_status_enum AS ENUM ('pending', 'qualified', 'eliminated');
 
 CREATE TYPE entry_payment_status_enum AS ENUM ('pending', 'verified', 'rejected');
+
+CREATE TYPE institution_region_enum AS ENUM ('indonesia', 'overseas');

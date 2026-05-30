@@ -253,19 +253,6 @@ export default function EventPage() {
                           <span className="text-sm font-semibold leading-tight">{jumlahLomba}</span>
                         </div>
                       </div>
-
-                      {/* Biaya Pendaftaran */}
-                      <div className="flex items-center">
-                        <Banknote className="h-6 w-6 mr-4 text-black" />
-                        <div className="flex flex-col">
-                          <span className="text-xs text-gray-500">Biaya Pendaftaran</span>
-                          <span className="text-sm font-semibold leading-tight">
-                            {event.registration_fee !== undefined && event.registration_fee !== null && event.registration_fee > 0 
-                              ? `Rp ${event.registration_fee}` 
-                              : 'Gratis'}
-                          </span>
-                        </div>
-                      </div>
                     </div>
 
                     <Link 
