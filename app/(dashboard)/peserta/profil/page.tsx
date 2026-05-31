@@ -39,18 +39,18 @@ export default function ParticipantProfilePage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [profileImage, setProfileImage] = useState("images/default-avatar.png");
+  const [profileImage, setProfileImage] = useState("/images/default-avatar.png");
   const [uploading, setUploading] = useState(false);
   const [currentImageName, setCurrentImageName] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [birthDate, setBirthDate] = useState("");
+  const [country, setCountry] = useState("indonesia");
   const [personalAddress, setPersonalAddress] = useState("");
   /* ========================================
      EDUCATION (DETAIL PENDIDIKAN)
   ======================================== */
   const [jenjang, setJenjang] = useState("high_school");
-  const [institutionRegion, setInstitutionRegion] = useState("indonesia");
   
   // Wilayah Pendidikan
   const [eduProvId, setEduProvId] = useState("");
@@ -69,13 +69,21 @@ export default function ParticipantProfilePage() {
   const [eduDistricts, setEduDistricts] = useState<Region[]>([]);
   const [apiSchools, setApiSchools] = useState<Region[]>([]);
 
-  const educationLevels = [
-    { id: "elementary_school", name: "SD/MI" },
-    { id: "middle_school", name: "SMP/MTs" },
-    { id: "high_school", name: "SMA/SMK/MA" },
-    { id: "college", name: "Perguruan Tinggi" }
-  ];
-  const regions = [{ id: "indonesia", name: "Indonesia" }, { id: "overseas", name: "Luar Negeri" }];
+  const educationLevels = country === "indonesia" 
+    ? [
+        { id: "elementary_school", name: "SD/MI" },
+        { id: "middle_school", name: "SMP/MTs" },
+        { id: "high_school", name: "SMA/SMK/MA" },
+        { id: "college", name: "Perguruan Tinggi" }
+      ]
+    : [
+        { id: "elementary_school", name: "Elementary School" },
+        { id: "middle_school", name: "Middle School" },
+        { id: "high_school", name: "High School" },
+        { id: "college", name: "College / University" }
+      ];
+      
+  const countries = [{ id: "indonesia", name: "Indonesia" }, { id: "overseas", name: "Luar Negeri" }];
   /* ========================================
      STATE API WILAYAH (GLOBAL)
   ======================================== */
@@ -122,7 +130,7 @@ export default function ParticipantProfilePage() {
     setApiSchools([]); 
   }, [eduRegId, jenjang]);
 
-  // Fetch Kembali Wilayah
+  // Pulihkan ID Provinsi
   useEffect(() => {
     if (apiProvinces.length > 0 && eduProvName && !eduProvId) {
       const prov = apiProvinces.find((p) => p.name === eduProvName);
@@ -167,6 +175,8 @@ export default function ParticipantProfilePage() {
           setCurrentImageName(profile.profile_image);
           const { data } = supabase.storage.from("profiles").getPublicUrl(`participants/${profile.profile_image}`);
           setProfileImage(data.publicUrl);
+        } else {
+          setProfileImage("/images/default-avatar.png");
         }
       }
 
@@ -174,13 +184,13 @@ export default function ParticipantProfilePage() {
       const { data: participant } = await supabase.from("participants").select("*").eq("profile_id", user.id).single();
       if (participant) {
         setBirthDate(participant.birth_date || "");
-        setPersonalAddress(participant.address || ""); 
+        setCountry(participant.country || "indonesia");
+        setPersonalAddress(participant.address || "");
 
         /* EDUCATION */
         const { data: education } = await supabase.from("participant_education").select("*").eq("participant_id", participant.participant_id).single();
         if (education) {
           setJenjang(education.education_level || "high_school");
-          setInstitutionRegion(education.institution_region || "indonesia");
           setEduProvName(education.province || "");
           setEduRegName(education.regency || "");
           setEduDisName(education.district || "");
@@ -216,8 +226,9 @@ export default function ParticipantProfilePage() {
 
   const handleValidateAndConfirm = () => {
     if (!fullName.trim()) return showToast("Nama Lengkap tidak boleh kosong!", "error");
+    if (!birthDate.trim()) return showToast("Tanggal Lahir tidak boleh kosong!", "error");
     if (!jenjang.trim()) return showToast("Tingkat Pendidikan tidak boleh kosong!", "error");
-    if (!institutionRegion.trim()) return showToast("Wilayah Instansi tidak boleh kosong!", "error");
+    if (!country.trim()) return showToast("Negara Asal tidak boleh kosong!", "error");
     if (!eduProvName.trim()) return showToast("Provinsi Instansi tidak boleh kosong!", "error");
     if (!eduRegName.trim()) return showToast("Kabupaten/Kota Instansi tidak boleh kosong!", "error");
     if (!eduDisName.trim()) return showToast("Kecamatan Instansi tidak boleh kosong!", "error");
@@ -257,12 +268,12 @@ export default function ParticipantProfilePage() {
       if (participant) {
         await supabase.from("participants").update({ 
           address: personalAddress, 
-          birth_date: birthDate 
+          birth_date: birthDate,
+          country: country,
         }).eq("participant_id", participant.participant_id);
 
         await supabase.from("participant_education").update({
           education_level: jenjang,
-          institution_region: institutionRegion,
           province: eduProvName,
           regency: eduRegName,
           district: eduDisName,
@@ -300,20 +311,20 @@ export default function ParticipantProfilePage() {
         <div className="flex items-center gap-16">
           <div className="relative">
             <div className="h-24 w-24 overflow-hidden rounded-full bg-gray-300">
-              <img src={previewImage || profileImage} alt="Profile" className="h-full w-full object-cover" />
+              <img src={previewImage || profileImage || "/images/default-avatar.png"} alt="Profile" className="h-full w-full object-cover" />
             </div>
             {previewImage && (
               <button
                 onClick={() => { setPreviewImage(null); setSelectedFile(null); }}
                 className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 text-white hover:bg-red-600 transition-colors"
               >
-                <Icon icon="mdi:close" className="text-sm" />
+                <Icon icon="mdi:close" className="text-s" />
               </button>
             )}
           </div>
           <div className="flex-1">
-            <label className="flex h-9 w-max px-4 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white hover:bg-blue-600 transition-colors">
-              <Icon icon="mdi:camera-outline" />
+            <label className="flex h-10 w-max px-4 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white hover:bg-blue-600 transition-colors">
+              <Icon icon="mdi:camera-outline" className="text-xl"/>
               {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profile Baru"}
               <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
             </label>
@@ -329,7 +340,7 @@ export default function ParticipantProfilePage() {
         <section>
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <Icon icon="mdi:information-outline" /> Informasi Pribadi
+              <Icon icon="mdi:information-outline" className="text-xl"/> Informasi Pribadi
             </div>
             <p className="text-sm text-gray-600">Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan</p>
           </div>
@@ -342,6 +353,13 @@ export default function ParticipantProfilePage() {
             </div>
             <Field label="Nomor Telepon" value={phone} onChange={setPhone} />
             <DateField label="Tanggal Lahir" value={birthDate} onChange={setBirthDate} />
+            <SearchableSelect
+              label="Negara Asal"
+              placeholder="Pilih Negara Asal..."
+              options={countries}
+              value={countries.find(r => r.id === country)?.name || ""}
+              onChange={(id, name) => setCountry(id)}
+            />
             <div className="col-span-2">
               <Field label="Alamat Lengkap" value={personalAddress} onChange={setPersonalAddress} as="textarea" />
             </div>
@@ -352,29 +370,21 @@ export default function ParticipantProfilePage() {
         <section className="mt-12">
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <Icon icon="mdi:school-outline" /> Detail Pendidikan
+              <Icon icon="mdi:school-outline" className="text-xl"/> Detail Pendidikan
             </div>
             <p className="text-sm text-gray-600">Data Pendidikan bisa diisi dengan pendidikan Anda</p>
           </div>
 
           <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-2 gap-8">
-            <SearchableSelect
-              label="Tingkat Pendidikan"
-              placeholder="Pilih Jenjang..."
-              options={educationLevels}
-              value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
-              onChange={(id, name) => setJenjang(id)}
-            />
-            <SearchableSelect
-              label="Wilayah Instansi"
-              placeholder="Pilih Wilayah..."
-              options={regions}
-              value={regions.find(r => r.id === institutionRegion)?.name || ""}
-              onChange={(id, name) => setInstitutionRegion(id)}
-            />
-
-            {institutionRegion === "indonesia" ? (
+            {country === "indonesia" ? (
               <>
+                <SearchableSelect
+                  label="Tingkat Pendidikan"
+                  placeholder="Pilih Jenjang..."
+                  options={educationLevels}
+                  value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
+                  onChange={(id, name) => setJenjang(id)}
+                />
                 <SearchableSelect
                   label="Provinsi Instansi"
                   placeholder="Cari Provinsi..."
@@ -427,6 +437,13 @@ export default function ParticipantProfilePage() {
               </>
             ) : (
               <>
+                <SearchableSelect
+                  label="Education Level"
+                  placeholder="Select education level..."
+                  options={educationLevels}
+                  value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
+                  onChange={(id, name) => setJenjang(id)}
+                />
                 <Field label="State / Province" value={eduProvName} onChange={setEduProvName} />
                 <Field label="City / Region" value={eduRegName} onChange={setEduRegName} />
                 <Field label="District" value={eduDisName} onChange={setEduDisName} />
@@ -445,7 +462,7 @@ export default function ParticipantProfilePage() {
         <section className="mt-12">
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <Icon icon="mdi:account-tie" /> Informasi Penanggung Jawab (Opsional)
+              <Icon icon="mdi:account-tie" className="text-xl"/> Informasi Penanggung Jawab (Opsional)
             </div>
             <p className="text-sm text-gray-600">Bisa diisi dengan nama Guru Pembimbing atau Orang Tua</p>
           </div>
@@ -460,7 +477,7 @@ export default function ParticipantProfilePage() {
           onClick={handleValidateAndConfirm}
           className="mt-8 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white"
         >
-          <Icon icon="mdi:content-save-outline" className="text-lg" />
+          <Icon icon="mdi:content-save-outline" className="text-xl" />
           Simpan Perubahan
         </button>
       </div>
@@ -598,7 +615,7 @@ function SearchableSelect({
           placeholder={placeholder}
           className="w-full bg-transparent outline-none disabled:bg-gray-100 placeholder:text-gray-400"
         />
-        <Icon icon="mdi:chevron-down" className="text-gray-400 ml-2" />
+        <Icon icon="mdi:chevron-down" className="text-gray-400 ml-2 text-2xl" />
       </div>
 
       {isOpen && !disabled && (

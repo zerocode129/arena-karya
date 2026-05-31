@@ -1,7 +1,8 @@
 CREATE TABLE participants (
   participant_id SERIAL PRIMARY KEY,
   profile_id     UUID UNIQUE NOT NULL REFERENCES profiles(id),
-  city           VARCHAR(50),
-  birth_date     DATE,
+  country country_enum DEFAULT 'Indonesia' NOT NULL,
+  address        TEXT,
+  birth_date     DATE NOT NULL,
   created_at     TIMESTAMP DEFAULT now()
 );

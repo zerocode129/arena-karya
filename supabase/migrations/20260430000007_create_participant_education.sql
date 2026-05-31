@@ -2,7 +2,6 @@ CREATE TABLE participant_education (
   id_education     SERIAL PRIMARY KEY,
   participant_id   INT UNIQUE NOT NULL REFERENCES participants(participant_id),
   education_level  education_level_enum NOT NULL,
-  institution_region education_level_enum DEFAULT 'Indonesia' NOT NULL,
   institution_name VARCHAR(150) NOT NULL,
   province         VARCHAR(50) NOT NULL,
   regency          VARCHAR(50) NOT NULL,

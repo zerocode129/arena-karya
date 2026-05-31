@@ -1,6 +1,7 @@
 CREATE OR REPLACE FUNCTION public.register_participant(
-  p_city VARCHAR,
+  p_per_addr VARCHAR,
   p_birth_date DATE,
+  p_country public.country_enum,
   p_edu_level public.education_level_enum,
   p_school VARCHAR,
   p_prov VARCHAR,
@@ -21,6 +22,14 @@ BEGIN
   END IF;
 
   -- Validasi Data
+  IF p_birth_date IS NULL THEN
+    RAISE EXCEPTION 'Tanggal Lahir tidak boleh kosong';
+  END IF;
+  
+  IF p_country IS NULL THEN
+    RAISE EXCEPTION 'Negara Asal tidak boleh kosong';
+  END IF;
+
   IF p_edu_level IS NULL THEN
     RAISE EXCEPTION 'Tingkat Pendidikan tidak boleh kosong';
   END IF;
@@ -41,13 +50,9 @@ BEGIN
     RAISE EXCEPTION 'Kecamatan tidak boleh kosong';
   END IF;
 
-  IF p_addr IS NULL OR TRIM(p_addr) = '' THEN
-    RAISE EXCEPTION 'Alamat Sekolah tidak boleh kosong';
-  END IF;
-
   -- Insert participants
-  INSERT INTO public.participants (profile_id, city, birth_date)
-  VALUES (auth.uid(), p_city, p_birth_date)
+  INSERT INTO public.participants (profile_id, address, birth_date, country)
+  VALUES (auth.uid(), p_per_addr, p_birth_date, p_country)
   RETURNING participant_id INTO new_participant_id;
 
   -- Insert education

@@ -27,4 +27,4 @@ CREATE TYPE qualification_status_enum AS ENUM ('pending', 'qualified', 'eliminat
 
 CREATE TYPE entry_payment_status_enum AS ENUM ('pending', 'verified', 'rejected');
 
-CREATE TYPE institution_region_enum AS ENUM ('indonesia', 'overseas');
+CREATE TYPE country_enum AS ENUM ('indonesia', 'overseas');
