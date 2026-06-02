@@ -1,6 +1,4 @@
-CREATE TYPE education_level_enum AS ENUM (
-  'elementary_school', 'middle_school', 'high_school', 'college'
-);
+CREATE TYPE education_level_enum AS ENUM ('elementary_school', 'middle_school', 'high_school', 'college');
 
 CREATE TYPE upload_format_enum AS ENUM ('doc_img', 'doc_img_vid', 'all');
 
@@ -11,6 +9,7 @@ CREATE TYPE judge_last_education_enum AS ENUM ('diploma', 'bachelor', 'magister'
 CREATE TYPE event_status_enum AS ENUM ('draft', 'queue', 'active', 'end', 'cancelled');
 
 CREATE TYPE competition_type_enum AS ENUM ('team', 'individu');
+
 CREATE TYPE competition_status_enum AS ENUM ('draft', 'active', 'end', 'cancelled');
 
 CREATE TYPE payment_status_enum AS ENUM ('pending', 'verified', 'rejected');
@@ -28,3 +27,7 @@ CREATE TYPE qualification_status_enum AS ENUM ('pending', 'qualified', 'eliminat
 CREATE TYPE entry_payment_status_enum AS ENUM ('pending', 'verified', 'rejected');
 
 CREATE TYPE country_enum AS ENUM ('indonesia', 'overseas');
+
+CREATE TYPE stage_type_enum AS ENUM ('registration', 'submission', 'final');
+
+CREATE TYPE timeline_type_enum AS ENUM ('registration', 'submission', 'judging', 'announcement', 'award');

@@ -146,8 +146,10 @@ export default function ParticipantCompetitionPage() {
 
             // Tentukan Apakah Lomba Masih Boleh Tampil
             let shouldShow = true;
-            if (comp.status === 'end' || (item.awards && item.awards.length > 0)) {
-              shouldShow = false; // Lomba benar-benar selesai
+            
+            // Lomba disembunyikan dari daftar jika statusnya sudah benar-benar 'end'
+            if (comp.status === 'end') {
+              shouldShow = false; 
             } else if (isUserEliminated && activeStageOrder > userHighestStageOrder) {
               // Jika peserta tereliminasi DAN lomba sudah beralih ke tahap selanjutnya (Order Lomba > Order Peserta),
               // maka sembunyikan lomba dari daftar "Berlangsung".
@@ -245,8 +247,6 @@ export default function ParticipantCompetitionPage() {
 
   return (
     <div className="w-full bg-white text-foreground">
-
-      {/* JURUS ULTIMATE: Memaksa scrollbar hilang lewat tag style yang disuntikkan langsung ke halaman ini */}
       <style>{`
         ::-webkit-scrollbar {
           display: none !important;
@@ -259,9 +259,7 @@ export default function ParticipantCompetitionPage() {
 
       {/* --- BANNER HEADER --- */}
       <div className="bg-[#1A73E8] rounded-xl p-6 md:p-8 mb-6 relative overflow-hidden flex flex-col justify-between min-h-[160px]">
-
         <div className="absolute inset-0 z-0 bg-[url('/images/bg.png')] bg-cover bg-center pointer-events-none"></div>
-
         <div className="relative z-10 flex flex-col mb-4">
           <div className="flex items-center gap-3 mb-1">
             <Flag className="h-6 w-6 text-white" />

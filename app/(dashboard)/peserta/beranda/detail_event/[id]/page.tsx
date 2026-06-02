@@ -47,7 +47,7 @@ export default function EventDetailPage() {
       try {
         setIsLoading(true);
 
-        // 1. Fetch Event and Competitions
+        // Fetch Event and Competitions
         const { data: eventData, error: eventError } = await supabase
           .from('events')
           .select(`
@@ -74,7 +74,7 @@ export default function EventDetailPage() {
           setOrganizer(Array.isArray(eventData.organizers) ? eventData.organizers[0] : eventData.organizers);
           setCompetitions(eventData.competitions || []);
 
-          // 2. Fetch current user and participant info
+          // Fetch current user and participant info
           const { data: { user } } = await supabase.auth.getUser();
           if (user) {
             const { data: participantData } = await supabase
@@ -84,7 +84,7 @@ export default function EventDetailPage() {
               .single();
 
             if (participantData) {
-              // 3. Fetch user's registered entries in these competitions
+              // Fetch user's registered entries in these competitions
               const compIds = (eventData.competitions || []).map((c: any) => c.competition_id);
               if (compIds.length > 0) {
                 const { data: membersData } = await supabase

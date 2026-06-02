@@ -27,11 +27,17 @@ export default function ParticipantProfilePage() {
   /* ========================================
      POPUP & TOAST
   ======================================== */
-  const [showConfirm, setShowConfirm] = useState(false);
   const [toast, setToast] = useState({
     show: false,
     message: "",
     type: "success",
+  });
+
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    onConfirm: () => {}
   });
   /* ========================================
      PROFILE (INFORMASI PRIBADI)
@@ -232,13 +238,18 @@ export default function ParticipantProfilePage() {
     if (!eduProvName.trim()) return showToast("Provinsi Instansi tidak boleh kosong!", "error");
     if (!eduRegName.trim()) return showToast("Kabupaten/Kota Instansi tidak boleh kosong!", "error");
     if (!eduDisName.trim()) return showToast("Kecamatan Instansi tidak boleh kosong!", "error");
-    if (!instansi.trim()) return showToast("Nama Instansi tidak boleh kosong!", "error");
-    setShowConfirm(true);
+    if (!instansi.trim()) return showToast("Nama Sekolah tidak boleh kosong!", "error");
+    setConfirmDialog({
+      isOpen: true,
+      title: "Simpan Perubahan Profil?",
+      message: "Apakah anda yakin ingin mengubah Profile anda?\n\nProfile yang telah diedit dapat diubah kembali nanti jika terdapat kesalahan input data.",
+      onConfirm: handleConfirm
+    });
   };
 
   const handleConfirm = async () => {
     try {
-      setShowConfirm(false);
+      setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
       setUploading(true);
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
@@ -346,12 +357,12 @@ export default function ParticipantProfilePage() {
           </div>
 
           <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-2 gap-8">
-            <Field label="Nama Lengkap" value={fullName} onChange={setFullName} />
+            <Field label="Nama Lengkap" value={fullName} onChange={setFullName} placeholder="Masukkan nama lengkap" />
             <div>
               <Field label="Email" value={email} onChange={setEmail} disabled />
               <p className="mt-2 text-sm text-gray-600">Email tidak bisa dirubah</p>
             </div>
-            <Field label="Nomor Telepon" value={phone} onChange={setPhone} />
+            <Field label="Nomor Telepon" value={phone} onChange={setPhone} placeholder="Masukkan nomor telepon" />
             <DateField label="Tanggal Lahir" value={birthDate} onChange={setBirthDate} />
             <SearchableSelect
               label="Negara Asal"
@@ -361,7 +372,7 @@ export default function ParticipantProfilePage() {
               onChange={(id, name) => setCountry(id)}
             />
             <div className="col-span-2">
-              <Field label="Alamat Lengkap" value={personalAddress} onChange={setPersonalAddress} as="textarea" />
+              <Field label="Alamat Lengkap" value={personalAddress} onChange={setPersonalAddress} as="textarea" placeholder="Masukkan alamat domisili" />
             </div>
           </div>
         </section>
@@ -380,13 +391,13 @@ export default function ParticipantProfilePage() {
               <>
                 <SearchableSelect
                   label="Tingkat Pendidikan"
-                  placeholder="Pilih Jenjang..."
+                  placeholder="Pilih Jenjang pendidikan..."
                   options={educationLevels}
                   value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
                   onChange={(id, name) => setJenjang(id)}
                 />
                 <SearchableSelect
-                  label="Provinsi Instansi"
+                  label="Provinsi"
                   placeholder="Cari Provinsi..."
                   options={apiProvinces}
                   value={eduProvName}
@@ -399,7 +410,7 @@ export default function ParticipantProfilePage() {
                   }}
                 />
                 <SearchableSelect
-                  label="Kabupaten/Kota Instansi"
+                  label="Kabupaten/Kota"
                   placeholder="Cari Kabupaten/Kota..."
                   options={eduRegencies}
                   value={eduRegName}
@@ -411,7 +422,7 @@ export default function ParticipantProfilePage() {
                   }}
                 />
                 <SearchableSelect
-                  label="Kecamatan Instansi"
+                  label="Kecamatan"
                   placeholder="Cari Kecamatan..."
                   options={eduDistricts}
                   value={eduDisName}
@@ -423,7 +434,7 @@ export default function ParticipantProfilePage() {
                   }}
                 />
                 <SearchableSelect
-                  label="Nama Instansi"
+                  label="Nama Sekolah"
                   placeholder="Cari atau ketik nama sekolah/universitas..."
                   options={apiSchools}
                   value={instansi}
@@ -432,7 +443,7 @@ export default function ParticipantProfilePage() {
                   onChange={(id, name) => setInstansi(name)}
                 />
                 <div className="col-span-2">
-                  <Field label="Alamat Lengkap Sekolah" value={schoolAddress} onChange={setSchoolAddress} as="textarea" />
+                  <Field label="Alamat Lengkap Sekolah" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="Masukkan alamat sekolah" />
                 </div>
               </>
             ) : (
@@ -444,14 +455,14 @@ export default function ParticipantProfilePage() {
                   value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
                   onChange={(id, name) => setJenjang(id)}
                 />
-                <Field label="State / Province" value={eduProvName} onChange={setEduProvName} />
-                <Field label="City / Region" value={eduRegName} onChange={setEduRegName} />
-                <Field label="District" value={eduDisName} onChange={setEduDisName} />
+                <Field label="State/Province" value={eduProvName} onChange={setEduProvName} />
+                <Field label="City/Region" value={eduRegName} onChange={setEduRegName} />
+                <Field label="District/Sub-district" value={eduDisName} onChange={setEduDisName} />
                 <div className="col-span-2">
-                  <Field label="Institution Name" value={instansi} onChange={setInstansi} />
+                  <Field label="School Name" value={instansi} onChange={setInstansi} />
                 </div>
                 <div className="col-span-2">
-                  <Field label="School Address" value={schoolAddress} onChange={setSchoolAddress} as="textarea" />
+                  <Field label="School Address" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="School Address" />
                 </div>
               </>
             )}
@@ -482,7 +493,16 @@ export default function ParticipantProfilePage() {
         </button>
       </div>
 
-      {showConfirm && <ConfirmPopup onCancel={() => setShowConfirm(false)} onConfirm={handleConfirm} />}
+      {/* CONFIRM POPUP */}
+      <ConfirmPopup 
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmDialog.onConfirm}
+      />
+
+       {/* TOAST NOTIFICATION */}
       <Toast show={toast.show} message={toast.message} type={toast.type as any} />
     </div>
   );

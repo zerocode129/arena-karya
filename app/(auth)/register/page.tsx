@@ -468,7 +468,7 @@ export default function RegisterPage() {
                       <label className="text-[13px] font-medium text-gray-600">Tingkat Pendidikan<span style={{ color: 'red' }} className="text-[15px] align-middle"> *</span></label>
                       <div className="relative">
                         <select value={educationLevel} onChange={(e) => setEducationLevel(e.target.value)} disabled={!country} className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none appearance-none bg-white focus:ring-2 focus:ring-primary/10 focus:border-primary disabled:bg-gray-100 disabled:text-gray-400">
-                          <option value="">{country ? "Pilih jenjang..." : "Pilih negara asal dulu"}</option>
+                          <option value="">{country ? "Pilih jenjang pendidikan..." : "Pilih negara asal dulu"}</option>
                           {educationLevels.map((lvl) => (
                             <option key={lvl.id} value={lvl.id}>{lvl.name}</option>
                           ))}
@@ -499,7 +499,7 @@ export default function RegisterPage() {
                                 <span style={{ color: 'red' }} className="text-[15px] align-middle"> *</span>
                               </>
                             }
-                            placeholder="Cari Kota/Kab..."
+                            placeholder="Cari Kabupaten/Kota..."
                             options={eduRegencies}
                             value={regency}
                             disabled={!province}
@@ -532,7 +532,7 @@ export default function RegisterPage() {
                                 <span style={{ color: 'red' }} className="text-[15px] align-middle"> *</span>
                               </>
                             }
-                            placeholder="Cari / Ketik Sekolah..."
+                            placeholder="Cari atau ketik nama sekolah/universitas..."
                             options={apiSchools}
                             value={schoolName}
                             allowManual={true}
@@ -542,8 +542,8 @@ export default function RegisterPage() {
                         </div>
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-[13px] font-medium text-gray-600">Alamat Lengkap (Sekolah/Instansi)</label>
-                        <textarea rows={3} value={schoolAddress} onChange={(e) => setSchoolAddress(e.target.value)} placeholder="Masukkan alamat instansi" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary resize-none max-h-32 overflow-y-auto" />
+                        <label className="text-[13px] font-medium text-gray-600">Alamat Lengkap Sekolah</label>
+                        <textarea rows={3} value={schoolAddress} onChange={(e) => setSchoolAddress(e.target.value)} placeholder="Masukkan alamat sekolah" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary resize-none max-h-32 overflow-y-auto" />
                       </div>
                     </>
                   ) : country === "overseas" ? (
@@ -576,13 +576,13 @@ export default function RegisterPage() {
                           <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="District" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary" />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="text-[13px] font-medium text-gray-600">Institution Name<span style={{ color: 'red' }} className="text-[15px] align-middle"> *</span></label>
-                            <input type="text" value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="Institution Name" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary" />
+                            <label className="text-[13px] font-medium text-gray-600">School Name<span style={{ color: 'red' }} className="text-[15px] align-middle"> *</span></label>
+                            <input type="text" value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="School Name" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary" />
                         </div>
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-[13px] font-medium text-gray-600">School Address</label>
-                        <textarea rows={3} value={schoolAddress} onChange={(e) => setSchoolAddress(e.target.value)} placeholder="Masukkan alamat instansi" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary resize-none max-h-32 overflow-y-auto" />
+                        <textarea rows={3} value={schoolAddress} onChange={(e) => setSchoolAddress(e.target.value)} placeholder="School Address" className="w-full border border-gray-300 rounded-lg px-4 py-2 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary resize-none max-h-32 overflow-y-auto" />
                       </div>
                     </>
                   ) : null}

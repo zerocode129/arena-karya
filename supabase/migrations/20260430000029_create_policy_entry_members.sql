@@ -1,3 +1,6 @@
+-- enable RLS
+ALTER TABLE entry_members ENABLE ROW LEVEL SECURITY;
+
 -- Mengizinkan user yang login untuk menambahkan anggota tim
 CREATE POLICY "Allow authenticated users to insert entry_members"
 ON entry_members FOR INSERT
