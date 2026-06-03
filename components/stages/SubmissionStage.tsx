@@ -213,21 +213,21 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
           <div className="bg-red-50 border border-red-200 p-4 rounded-xl flex gap-3 items-center shadow-sm">
             <AlertTriangle className="text-red-500 shrink-0" size={24} />
             <div>
-              <h3 className="font-bold text-red-700 text-sm">{getParticipantText(competition)} Anda Telah Dieliminasi</h3>
-              <p className="text-xs text-red-600 mt-1">{getParticipantText(competition)} Anda melewati batas waktu pengiriman karya.</p>
+              <h3 className="font-bold text-red-700 text-lg">{getParticipantText(competition)} Anda Telah Dieliminasi</h3>
+              <p className="text-sm text-red-600 mt-1">{getParticipantText(competition)} Anda melewati batas waktu pengiriman karya.</p>
             </div>
           </div>
         )}
 
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-sm mb-4">Deskripsi Lomba</h2>
-          <p className="text-xs text-gray-600 whitespace-pre-wrap leading-relaxed">{competition?.description}</p>
+          <h2 className="font-bold text-lg mb-4">Deskripsi Lomba</h2>
+          <p className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">{competition?.description}</p>
         </div>
 
         {/* Info Lomba */}
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-sm mb-4">Detail Tahapan Lomba</h2>
-          <div className="space-y-3 text-xs">
+          <h2 className="font-bold text-lg mb-4">Detail Tahapan Lomba</h2>
+          <div className="space-y-3 text-sm">
             <DetailItem label="Tanggal Mulai" value={new Date(tahap.start_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} />
             <DetailItem label="Tanggal Akhir" value={new Date(tahap.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} />
             {competition?.type === 'team' && (
@@ -242,7 +242,7 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
 
         {/* TIMELINE STAGE */}
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-[15px] mb-6">Timeline Lomba</h2>
+          <h2 className="font-bold text-lg mb-6">Timeline Lomba</h2>
           <div className="space-y-0">
             {timelineItems.map((item, idx, arr) => {
               const isLast = idx === arr.length - 1;
@@ -265,16 +265,16 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
 
                   <div className="flex-1 pt-2 flex justify-between items-start gap-4">
                     <div>
-                      <h3 className="font-sans font-bold text-[13px] text-gray-900">{item.title}</h3>
-                      <p className="font-sans text-[11px] text-gray-400 mt-0.5">{item.desc}</p>
-                      {isError && idx === 0 && <p className="text-[11px] font-bold text-red-500 mt-1">Dieliminasi - Melewati batas waktu</p>}
+                      <h3 className="font-sans font-bold text-sm text-gray-900">{item.title}</h3>
+                      <p className="font-sans text-sm text-gray-400 mt-0.5">{item.desc}</p>
+                      {isError && idx === 0 && <p className="text-sm font-bold text-red-500 mt-1">Dieliminasi - Melewati batas waktu</p>}
                     </div>
 
                     <div className="shrink-0 mt-1 flex items-center">
                       {isDone && <CheckCircle2 className="text-[#10B981]" size={22} strokeWidth={2.5} />}
                       {isCurrent && !isError && (
                         <div className="w-5 h-5 rounded-full bg-[#F59E0B] flex items-center justify-center shadow-sm">
-                          <span className="text-[10px] text-white font-extrabold leading-none pb-1 tracking-widest">...</span>
+                          <span className="text-sm text-white font-extrabold leading-none pb-1 tracking-widest">...</span>
                         </div>
                       )}
                       {isUpcoming && !isError && <div className="w-5 h-5 rounded-full border-2 border-gray-200" />}
@@ -291,17 +291,20 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
       {/* Kolom Kanan: Dokumen, Upload Karya, Anggota */}
       <div className="space-y-6">     
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-sm text-gray-900 mb-4 flex items-center gap-2">
+          <h2 className="font-bold text-lg text-gray-900 mb-4 flex items-center gap-2">
             <FileText size={18} /> Dokumen Lomba
           </h2>
-          <div onClick={() => competition?.guidebook_url && window.open(supabase.storage.from("competitions").getPublicUrl(`guidebooks/${competition.guidebook_url}`).data.publicUrl)} className="border border-gray-200 rounded-xl flex justify-between items-stretch hover:shadow-md transition-shadow cursor-pointer overflow-hidden group">
-            <div className="p-4 flex-1 flex flex-col justify-center">
-              <h3 className="text-[13px] font-bold text-gray-800 underline decoration-gray-400 underline-offset-4 group-hover:text-primary transition-colors">Aturan Lomba {competition?.competition_name}</h3>
-              <p className="text-[11px] font-semibold text-gray-400 mt-1.5">PDF</p>
+          <div 
+            onClick={() => competition?.guidebook_url && window.open(supabase.storage.from("competitions").getPublicUrl(`guidebooks/${competition.guidebook_url}`).data.publicUrl)} 
+            className="border border-gray-200 rounded-xl flex justify-between items-stretch hover:shadow-md transition-shadow cursor-pointer overflow-hidden group"
+          >
+            <div className="p-5 flex-1 flex flex-col justify-center">
+              <h3 className="text-sm font-bold text-gray-800 underline decoration-gray-400 underline-offset-4 group-hover:text-primary transition-colors">Aturan Lomba {competition?.competition_name}</h3>
+              <p className="text-sm font-semibold text-gray-400 mt-1.5">PDF</p>
             </div>
             <div className="w-24 bg-gray-900 relative shrink-0">
               <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
-                <FileText className="text-white/20" size={24} />
+                <FileText className="text-white/40" size={28} />
               </div>
             </div>
           </div>
@@ -312,15 +315,15 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
           {!submissionData ? (
             // BELUM UPLOAD
             <div className="p-6">
-              <h2 className="font-bold text-sm text-primary">Unggah Karya</h2>
-              <p className="text-xs text-primary mb-6">Silahkan unggah karya {getParticipantText(competition)} Anda sesuai dengan ketentuan lomba</p>
+              <h2 className="font-bold text-lg text-primary">Unggah Karya</h2>
+              <p className="text-sm text-primary mb-6">Silahkan unggah karya {getParticipantText(competition)} Anda sesuai dengan ketentuan lomba</p>
               
               <div className="border-t border-gray-100 pt-5 flex justify-between items-center mb-6">
                 <div>
-                  <h3 className="font-bold text-sm text-gray-900">Deadline</h3>
-                  <p className="text-xs text-gray-500">Karya harus diunggah sebelum waktu:</p>
+                  <h3 className="font-bold text-s text-gray-900">Deadline</h3>
+                  <p className="text-sm text-gray-500">Karya harus diunggah sebelum waktu:</p>
                 </div>
-                <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-[12px] font-bold text-primary flex items-center gap-1.5">
+                <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-sm font-bold text-primary flex items-center gap-1.5">
                   <Hourglass size={14} /> 
                   {diffSubDays > 0 ? `${diffSubDays} Hari` : (diffSubDays === 0 ? 'Hari Ini' : 'Lewat')} | {submissionEndDateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                 </div>
@@ -342,33 +345,35 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
             // SUDAH UPLOAD (PREVIEW)
             <div className="p-6">
               <h2 className="font-bold text-lg text-primary">Unggah Karya</h2>
-              <p className="text-[13px] text-primary mb-6">Karya {getParticipantText(competition)} Anda telah diunggah</p>
+              <p className="text-sm text-primary mb-6">Karya {getParticipantText(competition)} Anda telah diunggah</p>
               
               <div className="border-t border-gray-100 pt-5 space-y-4">
                 <div>
-                  <h3 className="font-bold text-[15px] text-gray-900">{submissionData.title}</h3>
-                  <p className="text-[13px] text-gray-500 mt-1 line-clamp-2">{submissionData.description || "Tidak ada deskripsi"}</p>
+                  <h3 className="font-bold text-s text-gray-900">{submissionData.title}</h3>
+                  <p className="text-sm text-gray-500 mt-1 line-clamp-2">{submissionData.description || "Tidak ada deskripsi"}</p>
                 </div>
 
                 {submissionData.file_url && (
                   <div 
                     onClick={() => signedFileUrl && window.open(signedFileUrl, '_blank')}
-                    className="border border-gray-200 rounded-xl p-3 flex justify-between items-center cursor-pointer hover:shadow-md transition-shadow group"
+                    className="border border-gray-200 rounded-xl flex justify-between items-stretch cursor-pointer hover:shadow-md transition-shadow overflow-hidden group"
                   >
-                    <div>
+                    <div className="p-5 flex-1 flex flex-col justify-center">
                       <p className="text-sm font-semibold text-gray-800 line-clamp-1 group-hover:text-primary transition-colors">{submissionData.file_url.split('/').pop()}</p>
-                      <p className="text-[11px] text-gray-400 mt-0.5">Berkas Terunggah (Klik untuk buka)</p>
+                      <p className="text-sm text-gray-400 mt-0.5">Berkas Terunggah (Klik untuk buka)</p>
                     </div>
-                    <div className="w-16 h-12 bg-gray-800 rounded-md flex items-center justify-center shrink-0">
-                      <File size={20} className="text-white/50" />
+                    <div className="w-24 bg-gray-800 relative shrink-0">
+                      <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
+                        <File size={28} className="text-white/40" />
+                      </div>
                     </div>
                   </div>
                 )}
 
                 {submissionData.link_url && (
                   <div>
-                    <h4 className="font-bold text-sm mb-1">Link Pendukung</h4>
-                    <a href={submissionData.link_url} target="_blank" rel="noreferrer" className="text-[13px] text-primary hover:underline break-all">
+                    <h4 className="font-bold text-s mb-1">Link Pendukung</h4>
+                    <a href={submissionData.link_url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline break-all">
                       {submissionData.link_url}
                     </a>
                   </div>
@@ -385,13 +390,13 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
                 // Countdown Pengumuman
                 <div className="p-6">
                   <h2 className="font-bold text-lg text-primary">{isFinal ? "Pengumuman Pemenang" : "Pengumuman Kelulusan"}</h2>
-                  <p className="text-[13px] text-primary mb-6">{isFinal ? "Mohon menunggu pengumuman pemenang" : "Mohon menunggu pengumuman kelulusan"}</p>
+                  <p className="text-sm text-primary mb-6">{isFinal ? "Mohon menunggu pengumuman pemenang" : "Mohon menunggu pengumuman kelulusan"}</p>
                   <div className="border-t border-gray-100 pt-5 flex justify-between items-center">
                     <div>
                       <h3 className="font-bold text-sm text-gray-900">Pengumuman</h3>
-                      <p className="text-[12px] text-gray-500">{isFinal ? "Pengumuman pemenang akan diumumkan pada:" : "Hasil kelulusan akan diumumkan pada:"}</p>
+                      <p className="text-sm text-gray-500">{isFinal ? "Pengumuman pemenang akan diumumkan pada:" : "Hasil kelulusan akan diumumkan pada:"}</p>
                     </div>
-                    <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-[12px] font-bold text-primary flex items-center gap-1.5">
+                    <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-sm font-bold text-primary flex items-center gap-1.5">
                       <Clock size={14} /> 
                       {diffAnnDays > 0 ? `${diffAnnDays} Hari` : (diffAnnDays === 0 ? 'Hari Ini' : 'Lewat')} | {new Date(announcementTl?.start_date || tahap.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                     </div>
@@ -401,32 +406,32 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
                 // Hasil Pengumuman
                 <div className="p-6">
                   <h2 className="font-bold text-lg text-primary">{isFinal ? "Pengumuman Pemenang" : "Pengumuman Kelulusan"}</h2>
-                  <p className="text-[13px] text-primary mb-6">{isFinal ? "Hasil lomba telah diumumkan" : "Hasil kelulusan telah diumumkan"}</p>
+                  <p className="text-sm text-primary mb-6">{isFinal ? "Hasil lomba telah diumumkan" : "Hasil kelulusan telah diumumkan"}</p>
                   
                   <div className="border-t border-gray-100 pt-5 space-y-4">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-sm text-gray-900">{isFinal ? (hasAward ? "Juara" : "Peringkat Anda") : "Status"}</span>
+                      <span className="font-bold text-s text-gray-900">{isFinal ? (hasAward ? "Juara" : "Peringkat Anda") : "Status"}</span>
                       
                       {isFinal ? (
                         hasAward ? (
-                          <div className="bg-[#3B71CA] text-white px-6 py-1.5 rounded-md font-bold text-xs tracking-wider flex items-center gap-1">
+                          <div className="bg-primary text-white px-6 py-1.5 rounded-md font-bold text-sm tracking-wider flex items-center gap-1">
                             <Trophy size={14}/> {rankTitle}
                           </div>
                         ) : (
-                          <div className="bg-[#FECACA] text-[#DC2626] px-6 py-1.5 rounded-md font-bold text-xs tracking-wider flex items-center gap-1">
+                          <div className="bg-[#FECACA] text-[#DC2626] px-6 py-1.5 rounded-md font-bold text-sm tracking-wider flex items-center gap-1">
                             <X size={14}/> Finalis
                           </div>
                         )
                       ) : (
-                        <div className={`px-6 py-1.5 rounded-md font-bold text-xs tracking-wider ${isQualified ? 'bg-[#C6F6D5] text-[#22543D]' : 'bg-[#FED7D7] text-[#C53030]'}`}>
+                        <div className={`px-6 py-1.5 rounded-md font-bold text-sm tracking-wider ${isQualified ? 'bg-[#C6F6D5] text-[#22543D]' : 'bg-[#FED7D7] text-[#C53030]'}`}>
                           {isQualified ? <span className="flex items-center gap-1"><CheckCircle2 size={14}/> LOLOS</span> : <span className="flex items-center gap-1"><XCircle size={14}/> TIDAK LOLOS</span>}
                         </div>
                       )}
 
                     </div>
                     <div>
-                      <h4 className="font-bold text-sm mb-1">Keterangan:</h4>
-                      <p className="text-[13px] font-medium">
+                      <h4 className="font-bold text-s mb-1">Keterangan:</h4>
+                      <p className="text-sm font-medium">
                         {isFinal ? (
                            hasAward 
                             ? `Selamat! ${getParticipantText(competition)} Anda berhasil meraih ${rankTitle} pada Lomba ${competition?.competition_name}. Silakan menunggu informasi selanjutnya terkait penerimaan penghargaan.`
@@ -450,13 +455,13 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
             {awdStatus === "upcoming" ? (
               <div className="p-6">
                 <h2 className="font-bold text-lg text-primary">Pemberian Penghargaan</h2>
-                <p className="text-[13px] text-primary mb-6">Penghargaan sedang diproses</p>
+                <p className="text-sm text-primary mb-6">Penghargaan sedang diproses</p>
                 <div className="border-t border-gray-100 pt-5 flex justify-between items-center">
                   <div>
                     <h3 className="font-bold text-sm text-gray-900">Penghargaan</h3>
-                    <p className="text-[12px] text-gray-500">Perkiraan waktu penerimaan</p>
+                    <p className="text-sm text-gray-500">Perkiraan waktu penerimaan</p>
                   </div>
-                  <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-[12px] font-bold text-primary flex items-center gap-1.5">
+                  <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-sm font-bold text-primary flex items-center gap-1.5">
                     <Clock size={14} /> 
                     {diffAwardDays > 0 ? `${diffAwardDays} Hari` : (diffAwardDays === 0 ? 'Hari Ini' : 'Lewat')} | {new Date(awardTl?.start_date || tahap.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                   </div>
@@ -465,8 +470,7 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
             ) : (
               <div className="p-6">
                 <h2 className="font-bold text-lg text-primary">Pemberian Penghargaan</h2>
-                <p className="text-[13px] text-primary mb-6">Penghargaan telah tersedia. Silakan unduh di bawah ini.</p>
-                
+                <p className="text-sm text-primary mb-6">Penghargaan telah tersedia. Silakan unduh di bawah ini.</p>
                 <div className="border-t border-gray-100 pt-5">
                    {(awardData?.certificate_file_path || awardData?.certificate_external_url) ? (
                      <div 
@@ -474,17 +478,17 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
                            if (awardData.certificate_external_url) window.open(awardData.certificate_external_url, '_blank');
                            else if (signedCertificateUrl) window.open(signedCertificateUrl, '_blank');
                         }}
-                        className="border border-gray-200 rounded-xl p-3 flex justify-between items-center cursor-pointer hover:shadow-md transition-shadow group bg-gray-50"
+                        className="border border-gray-200 rounded-xl flex justify-between items-stretch cursor-pointer hover:shadow-md transition-shadow overflow-hidden group"
                       >
-                        <div>
+                        <div className="p-5 flex-1 flex flex-col justify-center">
                           <h3 className="text-sm font-semibold text-gray-800 line-clamp-1 group-hover:text-primary transition-colors">
                             Sertifikat {hasAward ? 'Juara' : 'Finalis'} Lomba {competition?.competition_name}
                           </h3>
-                          <p className="text-[11px] text-gray-400 mt-0.5">PDF / Tautan</p>
+                          <p className="text-sm text-gray-400 mt-0.5">PDF / Tautan</p>
                         </div>
-                        <div className="w-16 h-12 bg-gray-900 relative shrink-0 overflow-hidden">
+                        <div className="w-24 bg-gray-800 relative shrink-0">
                           <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
-                            <File className="text-white/20" size={24} />
+                            <File className="text-white/40" size={28} />
                           </div>
                         </div>
                       </div>
@@ -500,21 +504,23 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
         )}
 
         {/* Manajemen Anggota */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="font-bold text-sm">Peserta Tim ({members.length}/{competition?.team_size_max})</h2>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {sortedMembers.map((m: any) => (
-              <div key={m.member_id} className="flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm">
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 relative">
-                  <Image src={m.participants?.profiles?.profile_image ? supabase.storage.from("profiles").getPublicUrl(`participants/${m.participants.profiles.profile_image}`).data.publicUrl : "/images/default-avatar.png"} alt="Profil" fill className="object-cover" />
+        {competition?.type === 'team' && (
+          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="font-bold text-lg">Peserta Tim ({members.length}/{competition?.team_size_max})</h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {sortedMembers.map((m: any) => (
+                <div key={m.member_id} className="flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 relative">
+                    <Image src={m.participants?.profiles?.profile_image ? supabase.storage.from("profiles").getPublicUrl(`participants/${m.participants.profiles.profile_image}`).data.publicUrl : "/images/default-avatar.png"} alt="Profil" fill className="object-cover" />
+                  </div>
+                  <span className="text-sm font-medium max-w-[120px] truncate text-gray-800">{m.participants?.profiles?.username || 'Peserta'} {m.role === 'leader' ? '(Ketua)' : ''}</span>
                 </div>
-                <span className="text-sm font-medium max-w-[120px] truncate text-gray-800">{m.participants?.profiles?.username || 'Peserta'} {m.role === 'leader' ? '(Ketua)' : ''}</span>
-              </div>
-            ))}
-          </div>
-        </div>        
+              ))}
+            </div>
+          </div>        
+        )}       
       </div>
 
       {/* MODAL UPLOAD KARYA */}

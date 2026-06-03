@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  ChevronLeft,
+  ArrowLeft,
   Calendar,
   User,
   MapPin,
@@ -11,11 +11,14 @@ import {
   GraduationCap,
   Users,
   FileText,
-  ChevronRight
+  ChevronRight,
+  Radio,
+  Circle
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import PosterModal from '@/components/ui/PosterModal';
 
 // Helper Format Tanggal
 const formatTanggal = (dateString: string) => {
@@ -143,7 +146,7 @@ export default function EventDetailPage() {
       <div className="min-h-screen flex flex-col items-center justify-center bg-white px-4">
         <p className="text-red-500 font-semibold text-lg mb-4">{errorMsg || 'Event tidak ditemukan.'}</p>
         <button
-          onClick={() => router.push('/beranda')}
+          onClick={() => router.push('peserta/beranda')}
           className="bg-primary text-white px-6 py-2 rounded-lg"
         >
           Kembali ke Beranda
@@ -166,29 +169,31 @@ export default function EventDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-foreground flex flex-col font-plex">
-      <main className="flex-1 w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-
+    <div className="w-full bg-white text-foreground">
+      <main className="flex-1 flex flex-col w-full">
         {/* BACK BUTTON */}
-        <div>
-          <Link href="/peserta/beranda" className="inline-flex items-center text-sm font-sans font-medium text-default-gray hover:text-primary transition-colors cursor-pointer">
-            <ChevronLeft className="w-4 h-4 mr-1" /> Kembali
-          </Link>
-        </div>
+        <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-primary transition-colors cursor-pointer mb-5 w-fit">
+          <ArrowLeft size={20} />
+          <span className="font-sans text-s font-medium">Kembali</span>
+        </button>
 
         {/* HERO HEADER */}
-        <section className="bg-white rounded-xl border border-padded-white shadow-sm overflow-hidden flex flex-col">
+        <section className="bg-white rounded-xl border border-padded-white shadow-sm overflow-hidden flex flex-col mb-6">
           <div className="w-full h-48 md:h-64 bg-primary relative">
-            <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 50% 50%, rgba(255,255,255,0.8) 0%, transparent 60%)', backgroundSize: '100% 100%' }}></div>
-            <div className="absolute inset-0 opacity-30 border-[1px] border-white rounded-full w-[150%] h-[200%] top-[-50%] left-[-25%]"></div>
-            {event.poster && (
-              <div className="absolute right-8 top-1/2 -translate-y-1/2 h-36 md:h-48 aspect-[3/4] rounded-lg shadow-lg overflow-hidden border-2 border-white hidden sm:block">
-                {(() => {
-                  const { data: imgData } = supabase.storage.from('events').getPublicUrl(`posters/${event.poster}`);
-                  return <img src={imgData.publicUrl} alt={event.event_name} className="w-full h-full object-cover" />;
-                })()}
-              </div>
-            )}
+            {event.poster &&
+              (() => {
+                const { data: imgData } = supabase
+                  .storage
+                  .from('events')
+                  .getPublicUrl(`posters/${event.poster}`);
+                return (
+                  <PosterModal
+                    src={imgData.publicUrl}
+                    alt={event.event_name}
+                  />
+                );
+              })()
+            }
           </div>
 
           <div className="p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -196,7 +201,7 @@ export default function EventDetailPage() {
               <h1 className="text-2xl md:text-3xl font-bold font-sans text-foreground mb-2">{event.event_name}</h1>
               <div className="flex items-center text-sm font-bold font-sans text-default-gray">
                 <div className="w-6 h-6 rounded bg-blue-50 text-primary flex items-center justify-center mr-2">
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar size={16} />
                 </div>
                 {pelaksanaan}
               </div>
@@ -219,19 +224,19 @@ export default function EventDetailPage() {
               <h2 className="text-lg font-bold font-sans mb-4">Informasi Event</h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-2">
                 <div>
-                  <p className="text-xs text-default-gray flex items-center gap-1.5 mb-1"><User className="w-3.5 h-3.5" /> Penyelenggara</p>
+                  <p className="text-sm text-default-gray flex items-center gap-1.5 mb-1"><User size={16} /> Penyelenggara</p>
                   <p className="text-sm font-medium text-foreground font-sans">{namaPenyelenggara}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-default-gray flex items-center gap-1.5 mb-1"><MapPin className="w-3.5 h-3.5" /> Lokasi</p>
+                  <p className="text-sm text-default-gray flex items-center gap-1.5 mb-1"><MapPin size={16} /> Lokasi</p>
                   <p className="text-sm font-medium text-foreground font-sans">{event.location || 'Online'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-default-gray flex items-center gap-1.5 mb-1"><Trophy className="w-3.5 h-3.5" /> Jumlah Lomba</p>
+                  <p className="text-sm text-default-gray flex items-center gap-1.5 mb-1"><Trophy size={16} /> Jumlah Lomba</p>
                   <p className="text-sm font-medium text-foreground font-sans">{competitions.length} Jenis Lomba</p>
                 </div>
                 <div>
-                  <p className="text-xs text-default-gray flex items-center gap-1.5 mb-1"><Flag className="w-3.5 h-3.5" /> Multi Lomba</p>
+                  <p className="text-sm text-default-gray flex items-center gap-1.5 mb-1"><Flag size={16} /> Multi Lomba</p>
                   <p className="text-sm font-medium text-foreground font-sans">{event.allow_multi_comp ? 'Ya' : 'Tidak'}</p>
                 </div>
               </div>
@@ -250,11 +255,13 @@ export default function EventDetailPage() {
                   const isRegisteredInEvent = Object.keys(registeredEntries).length > 0;
                   const allowMultiComp = event.allow_multi_comp;
 
+                  // Ambil data pendaftaran
+                  const regData = registeredEntries[comp.competition_id];
+
                   if (comp.status === 'end' || comp.status === 'cancelled') {
                     status = 'berakhir';
-                  } else if (registeredEntries[comp.competition_id]) {
-                    const reg = registeredEntries[comp.competition_id];
-                    if (reg.paymentStatus === 'terverifikasi' || Number(comp.price) === 0) {
+                  } else if (regData) {
+                    if (regData.paymentStatus === 'verified' || Number(comp.price) === 0) {
                       status = 'terdaftar';
                     } else {
                       status = 'menunggu_pembayaran';
@@ -269,6 +276,7 @@ export default function EventDetailPage() {
                       comp={comp}
                       status={status}
                       eventId={eventId}
+                      entryId={regData?.entry_id}
                     />
                   );
                 })}
@@ -279,27 +287,26 @@ export default function EventDetailPage() {
 
           {/* KANAN - SIDEBAR */}
           <div className="lg:col-span-1 space-y-6">
-            <div className="bg-white rounded-xl border border-padded-white p-6 shadow-sm">
-              <h2 className="text-base font-bold font-sans flex items-center gap-2 border-b border-padded-white pb-3 mb-4">
-                <FileText className="w-5 h-5 text-foreground" /> Dokumen
+            <div className="bg-white rounded-2xl p-6 border border-padded-white shadow-sm">
+              <h2 className="font-bold text-base text-gray-900 mb-4 flex items-center gap-2">
+                <FileText className="w-5 h-5 text-foreground" /> Dokumen Event
               </h2>
-              {event.event_guidebook ? (
-                <a
-                  href={juknisUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="border border-padded-white rounded-lg p-3 flex items-start gap-3 hover:bg-gray-50 transition-colors cursor-pointer group"
-                >
-                  <div className="flex-1 overflow-hidden">
-                    <p className="text-sm font-medium font-sans text-foreground truncate group-hover:text-primary transition-colors">
-                      Juknis - {event.event_name}
-                    </p>
-                    <p className="text-xs text-default-gray mt-1">PDF</p>
+
+              <div 
+                onClick={() => event?.event_guidebook && window.open(supabase.storage.from("events").getPublicUrl(`guidebooks/${event.event_guidebook}`).data.publicUrl)} 
+                className="border border-gray-200 rounded-xl flex justify-between items-stretch hover:shadow-md transition-shadow cursor-pointer overflow-hidden group"
+              >
+                <div className="p-5 flex-1 flex flex-col justify-center">
+                  <h3 className="text-sm font-bold text-gray-800 underline decoration-gray-400 underline-offset-4 group-hover:text-primary transition-colors">Juknis Event {event?.event_name}</h3>
+                  <p className="text-sm font-semibold text-gray-400 mt-1.5">PDF</p>
+                </div>
+                <div className="w-24 bg-gray-900 relative shrink-0">
+                  <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
+                    <FileText className="text-white/40" size={28} />
                   </div>
-                </a>
-              ) : (
-                <p className="text-sm text-gray-500">Juknis belum tersedia</p>
-              )}
+                </div>
+              </div>
+
             </div>
           </div>
 
@@ -315,11 +322,13 @@ export default function EventDetailPage() {
 function LombaCard({
   comp,
   status,
-  eventId
+  eventId,
+  entryId
 }: {
   comp: any,
   status: 'belum_terdaftar' | 'menunggu_pembayaran' | 'terdaftar' | 'berakhir' | 'terdaftar_lain',
-  eventId: string
+  eventId: string,
+  entryId?: number
 }) {
   const isEnded = status === 'berakhir';
 
@@ -336,7 +345,7 @@ function LombaCard({
   const registeredCount = Array.isArray(comp.entries) ? comp.entries[0]?.count || 0 : comp.entries?.count || 0;
 
   let sisaPendaftaran = '';
-  if (comp.type === 'individu') {
+  if (comp.type === 'individual') {
     sisaPendaftaran = comp.max_participants ? `Sisa ${comp.max_participants - registeredCount}/${comp.max_participants} Peserta` : 'Kuota tidak dibatasi';
   } else {
     sisaPendaftaran = comp.max_teams ? `Sisa ${comp.max_teams - registeredCount}/${comp.max_teams} Tim` : 'Kuota tidak dibatasi';
@@ -352,21 +361,21 @@ function LombaCard({
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-3">
         <div className="flex flex-wrap gap-2 items-center">
           {!isEnded ? (
-            <span className="px-2 py-1 text-[10px] font-semibold text-arka-green bg-green-50 rounded border border-green-200 flex items-center shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-arka-green mr-1.5 animate-pulse"></span>
-              Berlangsung
-            </span>
+            <div className="flex items-center gap-1.5 bg-[#CCFFC5] text-arka-green text-[12px] font-normal px-3 py-1.5 rounded-md">
+              <Radio className="h-4 w-4"/>
+              <span>Berlangsung</span>
+            </div>
           ) : (
-            <span className="px-2 py-1 text-[10px] font-semibold text-arka-red bg-red-50 rounded border border-red-200 flex items-center shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-arka-red mr-1.5"></span>
-              Berakhir
-            </span>
+            <div className="flex items-center gap-1.5 bg-[#FFCCCC] text-arka-red text-[12px] font-normal px-3 py-1.5 rounded-md">
+              <Circle className="h-3 w-3" fill="currentColor" stroke="none" />
+              <span>Berakhir</span>
+            </div>
           )}
 
-          <span className="px-2 py-1 text-[10px] font-semibold text-yellow-800 bg-accent/90 rounded flex items-center">
-            <GraduationCap className="w-3 h-3 mr-1" /> Umum | Sekolah | Universitas
-          </span>
-          <span className="px-2 py-1 text-[10px] font-semibold text-primary bg-blue-50 rounded flex items-center border border-blue-100">
+          <div className="flex items-center gap-1.5 bg-[rgba(244,180,0,0.49)] text-[#2A2A2A] text-[12px] font-normal px-3 py-1.5 rounded-md">
+            <GraduationCap className="h-4 w-4" /> Umum | SD/MI | SMP/MTS | SMA/SMK | Universitas/Politeknik
+          </div>
+          <span className="flex items-center gap-1.5 bg-blue-200 text-primary text-[12px] font-normal px-3 py-1.5 rounded-md">
             <Users className="w-3 h-3 mr-1" /> {sisaPendaftaran}
           </span>
         </div>
@@ -388,7 +397,7 @@ function LombaCard({
           </button>
         ) : status === 'belum_terdaftar' ? (
           <Link
-            href={`/peserta/beranda/detail_event/${eventId}/daftar_lomba_kel/${comp.competition_id}`}
+            href={`/peserta/beranda/detail-event/${eventId}/daftar-lomba/${comp.competition_id}`}
             className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-primary hover:bg-primary-hover text-white shadow-sm"
           >
             Daftar
@@ -396,7 +405,7 @@ function LombaCard({
           </Link>
         ) : (
           <Link
-            href="/peserta/lomba"
+            href={`/peserta/lomba/${entryId}`}
             className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-green-600 hover:bg-green-700 text-white shadow-sm"
           >
             Detail Lomba
@@ -407,29 +416,29 @@ function LombaCard({
 
       <div className="mb-4">
         <h3 className="text-lg font-bold font-sans text-foreground">{comp.competition_name}</h3>
-        <p className="text-xs font-plex text-default-gray mt-1 leading-relaxed whitespace-pre-line">
+        <p className="text-sm font-plex text-default-gray mt-1 leading-relaxed whitespace-pre-line">
           {comp.description || 'Tidak ada deskripsi.'}
         </p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-padded-white/60">
         <div>
-          <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><Trophy className="w-3 h-3" /> Tipe Kompetisi</p>
-          <p className="text-xs font-semibold text-foreground font-sans capitalize">{comp.type === 'team' ? 'Kelompok / Tim' : 'Individu'}</p>
+          <p className="text-sm text-default-gray flex items-center gap-1 mb-1"><Trophy size={16} /> Tipe Kompetisi</p>
+          <p className="text-sm font-semibold text-foreground font-sans capitalize">{comp.type === 'team' ? 'Tim' : 'Individu'}</p>
         </div>
         <div>
-          <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><Users className="w-3 h-3" /> Ketentuan Anggota</p>
-          <p className="text-xs font-semibold text-foreground font-sans">
-            {comp.type === 'team' ? `Min ${comp.team_size_min || 1} - Max ${comp.team_size_max || 3} Orang` : '1 Orang (Individu)'}
+          <p className="text-sm text-default-gray flex items-center gap-1 mb-1"><Users size={16} /> Ketentuan Anggota</p>
+          <p className="text-sm font-semibold text-foreground font-sans">
+            {comp.type === 'team' ? `${comp.team_size_min || 1} - ${comp.team_size_max || 3} Orang` : '1 Orang'}
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><MapPin className="w-3 h-3" /> Biaya Pendaftaran</p>
-          <p className="text-xs font-semibold text-[#1A73E8] font-sans">{formattedPrice}</p>
+          <p className="text-sm text-default-gray flex items-center gap-1 mb-1"><MapPin size={16} /> Biaya Pendaftaran</p>
+          <p className="text-sm font-semibold text-[#1A73E8] font-sans">{formattedPrice}</p>
         </div>
         <div>
-          <p className="text-[10px] text-default-gray flex items-center gap-1 mb-1"><Flag className="w-3 h-3" /> Status Pendaftaran</p>
-          <span className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold font-sans uppercase tracking-wider ${bg} ${text}`}>
+          <p className="text-sm text-default-gray flex items-center gap-1 mb-1"><Flag size={16} /> Status Pendaftaran</p>
+          <span className={`inline-block px-2.5 py-1 rounded-lg text-xs font-bold font-sans uppercase tracking-wider ${bg} ${text}`}>
             {label}
           </span>
         </div>

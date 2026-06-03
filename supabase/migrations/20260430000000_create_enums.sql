@@ -8,7 +8,7 @@ CREATE TYPE judge_last_education_enum AS ENUM ('diploma', 'bachelor', 'magister'
 
 CREATE TYPE event_status_enum AS ENUM ('draft', 'queue', 'active', 'end', 'cancelled');
 
-CREATE TYPE competition_type_enum AS ENUM ('team', 'individu');
+CREATE TYPE competition_type_enum AS ENUM ('individual', 'team');
 
 CREATE TYPE competition_status_enum AS ENUM ('draft', 'active', 'end', 'cancelled');
 
@@ -18,7 +18,7 @@ CREATE TYPE stage_status_enum AS ENUM ('not_started', 'ongoing', 'completed');
 
 CREATE TYPE invitation_status_enum AS ENUM ('pending', 'accepted', 'rejected');
 
-CREATE TYPE entry_type_enum AS ENUM ('individu', 'tim');
+CREATE TYPE entry_type_enum AS ENUM ('individual', 'team');
 
 CREATE TYPE entry_member_role_enum AS ENUM ('leader', 'member');
 

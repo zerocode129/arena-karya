@@ -5,10 +5,22 @@ import React, {
   useState,
   useRef
 } from "react";
-import { Icon } from "@iconify/react";
+import { 
+  Camera, 
+  ChevronDown, 
+  Info, 
+  Save, 
+  School, 
+  Search, 
+  User, 
+  UserRound, 
+  X 
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Toast from "@/components/ui/Toast";
+import BannerHeader from '@/components/ui/DashboardBannerHeader';
+import FilterDropdown from '@/components/ui/FilterDropdown';
 
 // Interface untuk Emsifa API
 interface Region {
@@ -306,15 +318,14 @@ export default function ParticipantProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-white px-8 py-6">
-      {/* HEADER */}
-      <div className="mb-6 rounded-md bg-[#1F7AEE] px-8 py-5 text-white flex items-center gap-3">
-        <Icon icon="ph:user" className="text-2xl" />
-        <div>
-          <h1 className="text-xl font-bold leading-none">Profile</h1>
-          <p className="mt-1 text-sm">Kelola Profile dan Data diri anda</p>
-        </div>
-      </div>
+    <div className="min-h-screen bg-white">
+      {/* --- BANNER HEADER --- */}
+      <BannerHeader 
+        icon={<User className="h-6 w-6 text-white" />}
+        title="Profil"
+        subtitle="Kelola Profile dan Data diri anda"
+        showSearchFilter={false}
+      />
 
       {/* CARD */}
       <div className="rounded-md border border-gray-200 bg-white px-16 py-10 shadow-sm">
@@ -329,13 +340,13 @@ export default function ParticipantProfilePage() {
                 onClick={() => { setPreviewImage(null); setSelectedFile(null); }}
                 className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 text-white hover:bg-red-600 transition-colors"
               >
-                <Icon icon="mdi:close" className="text-s" />
+                <X className="text-s" />
               </button>
             )}
           </div>
           <div className="flex-1">
             <label className="flex h-10 w-max px-4 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white hover:bg-blue-600 transition-colors">
-              <Icon icon="mdi:camera-outline" className="text-xl"/>
+              <Camera size={24}/>
               {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profile Baru"}
               <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
             </label>
@@ -351,7 +362,7 @@ export default function ParticipantProfilePage() {
         <section>
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <Icon icon="mdi:information-outline" className="text-xl"/> Informasi Pribadi
+              <Info size={20}/> Informasi Pribadi
             </div>
             <p className="text-sm text-gray-600">Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan</p>
           </div>
@@ -381,7 +392,7 @@ export default function ParticipantProfilePage() {
         <section className="mt-12">
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <Icon icon="mdi:school-outline" className="text-xl"/> Detail Pendidikan
+              <School size={20}/> Detail Pendidikan
             </div>
             <p className="text-sm text-gray-600">Data Pendidikan bisa diisi dengan pendidikan Anda</p>
           </div>
@@ -473,7 +484,7 @@ export default function ParticipantProfilePage() {
         <section className="mt-12">
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <Icon icon="mdi:account-tie" className="text-xl"/> Informasi Penanggung Jawab (Opsional)
+              <UserRound size={20}/> Informasi Penanggung Jawab (Opsional)
             </div>
             <p className="text-sm text-gray-600">Bisa diisi dengan nama Guru Pembimbing atau Orang Tua</p>
           </div>
@@ -488,7 +499,7 @@ export default function ParticipantProfilePage() {
           onClick={handleValidateAndConfirm}
           className="mt-8 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white"
         >
-          <Icon icon="mdi:content-save-outline" className="text-xl" />
+          <Save size={22} />
           Simpan Perubahan
         </button>
       </div>
@@ -619,7 +630,7 @@ function SearchableSelect({
       <div 
         className={`relative flex items-center h-10 w-full rounded border border-gray-300 px-3 text-sm overflow-hidden ${disabled ? "bg-gray-100 cursor-not-allowed" : "bg-white"}`}
       >
-        <Icon icon="mdi:magnify" className="text-gray-400 mr-2 text-xl min-w-[16px]" />
+        <Search className="text-gray-400 mr-2 text-xl min-w-[16px]" />
         <input
           type="text"
           disabled={disabled}
@@ -635,7 +646,7 @@ function SearchableSelect({
           placeholder={placeholder}
           className="w-full bg-transparent outline-none disabled:bg-gray-100 placeholder:text-gray-400"
         />
-        <Icon icon="mdi:chevron-down" className="text-gray-400 ml-2 text-2xl" />
+        <ChevronDown className="text-gray-400 ml-2 text-2xl" />
       </div>
 
       {isOpen && !disabled && (

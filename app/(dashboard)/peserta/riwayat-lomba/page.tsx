@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import BannerHeader from '@/components/ui/DashboardBannerHeader';
+import FilterDropdown from '@/components/ui/FilterDropdown';
+import Toast from '@/components/ui/Toast';
 import {
   Search,
   Filter,
@@ -9,7 +12,6 @@ import {
   History,
   MapPin,
   Users,
-  User,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -18,17 +20,27 @@ import {
   Calendar,
   Info,
   AlignLeft,
-  ExternalLink
+  ExternalLink,
+  Download
 } from 'lucide-react';
-import Image from 'next/image';
 
 export default function ParticipantHistoryPage() {
-  // 1. STATE UNTUK SEMUA FITUR INTERAKTIF
+  // STATE UNTUK SEMUA FITUR INTERAKTIF
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTipe, setFilterTipe] = useState('Semua');
   const [sortOrder, setSortOrder] = useState('Terbaru');
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+
+  // STATE UNTUK TOAST
+  const [toast, setToast] = useState({ show: false, message: "", type: "success" });
+
+  const showToast = (message: string, type: "success" | "error" | "warning" = "success") => {
+    setToast({ show: true, message, type });
+    setTimeout(() => {
+      setToast({ show: false, message: "", type: "success" });
+    }, 3000);
+  };
 
   // Kembali ke halaman 1 setiap kali user melakukan pencarian atau mengubah filter
   useEffect(() => {
@@ -39,7 +51,6 @@ export default function ParticipantHistoryPage() {
     id: number;
     title: string;
     event: string;
-    kategori: string;
     penyelenggara: string;
     lokasi: string;
     tanggal: string;
@@ -47,6 +58,8 @@ export default function ParticipantHistoryPage() {
     avatars: string[];
     hasil: string;
     hasilColor: string;
+    sertifikatFile: string | null;
+    sertifikatLink: string | null;
   }
 
   const [dataRiwayat, setDataRiwayat] = useState<RiwayatLomba[]>([]);
@@ -104,15 +117,15 @@ export default function ParticipantHistoryPage() {
               )
             ),
             awards (
+              certificate_file_path, 
+              certificate_external_url,
               award_categories (
                 category_name
               )
             ),
             entry_members (
               participants (
-                profiles (
-                  profile_image
-                )
+                profile_id
               )
             ),
             stage_participants (
@@ -132,6 +145,25 @@ export default function ParticipantHistoryPage() {
         }
 
         if (data) {
+          // FETCH PUBLIC PROFILES
+          const allProfileIds = new Set<string>();
+          data.forEach((item: any) => {
+            item.entry_members?.forEach((m: any) => {
+              if (m.participants?.profile_id) allProfileIds.add(m.participants.profile_id);
+            });
+          });
+
+          // Fetch gambar dari public_profiles
+          const { data: publicProfiles } = await supabase
+            .from('public_profiles')
+            .select('id, profile_image')
+            .in('id', Array.from(allProfileIds));
+
+          const profileMap = new Map();
+          publicProfiles?.forEach((p: any) => {
+            profileMap.set(p.id, p.profile_image);
+          });
+
           const formatted: RiwayatLomba[] = data.reduce((acc: RiwayatLomba[], item: any) => {
             const comp = item.competitions;
             if (!comp) return acc;
@@ -155,12 +187,19 @@ export default function ParticipantHistoryPage() {
 
             let hasil = 'Peserta';
             let hasilColor = 'bg-[#E5E7EB] text-[#4B5563]';
+            let sertifikatFile = null;
+            let sertifikatLink = null;
+
             if (item.awards && item.awards.length > 0) {
+              sertifikatFile = item.awards[0]?.certificate_file_path;
+              sertifikatLink = item.awards[0]?.certificate_external_url;
+              
               const catName = item.awards[0]?.award_categories?.category_name;
               if (catName) {
                 hasil = catName;
-                if (catName.toLowerCase().includes('1')) hasilColor = 'bg-[#1A73E8] text-white';
-                else if (catName.toLowerCase().includes('2')) hasilColor = 'bg-[#E5E7EB] text-[#4B5563]';
+                if (catName.toLowerCase().includes('1')) hasilColor = 'bg-primary text-white';
+                else if (catName.toLowerCase().includes('2')) hasilColor = 'bg-primary text-white';
+                else if (catName.toLowerCase().includes('3')) hasilColor = 'bg-primary text-white';
                 else hasilColor = 'bg-[rgba(244,180,0,0.49)] text-[#2A2A2A]';
               }
             } else if (isEliminated) {
@@ -169,27 +208,29 @@ export default function ParticipantHistoryPage() {
             }
 
             const avatars = (item.entry_members || []).map((m: any) => {
-            const fileName = m.participants?.profiles?.profile_image;
+              const profileId = m.participants?.profile_id;
+              const fileName = profileId ? profileMap.get(profileId) : null;
               if (!fileName) return '/images/default-avatar.png';
               if (fileName.startsWith('http')) return fileName;
-              const { data } = supabase.storage
+              const { data: imgData } = supabase.storage
                 .from('profiles')
                 .getPublicUrl(`participants/${fileName}`);
-              return data.publicUrl;
+              return imgData.publicUrl;
             });
 
             acc.push({
               id: item.entry_id,
               title: comp.competition_name || 'Tanpa Judul',
               event: event?.event_name || '-',
-              kategori: comp.type === 'team' ? 'Tim' : 'Individu',
               penyelenggara: organizer.organization_name || '-',
               lokasi: event?.location || 'Online',
               tanggal: dateRange,
-              tipe: comp.type === 'team' ? 'Tim' : 'Pribadi',
+              tipe: comp.type === 'team' ? 'Tim' : 'Individu',
               avatars: avatars,
               hasil: hasil,
-              hasilColor: hasilColor
+              hasilColor: hasilColor,
+              sertifikatFile: sertifikatFile,
+              sertifikatLink: sertifikatLink
             });
             return acc;
           }, [] as RiwayatLomba[]);
@@ -207,6 +248,30 @@ export default function ParticipantHistoryPage() {
     fetchRiwayat();
   }, []);
 
+  // Handler Download/Buka Sertifikat
+  const handleDownloadSertifikat = async (filePath: string | null, externalUrl: string | null) => {
+    // Prioritaskan link eksternal jika ada
+    if (externalUrl) {
+      window.open(externalUrl, '_blank');
+      return;
+    }
+
+    // Generate Signed URL jika pakai storage Supabase
+    if (filePath) {
+      try {
+        const { data, error } = await supabase.storage
+          .from('certificates')
+          .createSignedUrl(filePath, 60 * 60); // Berlaku 1 jam
+          
+        if (error) throw error;
+        if (data) window.open(data.signedUrl, '_blank');
+      } catch (error: any) {
+        console.error("Error downloading certificate:", error);
+        showToast("Gagal mengunduh sertifikat: " + error.message, "error");
+      }
+    }
+  };
+
   // LOGIKA FILTERING & SORTING
   const filteredAndSortedData = dataRiwayat
     .filter((lomba) => {
@@ -216,7 +281,7 @@ export default function ParticipantHistoryPage() {
         lomba.event.toLowerCase().includes(searchQuery.toLowerCase()) ||
         lomba.penyelenggara.toLowerCase().includes(searchQuery.toLowerCase());
 
-      // Filter Tipe (Tim / Pribadi / Semua)
+      // Filter Tipe (Tim / Individu / Semua)
       const matchesTipe = filterTipe === 'Semua' || lomba.tipe === filterTipe;
 
       return matchesSearch && matchesTipe;
@@ -244,70 +309,40 @@ export default function ParticipantHistoryPage() {
 
   return (
     <div className="w-full bg-white text-foreground">
-
-      {/* JURUS ULTIMATE: Memaksa scrollbar hilang lewat tag style */}
-      <style>{`
-        ::-webkit-scrollbar { display: none !important; }
-        * { -ms-overflow-style: none !important; scrollbar-width: none !important; }
-      `}</style>
-
       {/* --- BANNER HEADER --- */}
-      <div className="bg-[#1A73E8] rounded-xl p-6 md:p-8 mb-8 relative overflow-hidden flex flex-col justify-between min-h-[160px]">
-
-        {/* Gambar Background bg.png */}
-        <div className="absolute inset-0 z-0 bg-[url('/images/bg.png')] bg-cover bg-center pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col mb-4">
-          <div className="flex items-center gap-3 mb-1">
-            <History className="h-7 w-7 text-white" />
-            <h1 className="text-2xl font-bold text-white tracking-wide">Riwayat Lomba</h1>
-          </div>
-          <p className="text-white/80 text-sm ml-10">Rekap Ulang Lomba-lomba yang pernah anda Ikuti</p>
-        </div>
-
-        {/* --- SEARCH & FILTER BAR --- */}
-        <div className="relative z-10 flex flex-col md:flex-row gap-3 mt-auto">
-
-          <div className="flex-1 flex items-center bg-white rounded-md px-3 py-2 shadow-sm border border-transparent focus-within:border-primary transition-colors">
-            <Search className="h-4 w-4 text-default-gray mr-2" />
-            <input
-              type="text"
-              placeholder="Telusuri Event atau Penyelenggara..."
-              className="w-full bg-transparent outline-none text-sm text-foreground placeholder-default-gray"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+      <BannerHeader 
+        icon={<History className="h-6 w-6 text-white" />}
+        title="Riwayat"
+        subtitle="Rekap Ulang Lomba-lomba yang pernah anda Ikuti"
+        showSearchFilter={true}
+        searchQuery={searchQuery}
+        onSearchChange={(e) => setSearchQuery(e.target.value)}
+        searchPlaceholder="Telusuri Nama Event atau Lomba..."
+        customFilters={
+          <>
+            {/* Dropdown Filter Event */}
+            <FilterDropdown
+              icon={<Filter className="h-4 w-4 text-default-gray" />}
+              value={filterTipe}
+              onChange={setFilterTipe}
+              options={[
+                { label: 'Semua Tipe', value: 'Semua' },
+                { label: 'Tim', value: 'Tim' },
+                { label: 'Individu', value: 'Individu' }
+              ]}
             />
-          </div>
-
-          <div className="flex gap-3">
-            <div className="flex items-center bg-white rounded-md px-3 py-2 shadow-sm border border-padded-white hover:bg-gray-50 transition-colors relative">
-              <Filter className="h-4 w-4 text-default-gray mr-2" />
-              <select
-                className="bg-transparent outline-none text-sm text-foreground appearance-none pr-6 cursor-pointer relative z-10"
-                value={filterTipe}
-                onChange={(e) => setFilterTipe(e.target.value)}
-              >
-                <option value="Semua">Semua Tipe</option>
-                <option value="Tim">Tim</option>
-                <option value="Pribadi">Pribadi</option>
-              </select>
-              <ChevronDown className="h-4 w-4 text-default-gray absolute right-3 z-0 pointer-events-none" />
-            </div>
-
-            <div className="flex items-center bg-white rounded-md px-3 py-2 shadow-sm border border-padded-white hover:bg-gray-50 transition-colors relative">
-              <select
-                className="bg-transparent outline-none text-sm text-foreground appearance-none pr-6 cursor-pointer relative z-10"
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-              >
-                <option value="Terbaru">Terbaru</option>
-                <option value="Terlama">Terlama</option>
-              </select>
-              <ChevronDown className="h-4 w-4 text-default-gray absolute right-3 z-0 pointer-events-none" />
-            </div>
-          </div>
-        </div>
-      </div>
+            {/* Dropdown Filter Urutan */}
+            <FilterDropdown
+              value={sortOrder}
+              onChange={setSortOrder}
+              options={[
+                { label: 'Terbaru', value: 'Terbaru' },
+                { label: 'Terlama', value: 'Terlama' }
+              ]}
+            />
+          </>
+        }
+      />
 
       {/* --- TABEL RIWAYAT --- */}
       <div className="overflow-x-auto border border-padded-white rounded-xl shadow-sm">
@@ -337,12 +372,17 @@ export default function ParticipantHistoryPage() {
               </th>
               <th className="px-6 py-4 font-semibold border-l border-padded-white">
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4" /> Tim/Pribadi
+                  <Users className="w-4 h-4" /> Tim/Individu
                 </div>
               </th>
               <th className="px-6 py-4 font-semibold">
                 <div className="flex items-center gap-2">
                   <Info className="w-4 h-4" /> Hasil Lomba
+                </div>
+              </th>
+              <th className="px-6 py-4 font-semibold">
+                <div className="flex items-center gap-2">
+                  <Info className="w-4 h-4" /> Sertifikat
                 </div>
               </th>
             </tr>
@@ -397,7 +437,7 @@ export default function ParticipantHistoryPage() {
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(row.lokasi)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F4F4F4] border border-[#D8D7D7] rounded-md text-[12px] text-[#777777] font-medium hover:bg-gray-200 transition-colors max-w-[200px] text-left"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent border border-[#D8D7D7] rounded-md text-[12px] font-medium hover:bg-yellow-600 transition-colors max-w-[200px] text-left"
                       >
                         <span className="truncate">{row.lokasi}</span> <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                       </a>
@@ -413,7 +453,6 @@ export default function ParticipantHistoryPage() {
                   <td className="px-6 py-6 align-top border-l border-padded-white">
                     <div className="flex flex-col gap-2">
                       <span className="text-[14px] font-medium text-[#2A2A2A]">{row.tipe}</span>
-
                       {row.avatars.filter((url: string) => url && (url.startsWith('/') || url.startsWith('http'))).length > 0 && (
                         <div className="flex -space-x-4">
                           {/* Hanya merender maksimal 5 gambar */}
@@ -447,6 +486,21 @@ export default function ParticipantHistoryPage() {
                     <span className={`inline-block px-4 py-1.5 rounded-md text-[13px] font-semibold ${row.hasilColor}`}>
                       {row.hasil}
                     </span>
+                  </td>
+
+                  <td className="px-6 py-6 align-top">
+                    {(row.sertifikatFile || row.sertifikatLink) ? (
+                      <button
+                        onClick={() => handleDownloadSertifikat(row.sertifikatFile, row.sertifikatLink)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EAF2FF] text-[#1E62FF] border border-[#A5C8FF] rounded-md text-[12px] font-semibold hover:bg-blue-200 transition-colors shrink-0"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Unduh Di sini
+                      </button>
+                    ) : (
+                      <span className="text-[12px] font-medium text-gray-400 italic bg-gray-50 px-3 py-1.5 rounded border border-dashed border-gray-200 block text-center">
+                        Tidak ada sertifikat
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))
@@ -520,6 +574,8 @@ export default function ParticipantHistoryPage() {
         </div>
       </div>
 
+      {/* TOAST NOTIFICATION */}
+      <Toast show={toast.show} message={toast.message} type={toast.type as any} />
     </div>
   );
 }

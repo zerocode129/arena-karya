@@ -39,11 +39,11 @@ VALUES
 -- VALUES
 --   -- Event 1 (event_id: 1)
 --   (1, 1, 'Frontend Challenge', 'Lomba membuat UI/UX website', 'Dilarang menggunakan template', 'guide_fe.pdf', 'team', 20, 2, 3, 100, 50000.00, 'active'),
---   (2, 1, 'Backend API Race', 'Lomba membangun REST API', 'Gunakan framework bebas', 'guide_be.pdf', 'individu', NULL, NULL, NULL, 100, 30000.00, 'active'),
+--   (2, 1, 'Backend API Race', 'Lomba membangun REST API', 'Gunakan framework bebas', 'guide_be.pdf', 'individual', NULL, NULL, NULL, 100, 30000.00, 'active'),
 
 --   -- Event 2 (event_id: 2)
---   (3, 2, 'Mobile App Redesign', 'Redesign aplikasi publik', 'Kumpulkan link Figma', 'guide_mobile.pdf', 'individu', NULL, NULL, NULL, 50, 0, 'active'),
---   (4, 2, 'Web Landing Page', 'Desain landing page kreatif', 'Kumpulkan link Figma', 'guide_web.pdf', 'individu', NULL, NULL, NULL, 50, 0, 'active'),
+--   (3, 2, 'Mobile App Redesign', 'Redesign aplikasi publik', 'Kumpulkan link Figma', 'guide_mobile.pdf', 'individual', NULL, NULL, NULL, 50, 0, 'active'),
+--   (4, 2, 'Web Landing Page', 'Desain landing page kreatif', 'Kumpulkan link Figma', 'guide_web.pdf', 'individual', NULL, NULL, NULL, 50, 0, 'active'),
 
 --   -- Event 3 (event_id: 3)
 --   (5, 3, 'Valorant Tournament', 'Turnamen FPS PC 5v5', 'Sistem gugur (BO1)', 'guide_valo.pdf', 'team', 16, 5, 6, 70, 100000.00, 'draft'),

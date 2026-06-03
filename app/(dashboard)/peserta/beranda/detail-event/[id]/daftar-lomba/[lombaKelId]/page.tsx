@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { 
-  ChevronLeft, 
+  ArrowLeft,
   Calendar, 
   Users, 
   Clock, 
@@ -10,8 +10,6 @@ import {
   FileText, 
   Info, 
   User,
-  Plus,
-  Minus,
   Phone,
   Search,
   Trash2
@@ -19,6 +17,9 @@ import {
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import Toast from '@/components/ui/Toast';
+import PosterModal from '@/components/ui/PosterModal';
+import ConfirmPopup from '@/components/ui/ConfirmPopup';
+
 // Helper Format Tanggal
 const formatTanggal = (dateString: string) => {
   if (!dateString) return '';
@@ -30,7 +31,7 @@ const formatTanggal = (dateString: string) => {
   });
 };
 
-export default function DaftarLombaKelompokPage() {
+export default function CompetitionRegistrationPage() {
   const params = useParams();
   const router = useRouter();
   
@@ -59,6 +60,7 @@ export default function DaftarLombaKelompokPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
+  // Toast
   const [toast, setToast] = useState({
     show: false,
     message: '',
@@ -71,6 +73,14 @@ export default function DaftarLombaKelompokPage() {
       setToast(prev => ({ ...prev, show: false }));
     }, 3000);
   };
+
+  // State Confirm Pop Up
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    onConfirm: () => {}
+  });
 
   useEffect(() => {
     if (!eventId || !competitionId) return;
@@ -146,45 +156,59 @@ export default function DaftarLombaKelompokPage() {
 
   const handleSearchParticipants = async () => {
     if (!searchQuery.trim()) return;
-
     try {
       setIsSearching(true);
-      const { data, error } = await supabase
+      // Cari profile dari view public_profiles
+      const { data: profiles, error: profileError } = await supabase
+        .from('public_profiles')
+        .select('id, username, profile_image')
+        .eq('role_id', 4)
+        .neq('id', leaderProfile?.id)
+        .ilike('username', `%${searchQuery}%`)
+        .limit(5);
+
+      if (profileError) throw profileError;
+
+      if (!profiles || profiles.length === 0) {
+        setSearchResults([]);
+        return;
+      }
+
+      // Ambil participant_id dan data edukasi berdasar profile_id yang ketemu
+      const profileIds = profiles.map((p: any) => p.id);
+      const { data: participantsData, error: partError } = await supabase
         .from('participants')
         .select(`
           participant_id,
-          profiles!inner (
-            id,
-            username,
-            phone,
-            profile_image
-          ),
-          participant_education (
-            institution_name
-          )
+          profile_id,
+          participant_education ( institution_name )
         `)
-        .neq('profile_id', leaderProfile?.id)
-        .ilike('profiles.username', `%${searchQuery}%`);
+        .in('profile_id', profileIds);
 
-      if (error) throw error;
+      if (partError) throw partError;
 
-      // Filter out participants who are already members
+      // Mapping data dan hapus yang sudah menjadi anggota
       const existingMemberIds = members.map(m => m.participant_id);
-      const filtered = (data || []).filter(
-        (p: any) => !existingMemberIds.includes(p.participant_id)
-      );
+      const formattedData = profiles.map((user: any) => {
+        const partData = participantsData?.find((p: any) => p.profile_id === user.id);
+        return {
+          participant_id: partData?.participant_id,
+          profiles: { username: user.username, profile_image: user.profile_image, phone: '-' },
+          participant_education: partData?.participant_education
+        };
+      }).filter((u: any) => u.participant_id && !existingMemberIds.includes(u.participant_id));
 
-      setSearchResults(filtered);
+      setSearchResults(formattedData);
     } catch (err: any) {
       console.error('Error searching participants:', err);
-      showToast(err.message || 'Gagal mencari partisipan.', 'error');
+      showToast('Gagal mencari partisipan.', 'error');
     } finally {
       setIsSearching(false);
     }
   };
 
   const addMember = (participant: any) => {
-    const maxAllowedMembers = (competition?.team_size_max || 3) - 1; // Minus leader
+    const maxAllowedMembers = (competition?.team_size_max || 3) - 1;
     if (members.length >= maxAllowedMembers) {
       showToast(`Jumlah anggota tim (termasuk ketua) maksimal ${competition?.team_size_max} orang.`, 'error');
       return;
@@ -199,7 +223,7 @@ export default function DaftarLombaKelompokPage() {
     };
 
     setMembers([...members, newMember]);
-    // Clear search
+
     setSearchQuery('');
     setSearchResults([]);
   };
@@ -215,10 +239,11 @@ export default function DaftarLombaKelompokPage() {
     if (isSubmitting) return;
 
     if (!leaderParticipant) {
-      showToast('Profil Anda tidak lengkap. Silakan lengkapi profil Anda terlebih dahulu di menu Profile.', 'error');
+      showToast('Profil Anda tidak lengkap. Silakan lengkapi di menu Profile.', 'error');
       return;
     }
 
+    // Validasi multi-comp jika tidak diizinkan oleh event
     if (event && !event.allow_multi_comp) {
       const { data: eventComps } = await supabase
         .from('competitions')
@@ -227,20 +252,14 @@ export default function DaftarLombaKelompokPage() {
 
       if (eventComps && eventComps.length > 0) {
         const compIds = eventComps.map(c => c.competition_id);
-        
         const { data: existingMemberships } = await supabase
           .from('entry_members')
-          .select(`
-            entry_id,
-            entries!inner (
-              competition_id
-            )
-          `)
+          .select('entry_id, entries!inner (competition_id)')
           .eq('participant_id', leaderParticipant.participant_id)
           .in('entries.competition_id', compIds);
 
         if (existingMemberships && existingMemberships.length > 0) {
-          showToast('Anda sudah terdaftar di lomba lain pada event ini. Hanya diperbolehkan mendaftar satu lomba.', 'error');
+          showToast('Anda sudah terdaftar di lomba lain pada event ini.', 'error');
           return;
         }
       }
@@ -251,87 +270,114 @@ export default function DaftarLombaKelompokPage() {
         showToast('Nama Tim harus diisi.', 'error');
         return;
       }
-
-      const totalMembers = members.length + 1; // Leader + members
+      const totalMembers = members.length + 1; 
       if (competition.team_size_min && totalMembers < competition.team_size_min) {
-        showToast(`Minimal jumlah anggota tim adalah ${competition.team_size_min} orang.`, 'error');
+        showToast(`Minimal jumlah tim adalah ${competition.team_size_min} orang.`, 'error');
         return;
       }
     }
 
     try {
       setIsSubmitting(true);
+      
+      // Ambil tahapan pendaftaran dengan stage_order terkecil
+      const { data: stagesData, error: stageError } = await supabase
+        .from('stages')
+        .select('stage_id, status')
+        .eq('competition_id', competition.competition_id)
+        .eq('stage_type', 'registration')
+        .order('stage_order', { ascending: true })
+        .limit(1);
 
-      // 1. Insert into entries table
+      if (stageError) throw stageError;
+      const regStage = stagesData?.[0];
+
+      // Cek apakah pendaftaran lomba sudah ditutup
+      if (competition?.status === 'end' || regStage?.status === 'completed') {
+        showToast('Pendaftaran untuk lomba ini telah ditutup', 'error');
+        setIsSubmitting(false);
+        return;
+      }
+      if (!regStage) {
+        showToast('Tahap pendaftaran belum diatur oleh penyelenggara.', 'error');
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Memunculkan Popup Konfirmasi
+      setIsSubmitting(false); 
+      setConfirmDialog({
+        isOpen: true,
+        title: "Konfirmasi Pendaftaran",
+        message: "Pastikan data dan anggota tim sudah benar. Anda tidak dapat mengubah atau membatalkannya nanti.",
+        onConfirm: () => processRegistration(regStage.stage_id)
+      });
+
+    } catch (err: any) {
+       console.error('Submit check error:', err);
+       showToast('Terjadi kesalahan saat memverifikasi lomba.', 'error');
+       setIsSubmitting(false);
+    }
+  };
+
+  const processRegistration = async (registrationStageId: number) => {
+    setConfirmDialog({ ...confirmDialog, isOpen: false });
+    setIsSubmitting(true);
+
+    try {
+      // Insert ke tabel entries
       const { data: entryData, error: entryError } = await supabase
         .from('entries')
         .insert({
           competition_id: competition.competition_id,
           leader_id: leaderParticipant.participant_id,
-          entry_type: competition.type === 'team' ? 'tim' : 'individu',
+          entry_type: competition.type === 'team' ? 'Tim' : 'Individu',
           entry_name: competition.type === 'team' ? teamName : leaderProfile.username,
         })
         .select()
         .single();
 
       if (entryError) {
-        if (entryError.code === '23505') {
-          throw new Error('Anda sudah terdaftar dalam kompetisi ini.');
-        }
+        if (entryError.code === '23505') throw new Error('Anda sudah terdaftar dalam kompetisi ini.');
         throw entryError;
       }
 
-      // 2. Insert leader into entry_members
-      const { error: leaderMemberError } = await supabase
-        .from('entry_members')
+      // Insert array ke entry_members (Ketua + Anggota)
+      const membersToInsert = [
+        { entry_id: entryData.entry_id, participant_id: leaderParticipant.participant_id, role: 'leader' },
+        ...members.map(m => ({ entry_id: entryData.entry_id, participant_id: m.participant_id, role: 'member' }))
+      ];
+      const { error: membersError } = await supabase.from('entry_members').insert(membersToInsert);
+      if (membersError) throw membersError;
+
+      // Insert ke entry_payments dengan status 'pending'
+      const orderId = `INV-${competition.competition_id}-${Date.now()}`;
+      const { error: paymentError } = await supabase
+        .from('entry_payments')
         .insert({
+          order_id: orderId,
+          competition_id: competition.competition_id,
           entry_id: entryData.entry_id,
-          participant_id: leaderParticipant.participant_id,
-          role: 'leader'
+          amount: competition.price || 0,
+          status: 'pending'
         });
+      if (paymentError) throw paymentError;
 
-      if (leaderMemberError) throw leaderMemberError;
-
-      // 3. Insert other members into entry_members
-      if (competition.type === 'team' && members.length > 0) {
-        const memberInserts = members.map(m => ({
+      // Insert ke stage_participants sesuai stage_id tahap registrasi
+      const { error: stagePartError } = await supabase
+        .from('stage_participants')
+        .insert({
+          stage_id: registrationStageId,
           entry_id: entryData.entry_id,
-          participant_id: m.participant_id,
-          role: 'member'
-        }));
-
-        const { error: membersError } = await supabase
-          .from('entry_members')
-          .insert(memberInserts);
-
-        if (membersError) throw membersError;
-      }
-
-      // 4. Create pending payment if price > 0
-      if (competition.price && Number(competition.price) > 0) {
-        const orderId = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-        const { error: paymentError } = await supabase
-          .from('entry_payments')
-          .insert({
-            order_id: orderId,
-            competition_id: competition.competition_id,
-            entry_id: entryData.entry_id,
-            amount: competition.price,
-            status: 'pending'
-          });
-
-        if (paymentError) {
-          console.error('Error inserting payment:', paymentError);
-        }
-      }
+          qualification_status: 'pending'
+        });
+      if (stagePartError) throw stagePartError;
 
       showToast('Pendaftaran berhasil!', 'success');
-      setTimeout(() => {
-        router.push('/peserta/lomba');
-      }, 2000);
+      setTimeout(() => router.push(`/peserta/lomba/${entryData.entry_id}`), 2000);
 
     } catch (err: any) {
-      console.error('Submit error:', err);
+      console.error('Registration process error:', err);
       showToast(err.message || 'Gagal mengirimkan pendaftaran.', 'error');
     } finally {
       setIsSubmitting(false);
@@ -375,20 +421,14 @@ export default function DaftarLombaKelompokPage() {
   const isTeam = competition.type === 'team';
 
   return (
-    <div className="min-h-screen bg-white text-foreground font-plex pb-12">
-      
-      {/* HEADER KEMBALI */}
-      <div className="max-w-7xl mx-auto pt-6 px-4 md:px-8">
-        <button 
-          onClick={() => router.back()} 
-          className="inline-flex items-center text-sm font-sans font-bold text-foreground hover:text-primary transition-colors cursor-pointer mb-6"
-        >
-          <ChevronLeft className="w-5 h-5 mr-1" /> Kembali
+    <div className="w-full bg-white text-foreground">
+      <main className="flex-1 flex flex-col w-full">
+        {/* HEADER KEMBALI */}
+        <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-primary transition-colors cursor-pointer mb-5 w-fit">
+          <ArrowLeft size={20} />
+          <span className="font-sans text-s font-medium">Kembali</span>
         </button>
-      </div>
 
-      <main className="w-full max-w-7xl mx-auto px-4 md:px-8">
-        
         {/* GRID LAYOUT (Kiri: Form, Kanan: Sidebar) */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start">
           
@@ -397,10 +437,9 @@ export default function DaftarLombaKelompokPage() {
             
             {/* Banner Image */}
             <div className="w-full h-48 md:h-64 rounded-xl overflow-hidden bg-gray-200">
-              <img 
+              <PosterModal 
                 src={bannerUrl} 
                 alt="Banner Lomba" 
-                className="w-full h-full object-cover"
               />
             </div>
 
@@ -650,7 +689,7 @@ export default function DaftarLombaKelompokPage() {
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Tipe Lomba</p>
                     <p className="text-sm font-bold font-sans text-foreground capitalize">
-                      {competition.type === 'team' ? 'Kelompok / Tim' : 'Individu'}
+                      {competition.type === 'team' ? 'Tim' : 'Individu'}
                     </p>
                   </div>
                 </div>
@@ -718,11 +757,21 @@ export default function DaftarLombaKelompokPage() {
         </div>
       </main>
 
+      {/* Toast Notification */}
       <Toast 
         show={toast.show}
         message={toast.message}
         type={toast.type}
       />
+
+      {/* Confirm Pop Up */}
+      <ConfirmPopup 
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmDialog.onConfirm}
+      />
     </div>
   );
-}
+}

@@ -3,10 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
+import BannerHeader from '@/components/ui/DashboardBannerHeader';
+import FilterDropdown from '@/components/ui/FilterDropdown';
 import {
   Search,
   Filter,
-  ChevronDown,
   Radio,
   GraduationCap,
   User,
@@ -163,7 +164,7 @@ export default function ParticipantCompetitionPage() {
 
             const jumlah_entries = (comp.entries && comp.entries.length > 0) ? comp.entries[0].count : 0;
             let sisaTimPribCalc = '-';
-            if (comp.type === 'individu' && comp.max_participants) {
+            if (comp.type === 'individual' && comp.max_participants) {
               sisaTimPribCalc = `sisa ${comp.max_participants - jumlah_entries}/${comp.max_participants} peserta`;
             } else if (comp.type === 'team' && comp.max_teams) {
               sisaTimPribCalc = `sisa ${comp.max_teams - jumlah_entries}/${comp.max_teams} tim`;
@@ -230,6 +231,7 @@ export default function ParticipantCompetitionPage() {
   const filteredAndSortedLomba = daftarLomba
     .filter((lomba) => {
       const matchesSearch =
+        lomba.event.toLowerCase().includes(searchQuery.toLowerCase()) ||
         lomba.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         lomba.penyelenggara.toLowerCase().includes(searchQuery.toLowerCase());
 
@@ -238,79 +240,54 @@ export default function ParticipantCompetitionPage() {
       return matchesSearch && matchesTahap;
     })
     .sort((a, b) => {
+      // Logika Sorting (Terbaru / Terlama berdasarkan tanggal dibuat)
+      const dateA = new Date(a.created_at || 0).getTime();
+      const dateB = new Date(b.created_at || 0).getTime();
+
       if (sortOrder === 'Terbaru') {
-        return b.id - a.id;
+        return dateB - dateA; // Terbesar ke terkecil
       } else {
-        return a.id - b.id;
+        return dateA - dateB; // Terkecil ke terbesar
       }
     });
 
   return (
     <div className="w-full bg-white text-foreground">
-      <style>{`
-        ::-webkit-scrollbar {
-          display: none !important;
-        }
-        * {
-          -ms-overflow-style: none !important;
-          scrollbar-width: none !important;
-        }
-      `}</style>
-
       {/* --- BANNER HEADER --- */}
-      <div className="bg-[#1A73E8] rounded-xl p-6 md:p-8 mb-6 relative overflow-hidden flex flex-col justify-between min-h-[160px]">
-        <div className="absolute inset-0 z-0 bg-[url('/images/bg.png')] bg-cover bg-center pointer-events-none"></div>
-        <div className="relative z-10 flex flex-col mb-4">
-          <div className="flex items-center gap-3 mb-1">
-            <Flag className="h-6 w-6 text-white" />
-            <h1 className="text-2xl font-bold text-white tracking-wide">Lomba yang Diikuti</h1>
-          </div>
-          <p className="text-white/80 text-sm ml-9">Lihat dan Jelajahi Lomba mana saja yang anda Ikuti</p>
-        </div>
-
-        {/* --- SEARCH & FILTER BAR --- */}
-        <div className="relative z-10 flex flex-col md:flex-row gap-3 mt-auto">
-
-          <div className="flex-1 flex items-center bg-white rounded-md px-3 py-2 shadow-sm border border-transparent focus-within:border-primary transition-colors">
-            <Search className="h-4 w-4 text-default-gray mr-2" />
-            <input
-              type="text"
-              placeholder="Telusuri Event atau Penyelenggara..."
-              className="w-full bg-transparent outline-none text-sm text-foreground placeholder-default-gray"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+      <BannerHeader 
+        icon={<Flag className="h-6 w-6 text-white" />}
+        title="Lomba yang Diikuti"
+        subtitle="Lihat dan Jelajahi Lomba yang Anda Ikuti"
+        showSearchFilter={true}
+        searchQuery={searchQuery}
+        onSearchChange={(e) => setSearchQuery(e.target.value)}
+        searchPlaceholder="Telusuri Nama Event atau Lomba..."
+        customFilters={
+          <>
+            {/* Dropdown Filter Tahap */}
+            <FilterDropdown
+              icon={<Filter className="h-4 w-4 text-default-gray" />}
+              value={filterTahap}
+              onChange={setFilterTahap}
+              options={[
+                { label: 'Semua Tahap', value: 'Semua' },
+                { label: 'Pendaftaran', value: 'Pendaftaran' },
+                { label: 'Penyisihan', value: 'Penyisihan' },
+                { label: 'Final', value: 'Final' }
+              ]}
             />
-          </div>
-
-          <div className="flex gap-3">
-            <div className="flex items-center bg-white rounded-md px-3 py-2 shadow-sm cursor-pointer border border-padded-white hover:bg-gray-50 transition-colors relative">
-              <Filter className="h-4 w-4 text-default-gray mr-2" />
-              <select
-                className="bg-transparent outline-none text-sm text-foreground appearance-none pr-6 cursor-pointer relative z-10"
-                value={filterTahap}
-                onChange={(e) => setFilterTahap(e.target.value)}
-              >
-                <option value="Semua">Semua Tahap</option>
-                <option value="Pendaftaran">Pendaftaran</option>
-                <option value="Penyisihan">Penyisihan</option>
-              </select>
-              <ChevronDown className="h-4 w-4 text-default-gray absolute right-3 z-0 pointer-events-none" />
-            </div>
-
-            <div className="flex items-center bg-white rounded-md px-3 py-2 shadow-sm cursor-pointer border border-padded-white hover:bg-gray-50 transition-colors relative">
-              <select
-                className="bg-transparent outline-none text-sm text-foreground appearance-none pr-6 cursor-pointer relative z-10"
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-              >
-                <option value="Terbaru">Terbaru</option>
-                <option value="Terlama">Terlama</option>
-              </select>
-              <ChevronDown className="h-4 w-4 text-default-gray absolute right-3 z-0 pointer-events-none" />
-            </div>
-          </div>
-        </div>
-      </div>
+            {/* Dropdown Filter Urutan */}
+            <FilterDropdown
+              value={sortOrder}
+              onChange={setSortOrder}
+              options={[
+                { label: 'Terbaru', value: 'Terbaru' },
+                { label: 'Terlama', value: 'Terlama' }
+              ]}
+            />
+          </>
+        }
+      />
 
       {/* --- LIST KARTU LOMBA --- */}
       <div className="flex flex-col gap-5 pb-10">
@@ -344,10 +321,10 @@ export default function ParticipantCompetitionPage() {
                 </div>
 
                 <Link 
-                  href={`/peserta/lomba/${lomba.id}`} 
-                  className="bg-primary hover:bg-primary-hover text-white px-5 py-1.5 rounded-lg text-[15px] font-semibold flex items-center gap-1 transition-colors shrink-0"
+                  href={`/peserta/lomba/${lomba.id}`}
+                  className="bg-primary hover:bg-primary-hover text-white px-5 py-2 rounded-lg text-[15px] font-semibold flex items-center gap-1 transition-colors shrink-0"
                 >
-                  Detail <ChevronRight className="h-4 w-4" />
+                  Lihat Detail <ChevronRight className="h-4 w-4" />
                 </Link>
               </div>
 

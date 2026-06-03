@@ -10,6 +10,7 @@ import RegistrationStage from "@/components/stages/RegistrationStage";
 import SubmissionStage from "@/components/stages/SubmissionStage";
 import Toast from "@/components/ui/Toast";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
+import PosterModal from '@/components/ui/PosterModal';
 
 export default function ParticipantCompetitionDetailPage() {
   const params = useParams();
@@ -72,15 +73,64 @@ export default function ParticipantCompetitionDetailPage() {
       const { data: entry, error: entryError } = await supabase
         .from("entries")
         .select(`
-        *,
-        competitions ( *, events (*), entries (count) ),
-        entry_members ( *, participants (*) ),
-        entry_payments (*)
-      `)
-      .eq("entry_id", lombaId)
-      .single();
+          *,
+          competitions ( *, events (*), entries (count), stages (*) ),
+          entry_members ( *, participants (*) ),
+          entry_payments (*),
+          stage_participants ( qualification_status, stages ( stage_name, stage_order ) )
+        `)
+        .eq("entry_id", lombaId)
+        .single();
 
       if (entryError || !entry) throw entryError;
+
+      // Cek apakah user adalah member
+      const isMember = entry.entry_members.some(
+        (m: any) => m.participants?.profile_id === userAuth.user.id
+      );
+
+      // Definisikan compStages dan sps dari hasil query di atas
+      const compStages = entry.competitions?.stages || [];
+      const sps = entry.stage_participants || [];
+
+      // Cari Tahap Lomba Aktif Berdasarkan Tanggal
+      let activeStageOrder = 0;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const sortedStages = [...compStages].sort((a, b) => (a.stage_order || 0) - (b.stage_order || 0));
+      
+      for (const stage of sortedStages) {
+        if (stage.start_date) {
+          const stageStartDate = new Date(stage.start_date + 'T00:00:00');
+          stageStartDate.setHours(0, 0, 0, 0);
+          if (today >= stageStartDate) {
+            activeStageOrder = stage.stage_order;
+          }
+        }
+      }
+            
+      // Cari Status dan Tahap Tertinggi Peserta Saat Ini
+      let userHighestStageOrder = 0;
+      let isUserEliminated = false;
+
+      if (sps.length > 0) {
+        const sortedSps = [...sps].sort((a, b) => (a.stages?.stage_order || 0) - (b.stages?.stage_order || 0));
+        const lastSp = sortedSps[sortedSps.length - 1]; 
+        
+        userHighestStageOrder = lastSp.stages?.stage_order || 0;
+        isUserEliminated = lastSp.qualification_status === 'eliminated';
+      }
+
+      // SECURITY CHECK
+      if (
+        !isMember || 
+        entry.competitions?.status === 'end' || 
+        (isUserEliminated && activeStageOrder > userHighestStageOrder)
+      ) {
+        router.push('/peserta/lomba');
+        return;
+      }
 
       const profileIds = entry.entry_members.map((m: any) => m.participants?.profile_id).filter(Boolean);
 
@@ -343,7 +393,7 @@ export default function ParticipantCompetitionDetailPage() {
           if (error) throw error;
 
           showToast("Berhasil membatalkan lomba.", "success");
-          setTimeout(() => router.push('/dashboard'), 1500); 
+          setTimeout(() => router.push('/peserta/beranda'), 1500); 
         } catch (error) {
           showToast("Terjadi kesalahan saat membatalkan lomba.", "error");
           console.error(error);
@@ -356,23 +406,21 @@ export default function ParticipantCompetitionDetailPage() {
 
   return (
     <div className="w-full bg-white text-foreground">
-      <main className="flex-1 flex flex-col max-w-[1400px] mx-auto w-full">
-        <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 w-fit">
-          <ArrowLeft size={18} />
-          <span className="font-sans text-sm font-medium">Kembali</span>
+      <main className="flex-1 flex flex-col w-full">
+        <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-600 hover:text-primary transition-colors cursor-pointer mb-5 w-fit">
+          <ArrowLeft size={20} />
+          <span className="font-sans text-s font-medium">Kembali</span>
         </button>
 
         {/* BANNER */}
         <div className="relative h-[240px] rounded-2xl overflow-hidden shadow-sm mb-6 bg-gray-100 border border-gray-200">
           {eventData?.poster ? (
-             <Image 
-               src={supabase.storage.from("events").getPublicUrl(`posters/${eventData.poster}`).data.publicUrl}
-               alt="Banner Lomba"
-               fill
-               className="object-cover"
-             />
+            <PosterModal 
+              src={supabase.storage.from("events").getPublicUrl(`posters/${eventData.poster}`).data.publicUrl}
+              alt="Banner Lomba"
+            />
           ) : (
-             <div className="absolute inset-0 flex items-center justify-center text-gray-400 font-bold">Tidak ada banner</div>
+            <div className="absolute inset-0 flex items-center justify-center text-gray-400 font-bold">Tidak ada banner</div>
           )}
         </div>
 
@@ -384,7 +432,7 @@ export default function ParticipantCompetitionDetailPage() {
                 onClick={() => setExpandedTab(expandedTab === tahap.stage_id ? "" : tahap.stage_id)}
                 className={`px-6 py-4 rounded-xl flex justify-between items-center border transition-all cursor-pointer ${
                   tahap.isActiveUI
-                    ? "bg-[#1E62FF] text-white border-transparent shadow-md"
+                    ? "bg-primary text-white border-transparent shadow-md"
                     : "bg-[#E0E0E0] text-gray-500 border-gray-300"
                 }`}
               >
@@ -392,7 +440,7 @@ export default function ParticipantCompetitionDetailPage() {
                   <Trophy size={18} className={tahap.isActiveUI ? "text-white" : "text-gray-400"} />
                   <span className="font-sans font-bold text-sm tracking-wide">{tahap.stage_name}</span>
                 </div>
-                <span className={`font-sans text-xs font-semibold px-3 py-1 rounded-full ${
+                <span className={`font-sans text-sm font-semibold px-3 py-1 rounded-full ${
                   tahap.isActiveUI ? "bg-black/10 text-white" : "bg-gray-300 text-gray-600"
                 }`}>
                   {getStatusLabel(tahap.status)}

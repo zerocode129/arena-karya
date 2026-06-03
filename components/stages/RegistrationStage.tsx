@@ -30,6 +30,7 @@ export default function RegistrationStage({
   today.setHours(0, 0, 0, 0);
 
   const stageStartDateObj = new Date(tahap.start_date);
+  stageStartDateObj.setHours(0, 0, 0, 0);
   const stageEndDateObj = new Date(tahap.end_date); // Deadline Stage (Untuk Invite)
   stageEndDateObj.setHours(0, 0, 0, 0);
 
@@ -73,21 +74,21 @@ export default function RegistrationStage({
           <div className="bg-red-50 border border-red-200 p-4 rounded-xl flex gap-3 items-center shadow-sm">
             <AlertTriangle className="text-red-500 shrink-0" size={24} />
             <div>
-              <h3 className="font-bold text-red-700 text-sm">{getParticipantText(competition)} Anda Telah Dieliminasi</h3>
-              <p className="text-xs text-red-600 mt-1">{getParticipantText(competition)} Anda gagal mengikuti tahapan lomba karena tidak mengirimkan bukti pembayaran hingga batas waktu yang ditentukan.</p>
+              <h3 className="font-bold text-red-700 text-lg">{getParticipantText(competition)} Anda Telah Dieliminasi</h3>
+              <p className="text-sm text-red-600 mt-1">{getParticipantText(competition)} Anda gagal mengikuti tahapan lomba karena tidak mengirimkan bukti pembayaran hingga batas waktu yang ditentukan.</p>
             </div>
           </div>
         )}
 
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-sm mb-4">Deskripsi Lomba</h2>
-          <p className="text-xs text-gray-600 whitespace-pre-wrap leading-relaxed">{competition?.description}</p>
+          <h2 className="font-bold text-lg mb-4">Deskripsi Lomba</h2>
+          <p className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">{competition?.description}</p>
         </div>
 
         {/* Info Lomba */}
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-sm mb-4">Detail Tahapan Lomba</h2>
-          <div className="space-y-3 text-xs">
+          <h2 className="font-bold text-lg mb-4">Detail Tahapan Lomba</h2>
+          <div className="space-y-3 text-sm">
             <DetailItem label="Tanggal Mulai" value={new Date(tahap.start_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} />
             <DetailItem label="Tanggal Akhir" value={new Date(tahap.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} />
             {competition?.type === 'team' && (
@@ -101,12 +102,12 @@ export default function RegistrationStage({
         </div>
 
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-[15px] mb-6">Timeline Lomba</h2>
+          <h2 className="font-bold text-lg mb-6">Timeline Lomba</h2>
           <div className="space-y-0">
             {/* CheckCircle / Pending mengikuti value paymentData */}
             {[
               {
-                title: "Pendaftaran & registrasi",
+                title: "Pendaftaran & Registrasi",
                 desc: `${getParticipantText(competition)} Peserta Melakukan Pendaftaran`,
                 icon: <CheckCircle2 size={18} strokeWidth={2.5} />,
                 status: "done"
@@ -144,14 +145,14 @@ export default function RegistrationStage({
 
                   <div className="flex-1 pt-2 flex justify-between items-start gap-4">
                     <div>
-                      <h3 className="font-sans font-bold text-[13px] text-gray-900">{item.title}</h3>
-                      <p className="font-sans text-[11px] text-gray-400 mt-0.5">{item.desc}</p>
-                      {isError && paymentData?.status === 'rejected' && <p className="text-[11px] font-bold text-red-500 mt-1">Ditolak - Harap kirim ulang bukti</p>}
+                      <h3 className="font-sans font-bold text-sm text-gray-900">{item.title}</h3>
+                      <p className="font-sans text-sm text-gray-400 mt-0.5">{item.desc}</p>
+                      {isError && paymentData?.status === 'rejected' && <p className="text-sm font-bold text-red-500 mt-1">Ditolak - Harap kirim ulang bukti</p>}
                     </div>
 
                     <div className="shrink-0 mt-1 flex items-center">
                       {isDone && <CheckCircle2 className="text-[#10B981]" size={22} strokeWidth={2.5} />}
-                      {isCurrent && !isError && <div className="w-5 h-5 rounded-full bg-[#F59E0B] flex items-center justify-center shadow-sm"><span className="text-[10px] text-white font-extrabold leading-none pb-1 tracking-widest">...</span></div>}
+                      {isCurrent && !isError && <div className="w-5 h-5 rounded-full bg-[#F59E0B] flex items-center justify-center shadow-sm"><span className="text-sm text-white font-extrabold leading-none pb-1 tracking-widest">...</span></div>}
                       {isUpcoming && !isError && <div className="w-5 h-5 rounded-full border-2 border-gray-200" />}
                       {isError && <X className="text-white bg-red-500 rounded-full p-0.5" size={20} />}
                     </div>
@@ -167,17 +168,17 @@ export default function RegistrationStage({
       <div className="space-y-6">
         {/* Dokumen */}
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-sm text-gray-900 mb-4 flex items-center gap-2">
-            <FileText size={18} className="text-black" /> Dokumen
+          <h2 className="font-bold text-lg text-gray-900 mb-4 flex items-center gap-2">
+            <FileText size={18} className="text-black" /> Dokumen Lomba
           </h2>
           <div onClick={() => competition?.guidebook_url && window.open(supabase.storage.from("competitions").getPublicUrl(`guidebooks/${competition.guidebook_url}`).data.publicUrl)} className="border border-gray-200 rounded-xl flex justify-between items-stretch hover:shadow-md transition-shadow cursor-pointer overflow-hidden group">
             <div className="p-4 flex-1 flex flex-col justify-center">
-              <h3 className="text-[13px] font-bold text-gray-800 underline decoration-gray-400 underline-offset-4 group-hover:text-blue-600 transition-colors">Aturan Lomba {competition?.competition_name || "Lomba"}</h3>
-              <p className="text-[11px] font-semibold text-gray-400 mt-1.5">PDF</p>
+              <h3 className="text-sm font-bold text-gray-800 underline decoration-gray-400 underline-offset-4 group-hover:text-blue-600 transition-colors">Aturan Lomba {competition?.competition_name || "Lomba"}</h3>
+              <p className="text-sm font-semibold text-gray-400 mt-1.5">PDF</p>
             </div>
             <div className="w-24 bg-gray-900 relative shrink-0">
               <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
-                <FileText className="text-white/20" size={24} />
+                <FileText className="text-white/40" size={24} />
               </div>
             </div>
           </div>
@@ -185,24 +186,24 @@ export default function RegistrationStage({
 
         {/* Pembayaran */}
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <h2 className="font-bold text-sm text-blue-600 mb-1">Bayar Pendaftaran</h2>
-          <p className="text-[11px] text-gray-500 mb-4">Silahkan lakukan pembayaran untuk melanjutkan Lomba</p>
+          <h2 className="font-bold text-lg text-blue-600 mb-1">Bayar Pendaftaran</h2>
+          <p className="text-sm text-gray-500 mb-4">Silahkan lakukan pembayaran untuk melanjutkan Lomba</p>
 
           {isPaymentExpired && !isVerified ? (
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4 flex items-center justify-center shadow-inner">
-              <p className="font-bold text-sm text-red-600">Batas waktu pengiriman bukti telah ditutup</p>
+              <p className="font-bold text-lg text-red-600">Batas waktu pengiriman bukti telah ditutup</p>
             </div>
           ) : (
             <div className="bg-[#FFFDF0] border border-[#F0E6A0] rounded-xl p-4 mb-4 relative">
               <div className="flex justify-between items-end border-b border-dashed border-[#F0E6A0] pb-3 mb-3 relative">
                 <div className="absolute -left-5 bottom-[-8px] w-4 h-4 bg-white rounded-full border-r border-[#F0E6A0]"></div>
                 <div className="absolute -right-5 bottom-[-8px] w-4 h-4 bg-white rounded-full border-l border-[#F0E6A0]"></div>
-                <div><p className="font-bold text-sm text-gray-800">Total</p><p className="text-[10px] text-gray-500">Harga Akumulasi</p></div>
+                <div><p className="font-bold text-s text-gray-800">Total</p><p className="text-xs text-gray-500">Harga Akumulasi</p></div>
                 <h3 className="font-bold text-lg text-gray-900">Rp {competition?.price?.toLocaleString('id-ID')}</h3>
               </div>
               <div className="flex justify-between items-center">
-                <div><p className="font-bold text-xs text-gray-800">Deadline Registrasi</p><p className="text-[10px] text-gray-500">Biaya Harus Dibayar Sebelum Batas Waktu Berakhir</p></div>
-                <div className="bg-[#F9F0B3] px-3 py-1.5 rounded-md text-[11px] font-bold text-gray-800 flex items-center gap-1.5">
+                <div><p className="font-bold text-s text-gray-800">Deadline Registrasi</p><p className="text-xs text-gray-500">Biaya Harus Dibayar Sebelum Batas Waktu Berakhir</p></div>
+                <div className="bg-[#F9F0B3] px-3 py-1.5 rounded-md text-sm font-bold text-gray-800 flex items-center gap-1.5">
                   <Hourglass size={12} className="text-gray-700" />
                   {diffDays > 0 ? `${diffDays} Hari` : (diffDays === 0 ? 'Hari Ini' : 'Lewat')} | {paymentEndDateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                 </div>
@@ -211,11 +212,11 @@ export default function RegistrationStage({
           )}
 
           <div className="mb-4">
-              <p className="text-sm font-semibold mb-2"><span style={{ color: 'red' }} className="text-[15px] align-middle"> *</span> Harap diperhatikan, biaya pendaftaran yang sudah dibayarkan tidak dapat dikembalikan dalam kondisi apa pun.</p>
+              <p className="text-s font-semibold mb-2"><span style={{ color: 'red' }} className="text-sm align-middle"> *</span> Harap diperhatikan, biaya pendaftaran yang sudah dibayarkan tidak dapat dikembalikan dalam kondisi apa pun.</p>
           </div>
 
           {hasProof && (
-            <div className={`text-[11px] font-medium p-3 rounded-lg mb-4 flex items-start gap-2 border ${isVerified ? 'bg-green-50 text-green-700 border-green-200' : 'bg-yellow-50 text-yellow-800 border-yellow-200'}`}>
+            <div className={`text-sm font-medium p-3 rounded-lg mb-4 flex items-start gap-2 border ${isVerified ? 'bg-green-50 text-green-700 border-green-200' : 'bg-yellow-50 text-yellow-800 border-yellow-200'}`}>
               {isVerified ? <CheckCircle2 size={14} className="shrink-0 mt-[1px] text-green-600" /> : <Hourglass size={14} className="shrink-0 mt-[1px] text-yellow-600" />}
               <p>{isVerified ? "Pembayaran telah diverifikasi. Proses pendaftaran selesai." : "Bukti pembayaran telah terkirim. Panitia akan segera melakukan verifikasi."}</p>
             </div>
@@ -223,7 +224,7 @@ export default function RegistrationStage({
 
           {hasProof && (
             <div className="mb-4">
-              <p className="text-xs font-semibold mb-2">Preview Bukti:</p>
+              <p className="text-s font-semibold mb-2">Preview Bukti:</p>
               <div className="w-full h-40 relative bg-gray-50 rounded-lg border border-gray-200 flex items-center justify-center overflow-hidden p-2">
                 <img src={uploadPreview || proofImageUrl || ""} alt="Bukti Pembayaran" className="max-w-full max-h-full object-contain rounded-md" />
               </div>
@@ -233,49 +234,51 @@ export default function RegistrationStage({
           <input type="file" className="hidden" ref={fileInputRef} onChange={handleUploadBukti} accept="image/*" disabled={isActionDisabled} />
 
           <div className="grid grid-cols-2 gap-3">
-            <button disabled={isActionDisabled} onClick={() => setIsPaymentModalOpen(true)} className={`text-xs font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${isActionDisabled ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}>
+            <button disabled={isActionDisabled} onClick={() => setIsPaymentModalOpen(true)} className={`text-sm font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${isActionDisabled ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}>
               <CreditCard size={14} /> Bayar Pendaftaran
             </button>
-            <button onClick={() => !isActionDisabled && fileInputRef.current?.click()} disabled={isActionDisabled} className={`text-xs font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${isActionDisabled ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}>
+            <button onClick={() => !isActionDisabled && fileInputRef.current?.click()} disabled={isActionDisabled} className={`text-sm font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${isActionDisabled ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}>
               {isVerified ? <><CheckCircle2 size={14} /> Bukti Diterima</> : <><UploadCloud size={14} /> {hasProof ? "Kirim Ulang Bukti" : "Kirim Bukti"}</>}
             </button>
           </div>
         </div>
 
         {/* Manajemen Anggota */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="font-bold text-sm">Peserta Tim ({members.length}/{competition?.team_size_max})</h2>
-            {currentUserRole === 'leader' && (
-              <button 
-                onClick={() => setIsInviteModalOpen(true)} 
-                disabled={isTeamActionDisabled}
-                className={`text-[12px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm ${isTeamActionDisabled ? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200" : "bg-[#FFD02F] hover:bg-[#e6ba25] text-gray-900"}`}
-              >
-                <UserPlus size={20} /> Invite Peserta
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {sortedMembers.map((m: any) => (
-              <div key={m.member_id} className="flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm">
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 relative">
-                  <Image src={m.participants?.profiles?.profile_image ? supabase.storage.from("profiles").getPublicUrl(`participants/${m.participants.profiles.profile_image}`).data.publicUrl : "/images/default-avatar.png"} alt="Profil" fill className="object-cover" />
+        {competition?.type === 'team' && (
+          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="font-bold text-lg">Peserta Tim ({members.length}/{competition?.team_size_max})</h2>
+              {currentUserRole === 'leader' && (
+                <button 
+                  onClick={() => setIsInviteModalOpen(true)} 
+                  disabled={isTeamActionDisabled}
+                  className={`text-sm font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm ${isTeamActionDisabled ? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200" : "bg-[#FFD02F] hover:bg-[#e6ba25] text-gray-900"}`}
+                >
+                  <UserPlus size={20} /> Invite Peserta
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {sortedMembers.map((m: any) => (
+                <div key={m.member_id} className="flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 relative">
+                    <Image src={m.participants?.profiles?.profile_image ? supabase.storage.from("profiles").getPublicUrl(`participants/${m.participants.profiles.profile_image}`).data.publicUrl : "/images/default-avatar.png"} alt="Profil" fill className="object-cover" />
+                  </div>
+                  <span className="text-sm font-medium max-w-[120px] truncate text-gray-800">{m.participants?.profiles?.username || 'Peserta'} {m.role === 'leader' ? '(Ketua)' : ''}</span>
+                  {currentUserRole === 'leader' && m.role !== 'leader' && !isTeamActionDisabled && (
+                    <button onClick={() => handleKickMember(m.member_id)} className="text-red-400 hover:text-red-600 ml-1"><X size={20} /></button>
+                  )}
                 </div>
-                <span className="text-sm font-medium max-w-[120px] truncate text-gray-800">{m.participants?.profiles?.username || 'Peserta'} {m.role === 'leader' ? '(Ketua)' : ''}</span>
-                {currentUserRole === 'leader' && m.role !== 'leader' && !isTeamActionDisabled && (
-                  <button onClick={() => handleKickMember(m.member_id)} className="text-red-400 hover:text-red-600 ml-1"><X size={20} /></button>
-                )}
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Batal Lomba */}
         <button 
           onClick={handleBatalLomba}
           disabled={isActionDisabled}
-          className={`w-full text-xs font-semibold py-3 rounded-xl flex justify-center items-center gap-2 transition ${isActionDisabled ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600 text-white border border-red-500'}`}
+          className={`w-full text-sm font-semibold py-3 rounded-xl flex justify-center items-center gap-2 transition ${isActionDisabled ? 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600 text-white border border-red-500'}`}
         >
           <AlertTriangle size={14} /> Batal Ikut Lomba
         </button>

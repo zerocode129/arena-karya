@@ -185,7 +185,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                   
                   // Mapping tipe dari database
                   const typeDisplay = item.type === 'team' ? 'Tim' 
-                                    : item.type === 'individu' ? 'Individu' 
+                                    : item.type === 'individual' ? 'Individu' 
                                     : item.type || 'Tidak ditentukan';
 
                   return (
