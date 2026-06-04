@@ -4,7 +4,7 @@ import ProfilePopup from "@/components/ui/ProfilePopup";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Home, Flag, History, Trophy, User, ChevronRight } from "lucide-react";
+import { Home, Flag, History, User, ChevronRight } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 
@@ -30,6 +30,9 @@ export default function ParticipantLayout({
     avatarUrl: "/images/default-avatar.png",
     email: "",
   });
+
+  // State untuk menyimpan mapping ID ke Nama Lomba/Event
+  const [breadcrumbNames, setBreadcrumbNames] = useState<Record<string, string>>({});
 
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -90,6 +93,83 @@ export default function ParticipantLayout({
     fetchUserData();
   }, [supabase]);
 
+  // Fetch nama Event atau Competition berdasarkan URL
+  useEffect(() => {
+    const fetchBreadcrumbNames = async () => {
+      const currentSegments = pathname.split("/").filter(Boolean);
+      const updates: Record<string, string> = {};
+      let hasNewId = false;
+
+      for (let i = 0; i < currentSegments.length; i++) {
+        const segment = currentSegments[i];
+
+        // Jalur detail-event/[eventId]
+        if (segment === "detail-event" && currentSegments[i + 1]) {
+          const eventId = currentSegments[i + 1];
+          if (!isNaN(Number(eventId)) && !breadcrumbNames[eventId]) {
+            const { data, error } = await supabase
+              .from("events")
+              .select("event_name")
+              .eq("event_id", eventId)
+              .single();
+              
+            if (data && !error) {
+              updates[eventId] = data.event_name;
+              hasNewId = true;
+            }
+          }
+        }
+
+        // Jalur lomba/[entry_id]
+        if (segment === "lomba" && currentSegments[i + 1]) {
+          const entryId = currentSegments[i + 1];
+          if (!isNaN(Number(entryId)) && !breadcrumbNames[entryId]) {
+            const { data, error } = await supabase
+              .from("entries")
+              .select(`
+                competitions (
+                  competition_name
+                )
+              `)
+              .eq("entry_id", entryId)
+              .single();
+
+            if (data && !error) {
+              const comp = Array.isArray(data.competitions) ? data.competitions[0] : data.competitions;
+              if (comp?.competition_name) {
+                updates[entryId] = comp.competition_name;
+                hasNewId = true;
+              }
+            }
+          }
+        }
+
+        // Jalur daftar-lomba/[competitionId]
+        if (segment === "daftar-lomba" && currentSegments[i + 1]) {
+          const competitionId = currentSegments[i + 1];
+          if (!isNaN(Number(competitionId)) && !breadcrumbNames[competitionId]) {
+            const { data, error } = await supabase
+              .from("competitions")
+              .select("competition_name")
+              .eq("competition_id", competitionId)
+              .single();
+
+            if (data && !error) {
+              updates[competitionId] = data.competition_name;
+              hasNewId = true;
+            }
+          }
+        }
+      }
+
+      if (hasNewId) {
+        setBreadcrumbNames((prev) => ({ ...prev, ...updates }));
+      }
+    };
+
+    fetchBreadcrumbNames();
+  }, [pathname, supabase]);
+
   // Daftar Menu Sidebar
   const menuItems = [
     { name: "Dashboard", path: "/peserta/beranda", icon: Home },
@@ -103,8 +183,25 @@ export default function ParticipantLayout({
   const segments = pathname.split("/").filter(Boolean);
   const breadcrumbs = segments
     .slice(2)
-    .map((path) => path.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
-
+    .map((path) => {
+      // Jika segmen ada di state (sudah difetch namanya)
+      if (breadcrumbNames[path]) {
+        return { name: breadcrumbNames[path], isLoading: false };
+      }
+      
+      // Jika segmen adalah ANGKA (ID) dan belum ada di state
+      // (Artinya sedang dalam proses fetch)
+      if (/^\d+$/.test(path)) {
+        return { name: "", isLoading: true }; // Tandai sebagai loading
+      }
+      
+      // Jika segmen berupa teks rute biasa
+      return { 
+        name: path.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), 
+        isLoading: false 
+      };
+    });
+  
   return (
     <div className="flex h-screen w-full overflow-hidden">
       {/* ================= SIDEBAR ================= */}
@@ -165,7 +262,15 @@ export default function ParticipantLayout({
               <div className="flex items-center text-lg font-bold text-gray-700">
                 {breadcrumbs.map((crumb, index, arr) => (
                   <React.Fragment key={index}>
-                    <span>{crumb}</span>
+                    {/* Jika masih loading (ID), tampilkan skeleton box */}
+                    {crumb.isLoading ? (
+                      <div className="h-6 w-28 bg-gray-200 animate-pulse rounded-md"></div>
+                    ) : (
+                      /* Jika tidak loading, tampilkan nama seperti biasa */
+                      <span>{crumb.name}</span>
+                    )}
+
+                    {/* Menampilkan Chevron pemisah */}
                     {index < arr.length - 1 && (
                       <ChevronRight className="mx-2 text-gray-400" size={20} />
                     )}
