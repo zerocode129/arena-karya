@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import BannerHeader from '@/components/ui/DashboardBannerHeader';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import Toast from '@/components/ui/Toast';
+import Pagination from '@/components/ui/Pagination';
 import {
   Search,
   Filter,
@@ -296,16 +297,11 @@ export default function ParticipantHistoryPage() {
     });
 
   // LOGIKA PAGINATION
-  const totalPages = Math.max(1, Math.ceil(filteredAndSortedData.length / itemsPerPage));
+  const totalItems = filteredAndSortedData.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentData = filteredAndSortedData.slice(startIndex, endIndex);
-
-  // Fungsi Handler Tombol Pagination
-  const goToFirstPage = () => setCurrentPage(1);
-  const goToPrevPage = () => setCurrentPage((prev) => Math.max(prev - 1, 1));
-  const goToNextPage = () => setCurrentPage((prev) => Math.min(prev + 1, totalPages));
-  const goToLastPage = () => setCurrentPage(totalPages);
 
   return (
     <div className="w-full bg-white text-foreground">
@@ -508,71 +504,18 @@ export default function ParticipantHistoryPage() {
           </tbody>
         </table>
       </div>
-
-      {/* --- FOOTER / PAGINATION --- */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-6 mt-8 py-4">
-
-        {/* Info Data Terkini */}
-        <div className="text-sm text-[#777777] font-medium">
-          Menampilkan <span className="font-bold text-[#2A2A2A]">{filteredAndSortedData.length === 0 ? 0 : startIndex + 1}</span> hingga <span className="font-bold text-[#2A2A2A]">{Math.min(endIndex, filteredAndSortedData.length)}</span> dari total <span className="font-bold text-[#2A2A2A]">{filteredAndSortedData.length}</span> lomba
-        </div>
-
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-[#777777] font-medium">Item per Halaman</span>
-            <div className="relative">
-              <select
-                className="appearance-none border border-[#D8D7D7] rounded px-4 py-1.5 pr-8 text-sm font-bold bg-white focus:outline-none relative z-10 cursor-pointer"
-                value={itemsPerPage}
-                onChange={(e) => setItemsPerPage(Number(e.target.value))}
-              >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-              </select>
-              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-[#777777] pointer-events-none z-0" />
-            </div>
-          </div>
-
-          {/* Tombol Navigasi dengan Logic Disabled */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={goToFirstPage}
-              disabled={currentPage === 1}
-              className={`p-1 rounded transition-colors ${currentPage === 1 ? 'text-gray-300 cursor-not-allowed' : 'text-[#2A2A2A] hover:bg-gray-100'}`}
-            >
-              <ChevronsLeft size={20} strokeWidth={2.5} />
-            </button>
-            <button
-              onClick={goToPrevPage}
-              disabled={currentPage === 1}
-              className={`p-1 rounded transition-colors ${currentPage === 1 ? 'text-gray-300 cursor-not-allowed' : 'text-[#2A2A2A] hover:bg-gray-100'}`}
-            >
-              <ChevronLeft size={20} strokeWidth={2.5} />
-            </button>
-
-            <div className="px-3 py-1 bg-gray-100 rounded text-sm font-bold text-[#2A2A2A]">
-              {currentPage} / {totalPages}
-            </div>
-
-            <button
-              onClick={goToNextPage}
-              disabled={currentPage === totalPages || totalPages === 0}
-              className={`p-1 rounded transition-colors ${currentPage === totalPages || totalPages === 0 ? 'text-gray-300 cursor-not-allowed' : 'text-[#2A2A2A] hover:bg-gray-100'}`}
-            >
-              <ChevronRight size={20} strokeWidth={2.5} />
-            </button>
-            <button
-              onClick={goToLastPage}
-              disabled={currentPage === totalPages || totalPages === 0}
-              className={`p-1 rounded transition-colors ${currentPage === totalPages || totalPages === 0 ? 'text-gray-300 cursor-not-allowed' : 'text-[#2A2A2A] hover:bg-gray-100'}`}
-            >
-              <ChevronsRight size={20} strokeWidth={2.5} />
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* --- PAGINATION --- */}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        itemsPerPage={itemsPerPage}
+        startIndex={startIndex}
+        endIndex={endIndex}
+        onPageChange={setCurrentPage}
+        onItemsPerPageChange={setItemsPerPage}
+        itemName="lomba"
+      />
 
       {/* TOAST NOTIFICATION */}
       <Toast show={toast.show} message={toast.message} type={toast.type as any} />

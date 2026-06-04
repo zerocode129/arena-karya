@@ -1,9 +1,10 @@
-import React from 'react';
-import Image from 'next/image';
+"use client";
+
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Flag } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { notFound } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import PosterModal from '@/components/ui/PosterModal';
 
 // Helper Format Tanggal
@@ -17,37 +18,67 @@ const formatTanggal = (dateString: string) => {
   });
 };
 
-export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
-  // Await params id
-  const resolvedParams = await params;
-  const eventId = resolvedParams.id;
+export default function EventDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const eventId = params.eventId as string;
 
-  // Fetch Data Event, Penyelenggara, dan Kompetisi
-  const { data: event, error } = await supabase
-    .from('events')
-    .select(`
-      *,
-      organizers (
-        organization_name
-      ),
-      competitions (
-        *
-      )
-    `)
-    .eq('event_id', eventId)
-    .single();
+  const [event, setEvent] = useState<any>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isPeserta, setIsPeserta] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  if (error || !event) {
-    return notFound();
+  useEffect(() => {
+    if (!eventId) return;
+
+    const fetchData = async () => {
+      try {
+        setIsLoading(true);
+
+        // Ambil Data Event
+        const { data: eventData, error } = await supabase
+          .from('events')
+          .select(`
+            *,
+            organizers ( organization_name ),
+            competitions ( * )
+          `)
+          .eq('event_id', eventId)
+          .single();
+
+        if (error || !eventData) {
+          router.push('/404');
+          return;
+        }
+        setEvent(eventData);
+
+        // Ambil Session Auth
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          setIsLoggedIn(true);
+          setIsPeserta(session.user?.user_metadata?.role === 'peserta');
+        }
+      } catch (error) {
+        console.error('Error fetching event details:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [eventId, router]);
+
+  // Tampilkan loading state selama data sedang ditarik dari database
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <p className="text-gray-500 font-medium text-lg">Memuat detail event...</p>
+      </div>
+    );
   }
 
-  // Cek Session User
-  const { data: { session } } = await supabase.auth.getSession();
-  const isLoggedIn = !!session;
-
-  // Cek apakah user adalah peserta
-  const userRole = session?.user?.user_metadata?.role;
-  const isPeserta = userRole === 'peserta';
+  // Pengaman jika event gagal ditarik
+  if (!event) return null;
 
   // Logic Extract Data
   const organizerData = Array.isArray(event.organizers) ? event.organizers[0] : event.organizers;
@@ -90,7 +121,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
         {/* --- SECTION ATAS: POSTER & DESKRIPSI --- */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-12">
-          
           {/* Kolom Kiri: Poster */}
           <div className="lg:col-span-5">
             <div className="bg-white p-3 rounded-3xl shadow-md border border-gray-100 sticky top-24 min-h-[600px]">
@@ -109,7 +139,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
           {/* Kolom Kanan: Detail & Aksi */}
           <div className="lg:col-span-7 flex flex-col gap-6">
-            
             {/* Card Info Utama */}
             <div className="bg-white p-6 rounded-2xl border border-[#bed3f3] shadow-sm">
               <p className="text-[#4285F4] font-semibold text-lg mb-1">{namaPenyelenggara}</p>
@@ -179,10 +208,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           {Object.keys(groupedCompetitions).map((date, idx) => (
             <div key={idx} className="mb-8">
               <h3 className="text-xl font-bold text-gray-900 mb-4">{date}</h3>
-              
               <div className="flex flex-col gap-3">
                 {groupedCompetitions[date].map((item: any, itemIdx: number) => {
-                  
                   // Mapping tipe dari database
                   const typeDisplay = item.type === 'team' ? 'Tim' 
                                     : item.type === 'individual' ? 'Individu' 

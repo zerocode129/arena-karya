@@ -226,7 +226,13 @@ export default function RegistrationStage({
             <div className="mb-4">
               <p className="text-s font-semibold mb-2">Preview Bukti:</p>
               <div className="w-full h-40 relative bg-gray-50 rounded-lg border border-gray-200 flex items-center justify-center overflow-hidden p-2">
-                <img src={uploadPreview || proofImageUrl || ""} alt="Bukti Pembayaran" className="max-w-full max-h-full object-contain rounded-md" />
+                {uploadPreview || proofImageUrl ? (
+                  <img src={uploadPreview || proofImageUrl} alt="Bukti Pembayaran" className="max-w-full max-h-full object-contain rounded-md" />
+                ) : (
+                  <p className="text-sm text-gray-400 font-medium text-center">
+                    Gambar tidak dapat dimuat atau<br/>Bukti telah diunggah oleh Ketua Tim
+                  </p>
+                )}
               </div>
             </div>
           )}

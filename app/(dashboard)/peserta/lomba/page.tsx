@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import BannerHeader from '@/components/ui/DashboardBannerHeader';
 import FilterDropdown from '@/components/ui/FilterDropdown';
+import Pagination from "@/components/ui/Pagination";
 import {
   Search,
   Filter,
@@ -21,14 +22,23 @@ import {
 } from 'lucide-react';
 
 export default function ParticipantCompetitionPage() {
-  // 1. STATE UNTUK SEARCH DAN FILTER
+  // STATE UNTUK SEARCH DAN FILTER
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTahap, setFilterTahap] = useState('Semua');
   const [sortOrder, setSortOrder] = useState('Terbaru');
 
-  // 2. STATE UNTUK DATA LOMBA DARI DATABASE
+  // STATE UNTUK DATA LOMBA DARI DATABASE
   const [daftarLomba, setDaftarLomba] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // STATE UNTUK PAGINATION
+    const [itemsPerPage, setItemsPerPage] = useState(10);
+    const [currentPage, setCurrentPage] = useState(1);
+  
+    // Reset ke halaman 1 jika ada perubahan filter atau pencarian
+    useEffect(() => {
+      setCurrentPage(1);
+    }, [searchQuery, filterTahap, sortOrder, itemsPerPage]);
 
   useEffect(() => {
     const fetchLomba = async () => {
@@ -228,7 +238,7 @@ export default function ParticipantCompetitionPage() {
   }, []);
 
   // 3. LOGIKA FILTERING & SORTING
-  const filteredAndSortedLomba = daftarLomba
+  const filteredAndSortedCompetitions = daftarLomba
     .filter((lomba) => {
       const matchesSearch =
         lomba.event.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -250,6 +260,14 @@ export default function ParticipantCompetitionPage() {
         return dateA - dateB; // Terkecil ke terbesar
       }
     });
+
+    // LOGIKA PAGINATION
+    const totalItems = filteredAndSortedCompetitions.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    // Memotong data yang akan ditampilkan sesuai halaman
+    const currentCompetitions = filteredAndSortedCompetitions.slice(startIndex, endIndex);
 
   return (
     <div className="w-full bg-white text-foreground">
@@ -292,14 +310,14 @@ export default function ParticipantCompetitionPage() {
       {/* --- LIST KARTU LOMBA --- */}
       <div className="flex flex-col gap-5 pb-10">
 
-        {filteredAndSortedLomba.length === 0 ? (
+        {filteredAndSortedCompetitions.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 bg-gray-50 rounded-xl border border-dashed border-gray-300">
             <Search className="h-10 w-10 text-gray-400 mb-3" />
             <h3 className="text-lg font-bold text-gray-700">Lomba tidak ditemukan</h3>
             <p className="text-sm text-gray-500">Coba ubah kata kunci atau filter pencarian Anda.</p>
           </div>
         ) : (
-          filteredAndSortedLomba.map((lomba) => (
+          currentCompetitions.map((lomba) => (
             <div key={lomba.id} className="bg-white border border-padded-white rounded-xl p-5 md:p-6 shadow-sm hover:shadow-md transition-shadow animate-in fade-in slide-in-from-bottom-2 duration-300">
 
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
@@ -392,6 +410,22 @@ export default function ParticipantCompetitionPage() {
           ))
         )}
       </div>
+      
+      {/* PAGINATION */}
+      {currentCompetitions.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          itemsPerPage={itemsPerPage}
+          startIndex={startIndex}
+          endIndex={endIndex}
+          onPageChange={setCurrentPage}
+          onItemsPerPageChange={setItemsPerPage}
+          itemName="lomba"
+        />
+      )}
+      
     </div>
   );
 }

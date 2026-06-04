@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import BannerHeader from '@/components/ui/DashboardBannerHeader';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import PosterModal from '@/components/ui/PosterModal';
+import Pagination from '@/components/ui/Pagination';
 import { 
   Filter, 
   ChevronRight, 
@@ -48,6 +49,15 @@ export default function EventDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterLocation, setFilterLocation] = useState('Semua');
   const [sortOrder, setSortOrder] = useState('Terbaru');
+
+  // STATE UNTUK PAGINATION
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Reset ke halaman 1 jika ada perubahan filter atau pencarian
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterLocation, sortOrder, itemsPerPage]);
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -116,6 +126,14 @@ export default function EventDashboard() {
       }
     });
 
+    // LOGIKA PAGINATION
+    const totalItems = filteredAndSortedEvents.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    // Memotong data yang akan ditampilkan sesuai halaman
+    const currentEvents = filteredAndSortedEvents.slice(startIndex, endIndex);
+
   return (
     <div className="w-full bg-white text-foreground">        
       {/* --- BANNER HEADER --- */}
@@ -164,9 +182,25 @@ export default function EventDashboard() {
             Event tidak ditemukan atau belum tersedia.
           </div>
         ) : (
-          filteredAndSortedEvents.map((event) => (
+          // Render dari currentEvents
+          currentEvents.map((event) => (
             <EventCard key={event.event_id} event={event} />
           ))
+        )}
+
+        {/* PAGINATION */}
+        {currentEvents.length > 0 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            startIndex={startIndex}
+            endIndex={endIndex}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+            itemName="event"
+          />
         )}
       </section>
     </div>

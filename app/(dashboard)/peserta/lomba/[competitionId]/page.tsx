@@ -15,7 +15,7 @@ import PosterModal from '@/components/ui/PosterModal';
 export default function ParticipantCompetitionDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const lombaId = params.lombaId as string;
+  const lombaId = params.competitionId as string;
 
   const [loading, setLoading] = useState(true);
   const [expandedTab, setExpandedTab] = useState<string>("");
