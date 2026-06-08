@@ -8,7 +8,7 @@ CREATE TABLE organizers (
   address                  TEXT,
   website                  VARCHAR(255),
   logo                     VARCHAR(255),
-  status                   organizer_status_enum DEFAULT 'active',
+  status                   organizer_status_enum DEFAULT 'active' NOT NULL,
   created_at               TIMESTAMP DEFAULT now(),
   updated_at               TIMESTAMP
 );

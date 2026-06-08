@@ -10,8 +10,10 @@ CREATE TABLE events (
   start_date              DATE NOT NULL,
   end_date                DATE NOT NULL,
   location                TEXT,
-  status                  event_status_enum DEFAULT 'draft',
-  allow_multi_comp        BOOLEAN DEFAULT false,
+  status                  event_status_enum DEFAULT 'draft' NOT NULL,
+  allow_multi_comp        BOOLEAN DEFAULT false NOT NULL,
+  is_published            BOOLEAN DEFAULT false NOT NULL,
   created_at              TIMESTAMP DEFAULT now(),
+  published_at            TIMESTAMP,
   updated_at              TIMESTAMP
 );

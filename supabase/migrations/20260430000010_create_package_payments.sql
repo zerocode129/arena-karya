@@ -6,7 +6,7 @@ CREATE TABLE package_payments (
   package_id    INT NOT NULL REFERENCES packages(package_id),
   amount        DECIMAL(12,2) NOT NULL,
   proof_image   VARCHAR(255),
-  status        payment_status_enum DEFAULT 'pending',
+  status        payment_status_enum DEFAULT 'pending' NOT NULL,
   profile_id    UUID UNIQUE REFERENCES profiles(id),
   notes         TEXT,
   created_at    TIMESTAMP DEFAULT now(),

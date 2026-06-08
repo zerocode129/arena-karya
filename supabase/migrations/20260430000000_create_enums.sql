@@ -10,7 +10,7 @@ CREATE TYPE event_status_enum AS ENUM ('draft', 'queue', 'active', 'end', 'cance
 
 CREATE TYPE competition_type_enum AS ENUM ('individual', 'team');
 
-CREATE TYPE competition_status_enum AS ENUM ('draft', 'active', 'end', 'cancelled');
+CREATE TYPE competition_status_enum AS ENUM ('draft', 'ready', 'active', 'end', 'cancelled');
 
 CREATE TYPE payment_status_enum AS ENUM ('pending', 'verified', 'rejected');
 

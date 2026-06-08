@@ -5,8 +5,8 @@ CREATE TABLE stages (
   stage_type     stage_type_enum NOT NULL,
   stage_order    INT NOT NULL,
   max_qualified  INT,
-  start_date     DATE,
-  end_date       DATE,
+  start_date     TIMESTAMP,
+  end_date       TIMESTAMP,
   status         stage_status_enum DEFAULT 'not_started',
   created_at     TIMESTAMP DEFAULT now()
 );

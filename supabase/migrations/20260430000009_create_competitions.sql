@@ -5,14 +5,13 @@ CREATE TABLE competitions (
   description      TEXT,
   rule_text        TEXT,
   guidebook_url    VARCHAR(255),
-  type             competition_type_enum NOT NULL,
+  type             competition_type_enum DEFAULT 'individual' NOT NULL,
   max_teams        INT,
   team_size_min    INT,
   team_size_max    INT,
   max_participants INT,
   price            DECIMAL(12,2) DEFAULT 0,
-  status           competition_status_enum DEFAULT 'draft',
+  status           competition_status_enum DEFAULT 'draft' NOT NULL,
   created_at       TIMESTAMP DEFAULT now(),
-  published_at     DATE,
   updated_at       TIMESTAMP
 );
