@@ -7,13 +7,13 @@ import BannerHeader from '@/components/ui/DashboardBannerHeader';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import PosterModal from '@/components/ui/PosterModal';
 import Pagination from '@/components/ui/Pagination';
-import { 
-  Filter, 
-  ChevronRight, 
-  User, 
-  MapPin, 
-  Trophy, 
-  Home, 
+import {
+  Filter,
+  ChevronRight,
+  User,
+  MapPin,
+  Trophy,
+  Home,
   Calendar,
   GraduationCap,
   Radio
@@ -78,7 +78,7 @@ export default function EventDashboard() {
           .order('created_at', { ascending: false });
 
         if (error) throw error;
-        
+
         setEvents(data || []);
       } catch (err: any) {
         console.error("Gagal memuat event:", err.message);
@@ -96,10 +96,10 @@ export default function EventDashboard() {
       // Logika Pencarian Teks
       const searchLower = searchQuery.toLowerCase();
       const eventName = (event.event_name || '').toLowerCase();
-      
+
       const organizerData = Array.isArray(event.organizers) ? event.organizers[0] : event.organizers;
       const orgName = (organizerData?.organization_name || '').toLowerCase();
-      
+
       const matchesSearch = eventName.includes(searchLower) || orgName.includes(searchLower);
 
       // Logika Filter Lokasi (Online vs Offline)
@@ -126,18 +126,18 @@ export default function EventDashboard() {
       }
     });
 
-    // LOGIKA PAGINATION
-    const totalItems = filteredAndSortedEvents.length;
-    const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    // Memotong data yang akan ditampilkan sesuai halaman
-    const currentEvents = filteredAndSortedEvents.slice(startIndex, endIndex);
+  // LOGIKA PAGINATION
+  const totalItems = filteredAndSortedEvents.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  // Memotong data yang akan ditampilkan sesuai halaman
+  const currentEvents = filteredAndSortedEvents.slice(startIndex, endIndex);
 
   return (
-    <div className="w-full bg-white text-foreground">        
+    <div className="w-full bg-white text-foreground">
       {/* --- BANNER HEADER --- */}
-      <BannerHeader 
+      <BannerHeader
         icon={<Home className="h-6 w-6 text-white" />}
         title="Beranda"
         subtitle="Jelajahi Beranda Anda dan Temukan Lomba-Lomba Menarik"
@@ -213,10 +213,10 @@ export default function EventDashboard() {
 function EventCard({ event }: { event: any }) {
   const daysLeft = calculateDaysLeft(event.end_date);
   const totalLomba = event.competitions?.length || 0;
-  
+
   // Dapatkan public URL dari bucket 'events' dan folder 'posters'
   let imageUrl = "https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?q=80&w=1000&auto=format&fit=crop";
-  
+
   if (event.poster) {
     const { data: imgData } = supabase
       .storage
@@ -230,33 +230,33 @@ function EventCard({ event }: { event: any }) {
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-padded-white overflow-hidden flex flex-col md:flex-row transition-shadow hover:shadow-md">
-      
+
       {/* Gambar Thumbnail */}
       <div className="w-full md:w-[300px] min-h-[220px] relative bg-gray-100 overflow-hidden shrink-0">
-        <PosterModal 
-          src={imageUrl} 
+        <PosterModal
+          src={imageUrl}
           alt={event.event_name}
         />
       </div>
 
       <div className="flex-1 p-6 flex flex-col justify-between">
         <div className="flex flex-col space-y-4">
-          
+
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="flex flex-wrap gap-2 items-center">
-                <div className="flex items-center gap-1.5 bg-[#CCFFC5] text-arka-green text-[12px] font-normal px-3 py-1.5 rounded-md">
-                  <Radio className="h-4 w-4" />
-                  <span>Berlangsung</span>
-                  <span className="w-[1px] h-3 bg-arka-green mx-1"></span> 
-                  <span>{daysLeft}</span>
-                </div>
+              <div className="flex items-center gap-1.5 bg-[#CCFFC5] text-arka-green text-[12px] font-normal px-3 py-1.5 rounded-md">
+                <Radio className="h-4 w-4" />
+                <span>Berlangsung</span>
+                <span className="w-[1px] h-3 bg-arka-green mx-1"></span>
+                <span>{daysLeft}</span>
+              </div>
               <div className="flex items-center gap-1.5 bg-[rgba(244,180,0,0.49)] text-[#2A2A2A] text-[12px] font-normal px-3 py-1.5 rounded-md">
                 <GraduationCap className="h-4 w-4" /> Umum | SD/MI | SMP/MTS | SMA/SMK | Universitas/Politeknik
               </div>
             </div>
-            
-            <Link 
-              href={`/peserta/beranda/detail-event/${event.event_id}`}
+
+            <Link
+              href={`/participant/home/detail-event/${event.event_id}`}
               className="bg-primary hover:bg-primary-hover text-white text-sm font-medium px-5 py-2 rounded-md transition-colors flex items-center gap-1 font-sans shadow-sm whitespace-nowrap"
             >
               Lihat Detail <ChevronRight className="w-4 h-4 ml-1" />
@@ -271,7 +271,7 @@ function EventCard({ event }: { event: any }) {
               {event.description || 'Tidak ada deskripsi event.'}
             </p>
           </div>
-          
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-padded-white/60">
             <div>
               <p className="text-sm text-default-gray flex items-center gap-1 mb-1"><User size={16} /> Penyelenggara</p>

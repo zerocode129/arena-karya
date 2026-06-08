@@ -26,7 +26,7 @@ export default function LoginPage() {
       password,
     })
 
-     if (error) {
+    if (error) {
       setToast({
         show: true,
         message: error.message,
@@ -38,15 +38,15 @@ export default function LoginPage() {
       }, 3000);
 
       return;
-     }
+    }
 
     const user = data.user
 
     const { data: profile, error: errProfile } = await supabase
-        .from('profiles')
-        .select('role_id')
-        .eq('id', user.id)
-        .single()
+      .from('profiles')
+      .select('role_id')
+      .eq('id', user.id)
+      .single()
 
     if (errProfile || !profile) {
       setToast({
@@ -79,13 +79,13 @@ export default function LoginPage() {
         router.push('/admin/home')
         break
       case 2:
-        router.push('/penyelenggara/home')
+        router.push('/organizer/home')
         break
       case 3:
         router.push('/juri/home')
         break
       case 4:
-        router.push('/peserta/home')
+        router.push('/participant/home')
         break
       default:
         setToast({
@@ -98,10 +98,10 @@ export default function LoginPage() {
           setToast((prev) => ({ ...prev, show: false }));
         }, 3000);
     }
-  } 
-  
+  }
 
-return (
+
+  return (
     <div className="flex min-h-screen w-full bg-white overflow-hidden">
       {/* SISI KIRI - Gambar Full */}
       <div className="hidden lg:block lg:w-1/2 relative">
@@ -117,7 +117,7 @@ return (
       {/* SISI KANAN - Form Content */}
       <div className="w-full lg:w-1/2 flex flex-col justify-center p-8 md:p-16 lg:p-24 overflow-y-auto">
         <div className="w-full max-w-md mx-auto">
-          
+
           <div className="mb-8">
             <Image
               src="/logo/logo.png"

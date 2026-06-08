@@ -397,7 +397,7 @@ function LombaCard({
           </button>
         ) : status === 'belum_terdaftar' ? (
           <Link
-            href={`/peserta/beranda/detail-event/${eventId}/daftar-lomba/${comp.competition_id}`}
+            href={`/participant/home/detail-event/${eventId}/daftar-lomba/${comp.competition_id}`}
             className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-primary hover:bg-primary-hover text-white shadow-sm"
           >
             Daftar
@@ -405,7 +405,7 @@ function LombaCard({
           </Link>
         ) : (
           <Link
-            href={`/peserta/lomba/${entryId}`}
+            href={`/participant/competition/${entryId}`}
             className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-green-600 hover:bg-green-700 text-white shadow-sm"
           >
             Detail Lomba

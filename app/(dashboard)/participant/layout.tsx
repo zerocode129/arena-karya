@@ -22,7 +22,7 @@ export default function ParticipantLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  
+
   // State untuk menyimpan data yang di-fetch dari Supabase
   const [userData, setUserData] = useState({
     username: "",
@@ -63,10 +63,10 @@ export default function ParticipantLayout({
       if (data && !error) {
         // Handle struktur balikan Supabase (tergantung apakah dideteksi sebagai array atau object 1-to-1)
         const participant = Array.isArray(data.participants) ? data.participants[0] : data.participants;
-        const education = Array.isArray(participant?.participant_education) 
-            ? participant?.participant_education[0] 
-            : participant?.participant_education;
-        
+        const education = Array.isArray(participant?.participant_education)
+          ? participant?.participant_education[0]
+          : participant?.participant_education;
+
         const rawEducationLevel = education?.education_level;
         const mappedEducation = rawEducationLevel ? educationMap[rawEducationLevel] : "Data Belum Lengkap";
 
@@ -76,7 +76,7 @@ export default function ParticipantLayout({
           const { data: publicUrlData } = supabase.storage
             .from("profiles")
             .getPublicUrl(`participants/${data.profile_image}`);
-          
+
           finalAvatarUrl = publicUrlData.publicUrl;
         }
 
@@ -112,7 +112,7 @@ export default function ParticipantLayout({
               .select("event_name")
               .eq("event_id", eventId)
               .single();
-              
+
             if (data && !error) {
               updates[eventId] = data.event_name;
               hasNewId = true;
@@ -172,10 +172,10 @@ export default function ParticipantLayout({
 
   // Daftar Menu Sidebar
   const menuItems = [
-    { name: "Dashboard", path: "/peserta/beranda", icon: Home },
-    { name: "Lomba yang Diikuti", path: "/peserta/lomba", icon: Flag },
-    { name: "Riwayat Lomba", path: "/peserta/riwayat-lomba", icon: History },
-    { name: "Profil", path: "/peserta/profil", icon: User },
+    { name: "Dashboard", path: "/participant/home", icon: Home },
+    { name: "Lomba yang Diikuti", path: "/participant/competition", icon: Flag },
+    { name: "Riwayat Lomba", path: "/participant/history-competition", icon: History },
+    { name: "Profil", path: "/participant/profile", icon: User },
   ];
 
   // Logika Pemisah Variant Header & Breadcrumb
@@ -188,20 +188,20 @@ export default function ParticipantLayout({
       if (breadcrumbNames[path]) {
         return { name: breadcrumbNames[path], isLoading: false };
       }
-      
+
       // Jika segmen adalah ANGKA (ID) dan belum ada di state
       // (Artinya sedang dalam proses fetch)
       if (/^\d+$/.test(path)) {
         return { name: "", isLoading: true }; // Tandai sebagai loading
       }
-      
+
       // Jika segmen berupa teks rute biasa
-      return { 
-        name: path.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), 
-        isLoading: false 
+      return {
+        name: path.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        isLoading: false
       };
     });
-  
+
   return (
     <div className="flex h-screen w-full overflow-hidden">
       {/* ================= SIDEBAR ================= */}
@@ -232,11 +232,10 @@ export default function ParticipantLayout({
               <Link
                 key={item.name}
                 href={item.path}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
-                  isActive
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${isActive
                     ? "text-primary bg-white border border-padded-white"
                     : "text-default-gray hover:bg-default-white"
-                }`}
+                  }`}
               >
                 <Icon size={20} className={isActive ? "text-primary" : "text-default-gray"} />
                 {item.name}
@@ -282,11 +281,11 @@ export default function ParticipantLayout({
 
           {/* Bagian Kanan Header (Foto Profil) */}
           <div className="shrink-0 flex items-center">
-            <ProfilePopup 
+            <ProfilePopup
               username={userData.username}
               email={userData.email}
               avatarUrl={userData.avatarUrl}
-              profilePath="/peserta/profil"
+              profilePath="/participant/profile"
             />
           </div>
         </header>

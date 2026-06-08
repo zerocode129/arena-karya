@@ -24,8 +24,15 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const pathname = request.nextUrl.pathname
 
-  const roles = ['peserta', 'juri', 'penyelenggara', 'admin']
-  const isProtectedRoute = roles.some(role => pathname.startsWith(`/${role}`))
+  const roleToPath: Record<string, string> = {
+    peserta: 'participant',
+    penyelenggara: 'organizer',
+    juri: 'juri',
+    admin: 'admin'
+  }
+
+  const validPaths = Object.values(roleToPath)
+  const isProtectedRoute = validPaths.some(path => pathname.startsWith(`/${path}`))
 
   // 1. Jika mengakses halaman protected (dashboard)
   if (isProtectedRoute) {
@@ -33,20 +40,22 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/login', request.url)) // Belum login, lempar ke login
     }
 
-    const userRole = user.user_metadata?.role // Pastikan field role ini sesuai di Supabase-mu
+    const userRole = user.user_metadata?.role as string // 'peserta' | 'penyelenggara' | dll
+    const expectedPath = userRole ? roleToPath[userRole] : null
 
-    // Jika path yang diakses TIDAK diawali dengan role user tersebut
-    if (userRole && !pathname.startsWith(`/${userRole}`)) {
+    // Jika path yang diakses TIDAK diawali dengan route yang sesuai role user tersebut
+    if (expectedPath && !pathname.startsWith(`/${expectedPath}`)) {
       // Arahkan paksa ke home milik role-nya sendiri
-      return NextResponse.redirect(new URL(`/${userRole}/beranda`, request.url))
+      return NextResponse.redirect(new URL(`/${expectedPath}/home`, request.url))
     }
   }
 
   // 2. Jika sudah login, jangan biarkan akses halaman login, register, dan reset-password
   if (user && (pathname === '/login' || pathname === '/register' || pathname.startsWith('/reset-password'))) {
-    const userRole = user.user_metadata?.role
-    if (userRole) {
-      return NextResponse.redirect(new URL(`/${userRole}/beranda`, request.url))
+    const userRole = user.user_metadata?.role as string
+    const expectedPath = userRole ? roleToPath[userRole] : null
+    if (expectedPath) {
+      return NextResponse.redirect(new URL(`/${expectedPath}/home`, request.url))
     }
   }
 
@@ -65,9 +74,9 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/peserta/:path*',
+    '/participant/:path*',
     '/juri/:path*',
-    '/penyelenggara/:path*',
+    '/organizer/:path*',
     '/admin/:path*',
     '/login',
     '/register',

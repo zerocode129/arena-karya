@@ -339,7 +339,7 @@ export default function ParticipantCompetitionPage() {
                 </div>
 
                 <Link 
-                  href={`/peserta/lomba/${lomba.id}`}
+                  href={`/participant/competition/${lomba.id}`}
                   className="bg-primary hover:bg-primary-hover text-white px-5 py-2 rounded-lg text-[15px] font-semibold flex items-center gap-1 transition-colors shrink-0"
                 >
                   Lihat Detail <ChevronRight className="h-4 w-4" />

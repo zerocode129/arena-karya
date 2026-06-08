@@ -128,7 +128,7 @@ export default function ParticipantCompetitionDetailPage() {
         entry.competitions?.status === 'end' || 
         (isUserEliminated && activeStageOrder > userHighestStageOrder)
       ) {
-        router.push('/peserta/lomba');
+        router.push('/participant/competition');
         return;
       }
 
@@ -393,7 +393,7 @@ export default function ParticipantCompetitionDetailPage() {
           if (error) throw error;
 
           showToast("Berhasil membatalkan lomba.", "success");
-          setTimeout(() => router.push('/peserta/beranda'), 1500); 
+          setTimeout(() => router.push('/participant/home'), 1500); 
         } catch (error) {
           showToast("Terjadi kesalahan saat membatalkan lomba.", "error");
           console.error(error);

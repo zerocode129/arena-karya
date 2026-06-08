@@ -374,7 +374,7 @@ export default function CompetitionRegistrationPage() {
       if (stagePartError) throw stagePartError;
 
       showToast('Pendaftaran berhasil!', 'success');
-      setTimeout(() => router.push(`/peserta/lomba/${entryData.entry_id}`), 2000);
+      setTimeout(() => router.push(`/participant/competition/${entryData.entry_id}`), 2000);
 
     } catch (err: any) {
       console.error('Registration process error:', err);
