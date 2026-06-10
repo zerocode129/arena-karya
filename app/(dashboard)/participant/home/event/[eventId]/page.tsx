@@ -42,6 +42,11 @@ export default function EventDetailPage() {
   const [registeredEntries, setRegisteredEntries] = useState<Record<number, any>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  
+
+  // Schedule states
+  const [compSchedules, setCompSchedules] = useState<Record<number, { regStart: string | null, regDeadline: string | null }>>({});
+  const todayTime = new Date().getTime();
 
   useEffect(() => {
     if (!eventId) return;
@@ -122,6 +127,49 @@ export default function EventDetailPage() {
             }
           }
         }
+
+        // Fetch Stages
+        const compIds = (eventData.competitions || []).map((c: any) => c.competition_id);
+        let stagesData: any[] = [];
+        if (compIds.length > 0) {
+          const { data, error: stagesError } = await supabase
+            .from('stages')
+            .select('stage_id, competition_id, start_date, end_date, stage_type') // Pastikan ambil competition_id
+            .in('competition_id', compIds);
+
+          if (stagesError) throw stagesError;
+          if (data) stagesData = data;
+        }
+
+        // Filter hanya stage pendaftaran
+        const regStages = stagesData.filter(s => s.stage_type === 'registration');
+        const regStageIds = regStages.map(s => s.stage_id);
+
+        // Fetch timeline pendaftaran
+        let timelinesData: any[] = [];
+        if (regStageIds.length > 0) {
+          const { data: timelineData, error: timelineError } = await supabase
+            .from('stage_timelines')
+            .select('stage_id, end_date')
+            .in('stage_id', regStageIds)
+            .eq('timeline_type', 'registration');
+
+          if (timelineError) throw timelineError;
+          if (timelineData) timelinesData = timelineData;
+        }
+
+        // Map jadwal ke masing-masing competition_id
+        const schedules: Record<number, { regStart: string | null, regDeadline: string | null }> = {};
+        compIds.forEach((id: number) => {
+          const stage = regStages.find(s => s.competition_id === id);
+          const timeline = stage ? timelinesData.find(t => t.stage_id === stage.stage_id) : null;
+          schedules[id] = {
+            regStart: stage?.start_date || null,
+            regDeadline: timeline?.end_date || null
+          };
+        });
+        setCompSchedules(schedules);
+
       } catch (err: any) {
         console.error('Error fetching event details:', err);
         setErrorMsg(err.message || 'Gagal memuat detail event.');
@@ -146,7 +194,7 @@ export default function EventDetailPage() {
       <div className="min-h-screen flex flex-col items-center justify-center bg-white px-4">
         <p className="text-red-500 font-semibold text-lg mb-4">{errorMsg || 'Event tidak ditemukan.'}</p>
         <button
-          onClick={() => router.push('peserta/beranda')}
+          onClick={() => router.push('participant/home')}
           className="bg-primary text-white px-6 py-2 rounded-lg"
         >
           Kembali ke Beranda
@@ -250,16 +298,24 @@ export default function EventDetailPage() {
 
               <div className="space-y-4">
                 {competitions.map((comp) => {
-                  let status: 'belum_terdaftar' | 'menunggu_pembayaran' | 'terdaftar' | 'berakhir' | 'terdaftar_lain' = 'belum_terdaftar';
+                  let status: 'belum_terdaftar' | 'belum_dibuka' | 'ditutup' | 'menunggu_pembayaran' | 'terdaftar' | 'berakhir' | 'terdaftar_lain' = 'belum_terdaftar';
 
                   const isRegisteredInEvent = Object.keys(registeredEntries).length > 0;
                   const allowMultiComp = event.allow_multi_comp;
-
-                  // Ambil data pendaftaran
                   const regData = registeredEntries[comp.competition_id];
 
+                  // Ambil jadwal khusus untuk lomba ini
+                  const schedule = compSchedules[comp.competition_id] || { regStart: null, regDeadline: null };
+                  const regStartTime = schedule.regStart ? new Date(schedule.regStart).getTime() : null;
+                  const regDeadlineTime = schedule.regDeadline ? new Date(schedule.regDeadline).getTime() : null;
+
+                  // Logika pengecekan
                   if (comp.status === 'end' || comp.status === 'cancelled') {
                     status = 'berakhir';
+                  } else if (regStartTime && todayTime < regStartTime) {
+                    status = 'belum_dibuka';
+                  } else if (regDeadlineTime && todayTime > regDeadlineTime) {
+                    status = 'ditutup';
                   } else if (regData) {
                     if (regData.paymentStatus === 'verified' || Number(comp.price) === 0) {
                       status = 'terdaftar';
@@ -326,7 +382,7 @@ function LombaCard({
   entryId
 }: {
   comp: any,
-  status: 'belum_terdaftar' | 'menunggu_pembayaran' | 'terdaftar' | 'berakhir' | 'terdaftar_lain',
+  status: 'belum_terdaftar' | 'belum_dibuka' | 'ditutup' | 'menunggu_pembayaran' | 'terdaftar' | 'berakhir' | 'terdaftar_lain',
   eventId: string,
   entryId?: number
 }) {
@@ -334,6 +390,8 @@ function LombaCard({
 
   const statusConfig = {
     belum_terdaftar: { label: 'Belum Terdaftar', bg: 'bg-gray-100', text: 'text-gray-500' },
+    belum_dibuka: {label: 'Pendaftaran Belum Dibuka', bg: 'bg-gray-100', text: 'text-gray-500'},
+    ditutup: { label: 'Pendaftaran Ditutup', bg: 'bg-red-100', text: 'text-red-500' },
     menunggu_pembayaran: { label: 'Menunggu Pembayaran', bg: 'bg-yellow-50', text: 'text-yellow-600' },
     terdaftar: { label: 'Terdaftar', bg: 'bg-green-100', text: 'text-green-600' },
     berakhir: { label: 'Berakhir', bg: 'bg-red-100', text: 'text-red-500' },
@@ -381,7 +439,14 @@ function LombaCard({
         </div>
 
         {/* LOGIC TOMBOL DAN ROUTING */}
-        {isEnded ? (
+        {entryId && comp.status == 'end' ? (
+          <button
+            disabled
+            className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-gray-300 text-gray-600 cursor-not-allowed shadow-sm"
+          >
+            Terdaftar
+          </button>
+        ) : isEnded ? (
           <button
             disabled
             className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-gray-400 text-white cursor-not-allowed"
@@ -395,9 +460,16 @@ function LombaCard({
           >
             Daftar
           </button>
+        ) : status === 'belum_dibuka' || status === 'ditutup' ? (
+          <button
+            disabled
+            className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-gray-300 text-gray-500 cursor-not-allowed shadow-sm"
+          >
+            Daftar
+          </button>
         ) : status === 'belum_terdaftar' ? (
           <Link
-            href={`/participant/home/detail-event/${eventId}/daftar-lomba/${comp.competition_id}`}
+            href={`/participant/home/event/${eventId}/register/${comp.competition_id}`}
             className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-primary hover:bg-primary-hover text-white shadow-sm"
           >
             Daftar
@@ -408,7 +480,7 @@ function LombaCard({
             href={`/participant/competition/${entryId}`}
             className="px-4 py-1.5 rounded-md text-sm font-sans font-medium flex items-center transition-colors bg-green-600 hover:bg-green-700 text-white shadow-sm"
           >
-            Detail Lomba
+            Detail
             <ChevronRight className="w-4 h-4 ml-1" />
           </Link>
         )}

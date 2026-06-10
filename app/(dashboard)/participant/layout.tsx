@@ -103,8 +103,8 @@ export default function ParticipantLayout({
       for (let i = 0; i < currentSegments.length; i++) {
         const segment = currentSegments[i];
 
-        // Jalur detail-event/[eventId]
-        if (segment === "detail-event" && currentSegments[i + 1]) {
+        // Jalur event/[eventId]
+        if (segment === "event" && currentSegments[i + 1]) {
           const eventId = currentSegments[i + 1];
           if (!isNaN(Number(eventId)) && !breadcrumbNames[eventId]) {
             const { data, error } = await supabase
@@ -120,8 +120,8 @@ export default function ParticipantLayout({
           }
         }
 
-        // Jalur lomba/[entry_id]
-        if (segment === "lomba" && currentSegments[i + 1]) {
+        // Jalur competition/[entry_id]
+        if (segment === "competition" && currentSegments[i + 1]) {
           const entryId = currentSegments[i + 1];
           if (!isNaN(Number(entryId)) && !breadcrumbNames[entryId]) {
             const { data, error } = await supabase
@@ -144,8 +144,8 @@ export default function ParticipantLayout({
           }
         }
 
-        // Jalur daftar-lomba/[competitionId]
-        if (segment === "daftar-lomba" && currentSegments[i + 1]) {
+        // Jalur register/[competitionId]
+        if (segment === "register" && currentSegments[i + 1]) {
           const competitionId = currentSegments[i + 1];
           if (!isNaN(Number(competitionId)) && !breadcrumbNames[competitionId]) {
             const { data, error } = await supabase
@@ -190,14 +190,22 @@ export default function ParticipantLayout({
       }
 
       // Jika segmen adalah ANGKA (ID) dan belum ada di state
-      // (Artinya sedang dalam proses fetch)
       if (/^\d+$/.test(path)) {
-        return { name: "", isLoading: true }; // Tandai sebagai loading
+        return { name: "", isLoading: true };
       }
+
+      // Mapping khusus untuk segmen URL tertentu menjadi bahasa Indonesia
+      const customMappings: Record<string, string> = {
+        register: "Pendaftaran",
+      };
+
+      // Cek apakah segment ada di customMappings, jika tidak format kapitalisasi default
+      const formattedName = customMappings[path.toLowerCase()] 
+        || path.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
       // Jika segmen berupa teks rute biasa
       return {
-        name: path.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        name: formattedName,
         isLoading: false
       };
     });

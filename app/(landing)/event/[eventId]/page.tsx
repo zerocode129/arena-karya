@@ -172,7 +172,7 @@ export default function EventDetailPage() {
                 </Link>
               ) : isPeserta ? (
                 <Link
-                  href={`/participant/home/detail-event/${event.event_id}`}
+                  href={`/participant/home/event/${event.event_id}`}
                   className="w-full bg-primary hover:bg-[#3367d6] text-white text-center font-bold py-3.5 rounded-xl shadow-sm transition-colors"
                 >
                   Daftar Event

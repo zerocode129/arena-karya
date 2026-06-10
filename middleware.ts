@@ -27,7 +27,7 @@ export async function middleware(request: NextRequest) {
   const roleToPath: Record<string, string> = {
     peserta: 'participant',
     penyelenggara: 'organizer',
-    juri: 'juri',
+    juri: 'judge',
     admin: 'admin'
   }
 

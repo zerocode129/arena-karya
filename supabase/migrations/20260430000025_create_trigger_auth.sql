@@ -10,11 +10,11 @@ DECLARE
 BEGIN
   role_text := NEW.raw_user_meta_data->>'role';
 
-  IF role_text = 'penyelenggara' THEN
+  IF role_text = 'organizer' THEN
     role_id_val := 2;
-  ELSIF role_text = 'juri' THEN
+  ELSIF role_text = 'judge' THEN
     role_id_val := 3;
-  ELSIF role_text = 'peserta' THEN
+  ELSIF role_text = 'participant' THEN
     role_id_val := 4;
   ELSE
     role_id_val := 1; 

@@ -13,7 +13,7 @@ export default function Navbar() {
   // State untuk autentikasi dan profil
   const [sessionUser, setSessionUser] = useState<any>(null);
   const [profileImage, setProfileImage] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<string>("peserta");
+  const [userRole, setUserRole] = useState<string>("");
 
   useEffect(() => {
     // Fungsi untuk mengecek token / session aktif
@@ -29,9 +29,9 @@ export default function Navbar() {
 
         // Map role ke nama folder di Storage
         const roleToFolder: Record<string, string> = {
-          peserta: "participants",
-          penyelenggara: "organizers",
-          juri: "judges"
+          participant: "participants",
+          organizer: "organizers",
+          judge: "judges"
         };
         const folderName = roleToFolder[role];
 
@@ -108,7 +108,7 @@ export default function Navbar() {
         <div className="flex items-center gap-4">
           {sessionUser ? (
             // JIKA SUDAH LOGIN
-            <Link href={`/${userRole}/beranda`}>
+            <Link href={`/${userRole}/home`}>
               <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-transparent hover:border-[#1A73E8] transition-all shadow-sm flex items-center justify-center bg-gray-200">
                 <img 
                   src={profileImage || "/images/default-avatar.png"} 

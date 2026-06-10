@@ -59,6 +59,13 @@ export default function CompetitionRegistrationPage() {
   // Status states
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Stage states
+  const [stageDates, setStageDates] = useState({
+    startDate: null as string | null,
+    endDate: null as string | null,
+    registrationDeadline: null as string | null
+  });
   
   // Toast
   const [toast, setToast] = useState({
@@ -89,7 +96,7 @@ export default function CompetitionRegistrationPage() {
       try {
         setIsLoading(true);
 
-        // 1. Fetch Event Details
+        // Fetch Event Details
         const { data: eventData, error: eventError } = await supabase
           .from('events')
           .select('*')
@@ -99,7 +106,7 @@ export default function CompetitionRegistrationPage() {
         if (eventError) throw eventError;
         setEvent(eventData);
 
-        // 2. Fetch Competition Details
+        // Fetch Competition Details
         const { data: compData, error: compError } = await supabase
           .from('competitions')
           .select('*')
@@ -109,7 +116,59 @@ export default function CompetitionRegistrationPage() {
         if (compError) throw compError;
         setCompetition(compData);
 
-        // 3. Fetch current logged-in user profile, participant & education info
+        // Fetch Stages
+        const { data: stagesData, error: stagesError } = await supabase
+          .from('stages')
+          .select('stage_id, start_date, end_date, stage_type')
+          .eq('competition_id', competitionId);
+
+        if (stagesError) throw stagesError;
+
+        let compStartDate = null;
+        let compEndDate = null;
+        let regStageId = null;
+
+        if (stagesData && stagesData.length > 0) {
+          // Filter dan cari Min start_date dan Max end_date
+          const validStarts = stagesData
+            .filter(s => s.start_date)
+            .map(s => new Date(s.start_date).getTime());
+            
+          const validEnds = stagesData
+            .filter(s => s.end_date)
+            .map(s => new Date(s.end_date).getTime());
+
+          if (validStarts.length > 0) compStartDate = new Date(Math.min(...validStarts)).toISOString();
+          if (validEnds.length > 0) compEndDate = new Date(Math.max(...validEnds)).toISOString();
+
+          // Cari stage_id untuk tahap pendaftaran
+          const regStage = stagesData.find(s => s.stage_type === 'registration');
+          if (regStage) regStageId = regStage.stage_id;
+        }
+
+        let regDeadline = null;
+
+        // Fetch Batas Waktu Pendaftaran dari stage_timelines
+        if (regStageId) {
+          const { data: timelineData, error: timelineError } = await supabase
+            .from('stage_timelines')
+            .select('end_date')
+            .eq('stage_id', regStageId)
+            .eq('timeline_type', 'registration')
+            .maybeSingle(); // Menggunakan maybeSingle agar tidak error jika data kosong
+
+          if (timelineError) throw timelineError;
+          if (timelineData) regDeadline = timelineData.end_date;
+        }
+
+        // Simpan tanggal-tanggal yang telah dihitung ke dalam state
+        setStageDates({
+          startDate: compStartDate,
+          endDate: compEndDate,
+          registrationDeadline: regDeadline
+        });
+
+        // Fetch current logged-in user profile, participant & education info
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
           setLeaderEmail(user.email || '');
@@ -302,6 +361,17 @@ export default function CompetitionRegistrationPage() {
         showToast('Tahap pendaftaran belum diatur oleh penyelenggara.', 'error');
         setIsSubmitting(false);
         return;
+      }
+
+      if (stageDates.registrationDeadline) {
+        const deadlineDate = new Date(stageDates.registrationDeadline);
+        const today = new Date();
+
+        if (today > deadlineDate) {
+          showToast('Batas waktu pendaftaran telah berakhir.', 'error');
+          setIsSubmitting(false);
+          return;
+        }
       }
 
       // Memunculkan Popup Konfirmasi
@@ -679,7 +749,9 @@ export default function CompetitionRegistrationPage() {
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Tanggal Pelaksanaan</p>
                     <p className="text-sm font-bold font-sans text-foreground">
-                      {formatTanggal(event.start_date)} - {formatTanggal(event.end_date)}
+                      {stageDates.startDate && stageDates.endDate 
+                        ? `${formatTanggal(stageDates.startDate)} - ${formatTanggal(stageDates.endDate)}`
+                        : 'Belum ditentukan'}
                     </p>
                   </div>
                 </div>
@@ -699,7 +771,9 @@ export default function CompetitionRegistrationPage() {
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Batas waktu Pendaftaran</p>
                     <p className="text-sm font-bold font-sans text-foreground">
-                      {formatTanggal(event.start_date)}
+                      {stageDates.registrationDeadline 
+                        ? formatTanggal(stageDates.registrationDeadline) 
+                        : 'Belum ditentukan'}
                     </p>
                   </div>
                 </div>
@@ -707,7 +781,7 @@ export default function CompetitionRegistrationPage() {
                 <div className="flex items-start gap-3">
                   <Flag className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
-                    <p className="text-xs text-default-gray font-plex mb-0.5">Pelaksanaan Lomba</p>
+                    <p className="text-xs text-default-gray font-plex mb-0.5">Tempat Pelaksanaan Lomba</p>
                     <p className="text-sm font-bold font-sans text-foreground">{event.location || 'Online'}</p>
                   </div>
                 </div>
@@ -744,12 +818,17 @@ export default function CompetitionRegistrationPage() {
                 Hubungi kami jika ada Masalah mendaftar lomba
               </p>
               
-              <button className="bg-white text-primary flex items-center px-4 py-2 rounded-md font-sans text-sm font-semibold hover:bg-gray-50 transition-colors">
+              <a
+                href="https://wa.me/6281328872526"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-white text-primary flex items-center px-4 py-2 rounded-md font-sans text-sm font-semibold hover:bg-gray-100 transition-colors"
+              >
                 <span className="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center mr-2">
                   <Phone className="w-3 h-3 text-primary" />
                 </span>
-                0813-9223-8696
-              </button>
+                0813-2887-2526
+              </a>
             </div>
 
           </div>

@@ -256,7 +256,7 @@ function EventCard({ event }: { event: any }) {
             </div>
 
             <Link
-              href={`/participant/home/detail-event/${event.event_id}`}
+              href={`/participant/home/event/${event.event_id}`}
               className="bg-primary hover:bg-primary-hover text-white text-sm font-medium px-5 py-2 rounded-md transition-colors flex items-center gap-1 font-sans shadow-sm whitespace-nowrap"
             >
               Lihat Detail <ChevronRight className="w-4 h-4 ml-1" />

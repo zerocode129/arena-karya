@@ -13,7 +13,7 @@ export default function RegisterPage() {
   const router = useRouter();
 
   // STATE GLOBAL & AUTH
-  const [role, setRole] = useState("penyelenggara");
+  const [role, setRole] = useState("organizer");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -141,17 +141,17 @@ export default function RegisterPage() {
     if (password !== confirmPassword) return showError("Password tidak sama!");
 
     /* VALIDASI KHUSUS ROLE */
-    if (role === "penyelenggara") {
+    if (role === "organizer") {
       if (!orgName || !picName || !picPhone) {
         return showError("Nama Organisasi, PIC, dan No PIC wajib diisi!");
       }
     } 
-    else if (role === "juri") {
+    else if (role === "judge") {
       if (!institution || !lastEducation) {
         return showError("Institusi dan Pendidikan Terakhir wajib diisi!");
       }
     } 
-    else if (role === "peserta") {
+    else if (role === "participant") {
       if (!birthDate || !country || !educationLevel || !province || !regency || !district || !schoolName) {
         return showError("Mohon lengkapi semua data yang wajib diisi!");
       }
@@ -188,7 +188,7 @@ export default function RegisterPage() {
       if (!user) throw new Error("User session tidak ditemukan");
 
       /* INSERT DATA KE TABEL SESUAI ROLE VIA RPC */
-      if (role === "penyelenggara") {
+      if (role === "organizer") {
         const { error: rpcError } = await supabase.rpc('register_organizer', {
           o_org_name: orgName,
           o_org_desc: orgDesc,
@@ -200,7 +200,7 @@ export default function RegisterPage() {
         if (rpcError) throw new Error(`Gagal menyimpan data penyelenggara: ${rpcError.message}`);
       } 
       
-      else if (role === "juri") {
+      else if (role === "judge") {
         const { error: rpcError } = await supabase.rpc('register_judge', {
           j_bio: bio,
           j_speciality: speciality,
@@ -212,7 +212,7 @@ export default function RegisterPage() {
         if (rpcError) throw new Error(`Gagal menyimpan data juri: ${rpcError.message}`);
       }
       
-      else if (role === "peserta") {
+      else if (role === "participant") {
         const { error: rpcError } = await supabase.rpc('register_participant', {
           p_per_addr: address,
           p_birth_date: birthDate || null,
@@ -228,7 +228,7 @@ export default function RegisterPage() {
       }
 
       showToast("Register berhasil!", "success");
-      router.push('/' + role + '/beranda');
+      router.push('/' + role + '/home');
       
     } catch (error: any) {
       console.error("Error Registrasi:", error);
@@ -291,9 +291,9 @@ export default function RegisterPage() {
           {/* ROLE SELECTOR */}
           <div className="flex gap-3 mb-8 w-full">
             {[
-              { id: "penyelenggara", label: "Penyelenggara", icon: <User size={16} /> },
-              { id: "juri", label: "Juri", icon: <Users size={16} /> },
-              { id: "peserta", label: "Peserta", icon: <GraduationCap size={16} /> },
+              { id: "organizer", label: "Penyelenggara", icon: <User size={16} /> },
+              { id: "judge", label: "Juri", icon: <Users size={16} /> },
+              { id: "participant", label: "Peserta", icon: <GraduationCap size={16} /> },
             ].map((item) => (
               <button
                 key={item.id}
@@ -332,7 +332,7 @@ export default function RegisterPage() {
             {/* ======================================= */}
             {/* FORM KHUSUS PENYELENGGARA               */}
             {/* ======================================= */}
-            {role === "penyelenggara" && (
+            {role === "organizer" && (
               <>
                 <div className="space-y-1.5">
                   <label className="text-[13px] font-medium text-gray-600">Nama Organisasi<span style={{ color: 'red' }} className="text-[15px] align-middle"> *</span></label>
@@ -371,7 +371,7 @@ export default function RegisterPage() {
             {/* ======================================= */}
             {/* FORM KHUSUS JURI                        */}
             {/* ======================================= */}
-            {role === "juri" && (
+            {role === "judge" && (
               <>
                 <div className="space-y-1.5">
                   <label className="text-[13px] font-medium text-gray-600">Bio</label>
@@ -426,7 +426,7 @@ export default function RegisterPage() {
             {/* ======================================= */}
             {/* FORM KHUSUS PESERTA                     */}
             {/* ======================================= */}
-            {role === "peserta" && (
+            {role === "participant" && (
                 <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
