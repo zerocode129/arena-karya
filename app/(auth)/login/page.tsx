@@ -82,7 +82,7 @@ export default function LoginPage() {
         router.push('/organizer/home')
         break
       case 3:
-        router.push('/juri/home')
+        router.push('/judge/home')
         break
       case 4:
         router.push('/participant/home')
