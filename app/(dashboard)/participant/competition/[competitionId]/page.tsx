@@ -481,11 +481,6 @@ export default function ParticipantCompetitionDetailPage() {
                       members={members}
                     />
                   )}
-                  {/* {!['registration', 'submission', 'final'].includes(tahap.stage_type) && (
-                     <div className="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-xl border border-dashed">
-                        Konten untuk tahap ini belum tersedia.
-                     </div>
-                  )} */}
                 </div>
               )}
             </div>
