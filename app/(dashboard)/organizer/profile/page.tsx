@@ -8,15 +8,11 @@ import {
   Camera, 
   Info, 
   Save, 
-  User, 
-  Briefcase,
-  PhoneCall,
   X 
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Toast from "@/components/ui/Toast";
-import DashboardBannerHeader from '@/components/ui/DashboardBannerHeader';
 
 export default function OrganizerProfilePage() {
   /* ========================================
@@ -61,6 +57,7 @@ export default function OrganizerProfilePage() {
   ======================================== */
   useEffect(() => {
     fetchProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function fetchProfile() {
@@ -92,9 +89,10 @@ export default function OrganizerProfilePage() {
         setPicName(organizer.pic_name || "");
         setPicPhone(organizer.pic_phone || "");
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Fetch profile error:", error);
-      showToast(error?.message || "Gagal memuat profil!", "error");
+      const errorMessage = error instanceof Error ? error.message : "Gagal memuat profil!";
+      showToast(errorMessage, "error");
     }
   }
 
@@ -193,32 +191,72 @@ export default function OrganizerProfilePage() {
         window.location.reload();
       }, 1000);
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("Save profile error:", error);
-      showToast(error.message || "Terjadi kesalahan saat menyimpan!", "error");
+      const errorMessage = error instanceof Error ? error.message : "Terjadi kesalahan saat menyimpan!";
+      showToast(errorMessage, "error");
     } finally {
       setUploading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* --- BANNER HEADER --- */}
-      <DashboardBannerHeader 
-        icon={<User className="h-6 w-6 text-white" />}
-        title="Profil"
-        subtitle="Kelola profil dan data organisasi Anda"
-        showSearchFilter={false}
-      />
+    <div className="w-full flex flex-col items-center">
+      {/* BANNER HEADER (Figma Style) */}
+      <div 
+        className="w-full max-w-[1587px] h-[116px] relative bg-[#1a73e8] rounded-[10px] overflow-hidden border border-solid border-white mb-8 flex items-center"
+      >
+        {/* Full opacity background image pattern */}
+        <div className="absolute inset-0 z-0 bg-[#1a73e8] bg-[url('/images/bg.png')] bg-cover bg-center pointer-events-none"></div>
+        
+        {/* Content */}
+        <div className="relative z-10 flex flex-col justify-center pl-[98px]">
+          <h1 className="[font-family:'Google_Sans_Flex-Bold',Helvetica] font-bold text-white text-2xl tracking-[0] leading-[normal] m-0">
+            Profile
+          </h1>
+          <p className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-white text-xl tracking-[0] leading-[normal] mt-1.5">
+            Kelola Profile Organisasi Anda
+          </p>
+        </div>
+        
+        {/* Custom Person icon in banner matching user's component structure */}
+        <div
+          className="absolute top-10 left-9 inline-flex h-[35px] w-[35px] aspect-[1] items-center justify-center overflow-hidden z-10"
+          role="img"
+          aria-label="Person icon"
+        >
+          <div
+            className="absolute inset-0 bg-no-repeat"
+            aria-hidden="true"
+          />
+          <svg
+            className="relative h-[32px] w-[32px] shrink-0 text-white"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        </div>
+      </div>
 
-      {/* CARD */}
-      <div className="rounded-md border border-gray-200 bg-white px-8 py-10 md:px-16 shadow-sm">
-        {/* FOTO */}
-        <div className="flex flex-col sm:flex-row items-center gap-6 md:gap-16">
-          <div className="relative">
-            <div className="h-24 w-24 overflow-hidden rounded-full bg-gray-300">
-              <img src={previewImage || profileImage} alt="Profile" className="h-full w-full object-cover" />
-            </div>
+      {/* CARD (Figma Style) */}
+      <div 
+        className="w-full max-w-[1587px] bg-white rounded-[10px] border border-solid border-[#d8d7d7] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] p-6 lg:p-[72px] flex flex-col gap-10"
+      >
+        {/* UPLOAD AVATAR SECTION */}
+        <div className="flex flex-col md:flex-row items-center gap-[78px] w-full max-w-[1442px] mx-auto">
+          <div className="relative w-[147px] h-[147px] shrink-0">
+            <img
+              className="w-[147px] h-[147px] object-cover rounded-full border border-[#d8d7d7]"
+              alt="Avatar Profile"
+              src={previewImage || profileImage}
+            />
             {previewImage && (
               <button
                 onClick={() => { setPreviewImage(null); setSelectedFile(null); }}
@@ -229,69 +267,220 @@ export default function OrganizerProfilePage() {
               </button>
             )}
           </div>
-          <div className="flex-1 text-center sm:text-left">
-            <label className="flex h-10 w-max mx-auto sm:mx-0 px-4 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white hover:bg-blue-600 transition-colors">
-              <Camera size={18}/>
-              {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profil Baru"}
+
+          <div className="flex flex-col w-full max-w-[1219px] items-start justify-center gap-[5px] relative">
+            <label className="flex w-full items-center justify-center gap-[15px] px-0 py-2.5 bg-[#1a73e8] rounded-[10px] cursor-pointer hover:bg-blue-600 transition-colors">
+              <Camera className="w-6 h-6 text-white" />
+              <span className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-white text-xl">
+                {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profile Baru"}
+              </span>
               <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
             </label>
-            <p className="mt-2 text-sm text-gray-600">
-              Disarankan foto berukuran <b>800 x 800</b> dengan format <b>.PNG, .JPEG, .JPG</b> - maks. <b>3 MB</b>
+            
+            <p className="relative self-stretch [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-xl tracking-[0] leading-[normal] m-0">
+              <span className="text-[#292929]">Disarankan foto Berukuran </span>
+              <span className="[font-family:'IBM_Plex_Sans-Bold',Helvetica] font-bold">800 x 800</span>
+              <span className="text-[#292929]"> dengan format </span>
+              <span className="[font-family:'IBM_Plex_Sans-Bold',Helvetica] font-bold">.PNG, .JPEG, .JPG - </span>
+              <span className="text-[#292929]">maks.</span>
+              <span className="[font-family:'IBM_Plex_Sans-Bold',Helvetica] font-bold"> 2 MB</span>
             </p>
+            <div className="relative self-stretch [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-xl tracking-[0] leading-[normal]">
+              Foto berbentuk Persegi dianjurkan
+            </div>
           </div>
         </div>
-        
-        <hr className="my-10 border-gray-300" />
 
-        {/* INFORMASI ORGANISASI */}
-        <section>
-          <div className="mb-6">
-            <div className="flex items-center gap-2 text-base font-bold text-gray-900">
-              <Briefcase size={20} className="text-[#1F7AEE]"/> Informasi Organisasi
+        <hr className="w-full border-t border-[#d8d7d7]" />
+
+        {/* INFORMASI PRIBADI */}
+        <section className="flex flex-col gap-4">
+          {/* Header */}
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-[5px]">
+              <Info className="w-5 h-5 text-black" />
+              <div className="[font-family:'IBM_Plex_Sans-SemiBold',Helvetica] font-semibold text-black text-base tracking-[0] leading-[normal]">
+                Informasi Pribadi
+              </div>
             </div>
-            <p className="text-sm text-gray-600 mt-1">Data organisasi penyelenggara untuk kebutuhan administrasi perlombaan</p>
+            <p className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] leading-[normal] m-0">
+              Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan
+            </p>
           </div>
 
-          <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-            <Field label="Nama Lengkap Penyelenggara" value={fullName} onChange={setFullName} placeholder="Masukkan nama lengkap" />
-            <div>
-              <Field label="Email" value={email} onChange={() => {}} disabled />
-              <p className="mt-2 text-xs text-gray-500">Email tidak dapat diubah</p>
+          {/* Border Box */}
+          <div className="w-full max-w-[1442px] rounded-[5px] border border-solid border-[#d8d7d7] p-6 lg:p-[23px] bg-white flex flex-col lg:flex-row lg:items-start justify-between gap-6 lg:gap-8 mt-2 mx-auto">
+            {/* Nama Lengkap */}
+            <div className="flex flex-col w-full lg:w-[48%] max-w-[627px]">
+              <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] mb-1.5 block">
+                Nama Lengkap
+              </label>
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Nama Lengkap"
+                className="w-full h-[37px] rounded-[5px] border border-solid border-[#d8d7d7] bg-white px-3.5 text-[#2a2a2a] text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition-colors"
+              />
             </div>
-            <Field label="Nama Organisasi" value={organizationName} onChange={setOrganizationName} placeholder="Masukkan nama organisasi" />
-            <Field label="Website Organisasi" value={organizationWebsite} onChange={setOrganizationWebsite} placeholder="Masukkan URL website organisasi (misal: https://organisasi.com)" />
-            <div className="md:col-span-2">
-              <Field label="Deskripsi Organisasi" value={organizationDescription} onChange={setOrganizationDescription} as="textarea" placeholder="Masukkan penjelasan singkat mengenai organisasi" />
-            </div>
-            <div className="md:col-span-2">
-              <Field label="Alamat Lengkap Organisasi" value={organizationAddress} onChange={setOrganizationAddress} as="textarea" placeholder="Masukkan alamat lengkap kantor/pusat organisasi" />
+
+            {/* Email */}
+            <div className="flex flex-col w-full lg:w-[48%] max-w-[539px] gap-[9px]">
+              <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] leading-[normal] block">
+                Email
+              </label>
+              <input
+                type="text"
+                value={email}
+                disabled
+                className="w-full h-[37px] bg-[#ededed] rounded-[5px] border border-solid border-[#e6e6e6] px-[19px] text-neutral-400 text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none cursor-not-allowed"
+              />
+              <span className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] leading-[normal]">
+                Email tidak bisa dirubah
+              </span>
             </div>
           </div>
         </section>
+
+        <hr className="w-full border-t border-[#d8d7d7]" />
+
+        {/* DETAIL ORGANISASI */}
+        <section className="flex flex-col gap-4">
+          {/* Header */}
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-[5px]">
+              <Info className="w-5 h-5 text-black" />
+              <div className="[font-family:'IBM_Plex_Sans-SemiBold',Helvetica] font-semibold text-black text-base tracking-[0] leading-[normal]">
+                Detail Organisasi
+              </div>
+            </div>
+            <p className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] leading-[normal] m-0">
+              Data Organisasi diisi untuk Kepentingan Administrasi dan Perlombaan
+            </p>
+          </div>
+
+          {/* Border Box */}
+          <div className="w-full max-w-[1442px] rounded-[5px] border border-solid border-[#d8d7d7] p-6 lg:p-[23px] bg-white flex flex-col gap-6 mt-2 mx-auto">
+            <div className="flex flex-col lg:flex-row justify-between gap-6 lg:gap-8 w-full">
+              {/* Nama Organisasi */}
+              <div className="flex flex-col w-full lg:w-[48%] max-w-[627px]">
+                <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] mb-1.5 block">
+                  Nama Organisasi
+                </label>
+                <input
+                  type="text"
+                  value={organizationName}
+                  onChange={(e) => setOrganizationName(e.target.value)}
+                  placeholder="Nama Organisasi"
+                  className="w-full h-[37px] bg-white rounded-[5px] border border-solid border-[#d8d7d7] px-3.5 text-[#2a2a2a] text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition-colors"
+                />
+              </div>
+
+              {/* Website Organisasi */}
+              <div className="flex flex-col w-full lg:w-[48%] max-w-[631px]">
+                <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] mb-1.5 block">
+                  Website Organisasi
+                </label>
+                <input
+                  type="text"
+                  value={organizationWebsite}
+                  onChange={(e) => setOrganizationWebsite(e.target.value)}
+                  placeholder="Website Organisasi"
+                  className="w-full h-[37px] rounded-[5px] border border-solid border-[#d8d7d7] bg-white px-3.5 text-[#2a2a2a] text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Deskripsi Organisasi */}
+            <div className="flex flex-col w-full max-w-[1369px]">
+              <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] mb-1.5 block">
+                Deskripsi Organisasi
+              </label>
+              <textarea
+                value={organizationDescription}
+                onChange={(e) => setOrganizationDescription(e.target.value)}
+                placeholder="Deskripsi Organisasi"
+                rows={2}
+                className="w-full h-[72px] rounded-[5px] border border-solid border-[#d8d7d7] bg-white px-3.5 py-2 text-[#2a2a2a] text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition-colors resize-none"
+              />
+            </div>
+
+            {/* Alamat Organisasi */}
+            <div className="flex flex-col w-full max-w-[1369px]">
+              <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] mb-1.5 block">
+                Alamat Organisasi
+              </label>
+              <textarea
+                value={organizationAddress}
+                onChange={(e) => setOrganizationAddress(e.target.value)}
+                placeholder="Alamat Organisasi"
+                rows={2}
+                className="w-full h-[72px] rounded-[5px] border border-solid border-[#d8d7d7] bg-white px-3.5 py-2 text-[#2a2a2a] text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition-colors resize-none"
+              />
+            </div>
+          </div>
+        </section>
+
+        <hr className="w-full border-t border-[#d8d7d7]" />
 
         {/* INFORMASI PIC */}
-        <section className="mt-12">
-          <div className="mb-6">
-            <div className="flex items-center gap-2 text-base font-bold text-gray-900">
-              <PhoneCall size={20} className="text-[#1F7AEE]"/> Informasi Person In Contact (PIC)
+        <section className="flex flex-col gap-4">
+          {/* Header */}
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-[5px]">
+              <Info className="w-5 h-5 text-black" />
+              <div className="[font-family:'IBM_Plex_Sans-SemiBold',Helvetica] font-semibold text-black text-base tracking-[0] leading-[normal]">
+                Informasi PIC
+              </div>
             </div>
-            <p className="text-sm text-gray-600 mt-1">Kontak penanggung jawab dari pihak organisasi penyelenggara</p>
+            <p className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] leading-[normal] m-0">
+              Data PIC diisi untuk pertanggung jawaban Organisasi Anda
+            </p>
           </div>
-          <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-            <Field label="Nama Lengkap PIC" value={picName} onChange={setPicName} placeholder="Masukkan nama PIC" />
-            <Field label="Nomor Telepon PIC" value={picPhone} onChange={setPicPhone} placeholder="Masukkan nomor telepon PIC" />
+
+          {/* Border Box */}
+          <div className="w-full max-w-[1442px] rounded-[5px] border border-solid border-[#d8d7d7] p-6 lg:px-[23px] lg:py-8 bg-white flex flex-col lg:flex-row lg:items-start justify-between gap-6 lg:gap-8 mt-2 mx-auto">
+            {/* Nama PIC */}
+            <div className="flex flex-col w-full lg:w-[48%] max-w-[631px]">
+              <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] mb-1.5 block">
+                Nama PIC
+              </label>
+              <input
+                type="text"
+                value={picName}
+                onChange={(e) => setPicName(e.target.value)}
+                placeholder="Nama PIC"
+                className="w-full h-[37px] rounded-[5px] border border-solid border-[#d8d7d7] bg-white px-3.5 text-[#2a2a2a] text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition-colors"
+              />
+            </div>
+
+            {/* Nomor PIC */}
+            <div className="flex flex-col w-full lg:w-[48%] max-w-[631px]">
+              <label className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] mb-1.5 block">
+                Nomor PIC
+              </label>
+              <input
+                type="text"
+                value={picPhone}
+                onChange={(e) => setPicPhone(e.target.value)}
+                placeholder="Nomor PIC"
+                className="w-full h-[37px] bg-white rounded-[5px] border border-solid border-[#d8d7d7] px-3.5 text-[#2a2a2a] text-base [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] transition-colors"
+              />
+            </div>
           </div>
         </section>
 
-        {/* BUTTON */}
+        {/* SAVE BUTTON */}
         <button
           onClick={handleValidateAndConfirm}
           disabled={uploading}
-          className="mt-8 flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm font-semibold text-white hover:bg-blue-600 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed shadow-sm"
+          className="w-full max-w-[1442px] mx-auto h-[50px] flex items-center justify-center gap-[15px] px-0 py-2.5 bg-[#1a73e8] rounded-[10px] hover:bg-blue-600 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed shadow-sm cursor-pointer shrink-0"
           type="button"
         >
-          <Save size={18} />
-          {uploading ? "Menyimpan Perubahan..." : "Simpan Perubahan"}
+          <Save className="w-6 h-6 text-white shrink-0" />
+          <span className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-white text-xl">
+            {uploading ? "Menyimpan Perubahan..." : "Simpan Perubahan"}
+          </span>
         </button>
       </div>
 
@@ -306,50 +495,6 @@ export default function OrganizerProfilePage() {
 
       {/* TOAST NOTIFICATION */}
       <Toast show={toast.show} message={toast.message} type={toast.type} />
-    </div>
-  );
-}
-
-/* ========================================
-   COMPONENTS
-======================================== */
-
-function Field({
-  label,
-  value,
-  onChange,
-  disabled = false,
-  placeholder,
-  as = "input",
-}: any) {
-  const baseClass = `w-full rounded-lg border px-4 text-sm outline-none transition-colors ${
-    disabled
-      ? "border-gray-200 bg-gray-50 text-gray-400"
-      : "border-gray-300 bg-white focus:border-[#1F7AEE] focus:ring-1 focus:ring-[#1F7AEE]"
-  }`;
-
-  return (
-    <div>
-      <label className="mb-2 block text-sm font-semibold text-gray-700">{label}</label>
-
-      {as === "textarea" ? (
-        <textarea
-          disabled={disabled}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={`${baseClass} py-3 resize-none`}
-          rows={4}
-          placeholder={placeholder}
-        />
-      ) : (
-        <input
-          disabled={disabled}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={`${baseClass} h-10`}
-          placeholder={placeholder}
-        />
-      )}
     </div>
   );
 }
