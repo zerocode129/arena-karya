@@ -26,6 +26,7 @@ export default function RootLayout({
     <html
       lang="id"
       className={`${inter.variable} ${plex.variable}`}
+      data-scroll-behavior="smooth"
     >
       <body>
         {children}
