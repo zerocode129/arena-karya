@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@iconify/react";
+import { Info } from "lucide-react";
 
 type Props = {
   isOpen: boolean;
@@ -24,7 +24,7 @@ export default function ConfirmPopup({ isOpen, title, message, onCancel, onConfi
         </button>
 
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50">
-          <Icon icon="mdi:information-outline" className="text-4xl text-[#1E62FF]" />
+          <Info className="h-8 w-8 text-[#1E62FF]" />
         </div>
 
         <h2 className="mb-4 text-[16px] font-bold leading-6 text-gray-900 whitespace-pre-wrap">
