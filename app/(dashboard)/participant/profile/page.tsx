@@ -20,7 +20,6 @@ import { supabase } from "@/lib/supabase";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Toast from "@/components/ui/Toast";
 import BannerHeader from '@/components/ui/DashboardBannerHeader';
-import FilterDropdown from '@/components/ui/FilterDropdown';
 
 // Interface untuk Emsifa API
 interface Region {

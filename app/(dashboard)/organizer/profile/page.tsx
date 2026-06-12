@@ -7,12 +7,15 @@ import React, {
 import { 
   Camera, 
   Info, 
-  Save, 
+  Save,
+  User, 
   X 
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Toast from "@/components/ui/Toast";
+import BannerHeader from '@/components/ui/DashboardBannerHeader';
+
 
 export default function OrganizerProfilePage() {
   /* ========================================
@@ -201,111 +204,54 @@ export default function OrganizerProfilePage() {
   };
 
   return (
-    <div className="w-full flex flex-col items-center">
-      {/* BANNER HEADER (Figma Style) */}
-      <div 
-        className="w-full max-w-[1587px] h-[116px] relative bg-[#1a73e8] rounded-[10px] overflow-hidden border border-solid border-white mb-8 flex items-center"
-      >
-        {/* Full opacity background image pattern */}
-        <div className="absolute inset-0 z-0 bg-[#1a73e8] bg-[url('/images/bg.png')] bg-cover bg-center pointer-events-none"></div>
-        
-        {/* Content */}
-        <div className="relative z-10 flex flex-col justify-center pl-[98px]">
-          <h1 className="[font-family:'Google_Sans_Flex-Bold',Helvetica] font-bold text-white text-2xl tracking-[0] leading-[normal] m-0">
-            Profile
-          </h1>
-          <p className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-white text-xl tracking-[0] leading-[normal] mt-1.5">
-            Kelola Profile Organisasi Anda
-          </p>
-        </div>
-        
-        {/* Custom Person icon in banner matching user's component structure */}
-        <div
-          className="absolute top-10 left-9 inline-flex h-[35px] w-[35px] aspect-[1] items-center justify-center overflow-hidden z-10"
-          role="img"
-          aria-label="Person icon"
-        >
-          <div
-            className="absolute inset-0 bg-no-repeat"
-            aria-hidden="true"
-          />
-          <svg
-            className="relative h-[32px] w-[32px] shrink-0 text-white"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </div>
-      </div>
+    <div className="min-h-screen bg-white">
+      {/* --- BANNER HEADER --- */}
+      <BannerHeader 
+        icon={<User className="h-6 w-6 text-white" />}
+        title="Profil"
+        subtitle="Kelola Profile dan Data diri anda"
+        showSearchFilter={false}
+      />
 
-      {/* CARD (Figma Style) */}
-      <div 
-        className="w-full max-w-[1587px] bg-white rounded-[10px] border border-solid border-[#d8d7d7] shadow-[0px_4px_4px_rgba(0,0,0,0.25)] p-6 lg:p-[72px] flex flex-col gap-10"
-      >
+      {/* CARD */}
+      <div className="rounded-md border border-gray-200 bg-white px-16 py-10 shadow-sm">
         {/* UPLOAD AVATAR SECTION */}
-        <div className="flex flex-col md:flex-row items-center gap-[78px] w-full max-w-[1442px] mx-auto">
-          <div className="relative w-[147px] h-[147px] shrink-0">
-            <img
-              className="w-[147px] h-[147px] object-cover rounded-full border border-[#d8d7d7]"
-              alt="Avatar Profile"
-              src={previewImage || profileImage}
-            />
+        <div className="flex items-center gap-16">
+          <div className="relative">
+            <div className="h-24 w-24 overflow-hidden rounded-full bg-gray-300">
+              <img src={previewImage || profileImage || "/images/default-avatar.png"} alt="Profile" className="h-full w-full object-cover" />
+            </div>
             {previewImage && (
               <button
                 onClick={() => { setPreviewImage(null); setSelectedFile(null); }}
                 className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 text-white hover:bg-red-600 transition-colors"
-                type="button"
               >
-                <X size={14} />
+                <X className="text-s" />
               </button>
             )}
           </div>
-
-          <div className="flex flex-col w-full max-w-[1219px] items-start justify-center gap-[5px] relative">
-            <label className="flex w-full items-center justify-center gap-[15px] px-0 py-2.5 bg-[#1a73e8] rounded-[10px] cursor-pointer hover:bg-blue-600 transition-colors">
-              <Camera className="w-6 h-6 text-white" />
-              <span className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-white text-xl">
-                {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profile Baru"}
-              </span>
+          <div className="flex-1">
+            <label className="flex h-10 w-max px-4 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white hover:bg-blue-600 transition-colors">
+              <Camera size={24}/>
+              {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profile Baru"}
               <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
             </label>
-            
-            <p className="relative self-stretch [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-xl tracking-[0] leading-[normal] m-0">
-              <span className="text-[#292929]">Disarankan foto Berukuran </span>
-              <span className="[font-family:'IBM_Plex_Sans-Bold',Helvetica] font-bold">800 x 800</span>
-              <span className="text-[#292929]"> dengan format </span>
-              <span className="[font-family:'IBM_Plex_Sans-Bold',Helvetica] font-bold">.PNG, .JPEG, .JPG - </span>
-              <span className="text-[#292929]">maks.</span>
-              <span className="[font-family:'IBM_Plex_Sans-Bold',Helvetica] font-bold"> 2 MB</span>
+            <p className="mt-2 text-sm text-gray-600">
+              Disarankan foto Berukuran <b>800 x 800</b> dengan format <b>.PNG, .JPEG, .JPG</b> - maks. <b>3 MB</b>
             </p>
-            <div className="relative self-stretch [font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-xl tracking-[0] leading-[normal]">
-              Foto berbentuk Persegi dianjurkan
-            </div>
           </div>
         </div>
 
-        <hr className="w-full border-t border-[#d8d7d7]" />
+        <hr className="w-full border border-gray-300" />
 
         {/* INFORMASI PRIBADI */}
-        <section className="flex flex-col gap-4">
+        <section>
           {/* Header */}
-          <div className="flex flex-col gap-1">
-            <div className="inline-flex items-center gap-[5px]">
-              <Info className="w-5 h-5 text-black" />
-              <div className="[font-family:'IBM_Plex_Sans-SemiBold',Helvetica] font-semibold text-black text-base tracking-[0] leading-[normal]">
-                Informasi Pribadi
-              </div>
+          <div className="mb-6">
+            <div className="flex items-center gap-1 text-s font-bold">
+              <Info size={20}/> Informasi Pribadi
             </div>
-            <p className="[font-family:'IBM_Plex_Sans-Regular',Helvetica] font-normal text-[#2a2a2a] text-base tracking-[0] leading-[normal] m-0">
-              Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan
-            </p>
+            <p className="text-sm text-gray-600">Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan</p>
           </div>
 
           {/* Border Box */}
