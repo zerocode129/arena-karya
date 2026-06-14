@@ -13,6 +13,7 @@ interface DashboardBannerHeaderProps {
   onSearchChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   searchPlaceholder?: string;
   customFilters?: React.ReactNode;
+  className?: string;
 }
 
 export default function DashboardBannerHeader({
@@ -24,23 +25,26 @@ export default function DashboardBannerHeader({
   onSearchChange,
   searchPlaceholder = "Cari data...",
   customFilters,
+  className = "",
 }: DashboardBannerHeaderProps) {
   return (
     <div 
-      className={`relative mb-6 p-6 md:p-8 flex flex-col 
-      ${showSearchFilter ? 'justify-between min-h-[160px]' : 'justify-center min-h-[100px]'}`}
+      className={`relative mb-6 p-6 flex flex-col ${className}
+      ${showSearchFilter ? 'md:p-8 justify-between min-h-[160px]' : 'justify-center min-h-[100px]'}`}
     >
       
       {/* LAYER BACKGROUND */}
       <div className="absolute inset-0 z-0 bg-[#1A73E8] bg-[url('/images/bg.png')] bg-cover bg-center rounded-xl overflow-hidden pointer-events-none"></div>
 
       {/* LAYER TEKS */}
-      <div className="relative z-10 flex flex-col mb-4">
-        <div className="flex items-center gap-3 mb-1">
-          {icon}
-          <h1 className="text-2xl font-bold text-white tracking-wide">{title}</h1>
+      <div className={`relative z-10 flex flex-col ${showSearchFilter ? 'mb-4' : ''}`}>
+        <div className="flex items-center gap-4">
+          {icon && <div className="flex-shrink-0 text-white">{icon}</div>}
+          <div className="flex flex-col">
+            <h1 className="text-2xl font-bold text-white tracking-wide leading-tight">{title}</h1>
+            <p className="text-white/80 text-sm mt-1 leading-tight">{subtitle}</p>
+          </div>
         </div>
-        <p className="text-white/80 text-sm ml-9">{subtitle}</p>
       </div>
 
       {/* LAYER PENCARIAN & FILTER */}

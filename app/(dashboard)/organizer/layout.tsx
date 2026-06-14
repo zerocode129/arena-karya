@@ -195,7 +195,7 @@ export default function OrganizerLayout({
                             <div className="flex flex-col">
                                 <span className="font-semibold text-sm text-gray-500 mb-0.5">Selamat Datang !</span>
                                 <h2 className="text-xl font-bold text-gray-900">
-                                    {userData.username} - {userData.organizationName}
+                                    {userData.username}
                                 </h2>
                             </div>
                         ) : (
