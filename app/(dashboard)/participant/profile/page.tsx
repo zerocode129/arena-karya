@@ -5,16 +5,16 @@ import React, {
   useState,
   useRef
 } from "react";
-import { 
-  Camera, 
-  ChevronDown, 
-  Info, 
-  Save, 
-  School, 
-  Search, 
-  User, 
-  UserRound, 
-  X 
+import {
+  Camera,
+  ChevronDown,
+  Info,
+  Save,
+  School,
+  Search,
+  User,
+  UserRound,
+  X
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
@@ -26,12 +26,17 @@ import FilterDropdown from '@/components/ui/FilterDropdown';
 interface Region {
   id: string;
   name: string;
+  npsn?: string;
+  provinsi?: string;
+  kabupaten?: string;
+  kecamatan?: string;
+  alamat_jalan?: string;
 }
 
 // Interface untuk API Sekolah
 interface School {
   id: string;
-  sekolah: string; 
+  sekolah: string;
 }
 
 export default function ParticipantProfilePage() {
@@ -49,7 +54,7 @@ export default function ParticipantProfilePage() {
     isOpen: false,
     title: "",
     message: "",
-    onConfirm: () => {}
+    onConfirm: () => { }
   });
   /* ========================================
      PROFILE (INFORMASI PRIBADI)
@@ -69,7 +74,7 @@ export default function ParticipantProfilePage() {
      EDUCATION (DETAIL PENDIDIKAN)
   ======================================== */
   const [jenjang, setJenjang] = useState("high_school");
-  
+
   // Wilayah Pendidikan
   const [eduProvId, setEduProvId] = useState("");
   const [eduProvName, setEduProvName] = useState("");
@@ -77,7 +82,7 @@ export default function ParticipantProfilePage() {
   const [eduRegName, setEduRegName] = useState("");
   const [eduDisId, setEduDisId] = useState("");
   const [eduDisName, setEduDisName] = useState("");
-  
+
   const [instansi, setInstansi] = useState("");
   const [schoolAddress, setSchoolAddress] = useState("");
   const [supervisorName, setSupervisorName] = useState("");
@@ -86,21 +91,25 @@ export default function ParticipantProfilePage() {
   const [eduRegencies, setEduRegencies] = useState<Region[]>([]);
   const [eduDistricts, setEduDistricts] = useState<Region[]>([]);
   const [apiSchools, setApiSchools] = useState<Region[]>([]);
+  const [districtSchools, setDistrictSchools] = useState<Region[]>([]);
 
-  const educationLevels = country === "indonesia" 
+  const [isLoadingSchools, setIsLoadingSchools] = useState(false);
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const educationLevels = country === "indonesia"
     ? [
-        { id: "elementary_school", name: "SD/MI" },
-        { id: "middle_school", name: "SMP/MTs" },
-        { id: "high_school", name: "SMA/SMK/MA" },
-        { id: "college", name: "Perguruan Tinggi" }
-      ]
+      { id: "elementary_school", name: "SD/MI" },
+      { id: "middle_school", name: "SMP/MTs" },
+      { id: "high_school", name: "SMA/SMK/MA" },
+      { id: "college", name: "Perguruan Tinggi" }
+    ]
     : [
-        { id: "elementary_school", name: "Elementary School" },
-        { id: "middle_school", name: "Middle School" },
-        { id: "high_school", name: "High School" },
-        { id: "college", name: "College / University" }
-      ];
-      
+      { id: "elementary_school", name: "Elementary School" },
+      { id: "middle_school", name: "Middle School" },
+      { id: "high_school", name: "High School" },
+      { id: "college", name: "College / University" }
+    ];
+
   const countries = [{ id: "indonesia", name: "Indonesia" }, { id: "overseas", name: "Luar Negeri" }];
   /* ========================================
      STATE API WILAYAH (GLOBAL)
@@ -139,14 +148,380 @@ export default function ParticipantProfilePage() {
       .then((data) => setEduDistricts(data));
   }, [eduRegId]);
 
-  // Fetch Sekolah (DUMMY sementara lewat Reg ID)
-  useEffect(() => {
-    if (!eduRegId) {
-      setApiSchools([]);
+  const handleEducationLevelChange = (lvl: string) => {
+    setJenjang(lvl);
+    setInstansi("");
+    setSchoolAddress("");
+    setEduProvId("");
+    setEduProvName("");
+    setEduRegId("");
+    setEduRegName("");
+    setEduDisId("");
+    setEduDisName(lvl === "college" ? "Tidak Diisi" : "");
+    setDistrictSchools([]);
+    setApiSchools([]);
+  };
+
+  const resolveEmsifaIds = async (provName: string, regName: string, distName: string) => {
+    if (!provName || !provName.trim()) return;
+    try {
+      if (!apiProvinces || apiProvinces.length === 0) return;
+
+      const cleanProv = provName.toUpperCase().replace(/^PROV\.\s+/i, "").trim();
+      if (!cleanProv) return;
+      const foundProv = apiProvinces.find(p => {
+        const pName = p.name.toUpperCase().replace(/^PROVINSI\s+/g, "").trim();
+        return pName.includes(cleanProv) || cleanProv.includes(pName);
+      });
+
+      if (!foundProv) return;
+      setEduProvId(foundProv.id);
+      setEduProvName(foundProv.name);
+
+      const regRes = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${foundProv.id}.json`);
+      if (!regRes.ok) return;
+      const regencies = await regRes.json();
+      setEduRegencies(regencies);
+
+      const regNameUpper = regName.toUpperCase();
+      const isInputKota = regNameUpper.includes("KOTA");
+      const isInputKab = regNameUpper.includes("KAB") || regNameUpper.includes("KABUPATEN");
+      const cleanReg = regNameUpper.replace(/^(KAB\.|KABUPATEN|KOTA)\s+/i, "").trim();
+
+      let foundReg = regencies.find((r: any) => {
+        const rNameUpper = r.name.toUpperCase();
+        const isTargetKota = rNameUpper.includes("KOTA");
+        const isTargetKab = rNameUpper.includes("KAB") || rNameUpper.includes("KABUPATEN");
+        const rName = rNameUpper.replace(/^(KAB\.|KABUPATEN|KOTA)\s+/g, "").trim();
+        const baseMatches = rName.includes(cleanReg) || cleanReg.includes(rName);
+        if (!baseMatches) return false;
+        if (isInputKota && !isTargetKota) return false;
+        if (isInputKab && !isTargetKab) return false;
+        return true;
+      });
+
+      if (!foundReg) {
+        foundReg = regencies.find((r: any) => {
+          const rName = r.name.toUpperCase().replace(/^(KAB\.|KABUPATEN|KOTA)\s+/g, "").trim();
+          return rName.includes(cleanReg) || cleanReg.includes(rName);
+        });
+      }
+
+      if (!foundReg) {
+        setEduRegId("");
+        setEduRegName(regName);
+        setEduDisId("");
+        setEduDisName(distName);
+        return;
+      }
+      setEduRegId(foundReg.id);
+      setEduRegName(foundReg.name);
+
+      const distRes = await fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${foundReg.id}.json`);
+      if (!distRes.ok) return;
+      const districts = await distRes.json();
+      setEduDistricts(districts);
+
+      if (distName && distName !== "Tidak Diisi") {
+        const cleanDist = distName.toUpperCase().replace(/^KEC\.\s+/i, "").trim();
+        const foundDist = districts.find((d: any) => {
+          const dName = d.name.toUpperCase().replace(/^KECAMATAN\s+/g, "").trim();
+          return dName.includes(cleanDist) || cleanDist.includes(dName);
+        });
+
+        if (foundDist) {
+          setEduDisId(foundDist.id);
+          setEduDisName(foundDist.name);
+        } else {
+          setEduDisId("");
+          setEduDisName(distName);
+        }
+      } else {
+        setEduDisId("");
+        setEduDisName(jenjang === "college" ? "Tidak Diisi" : "");
+      }
+    } catch (e) {
+      console.error("Error resolving Emsifa IDs:", e);
+    }
+  };
+
+  const fetchSchoolByNpsn = async (npsn: string) => {
+    try {
+      const res = await fetch(`/api/sekolah?npsn=${npsn}`);
+      if (res.ok) {
+        const result = await res.json();
+        if (result.success && Array.isArray(result.data) && result.data.length > 0) {
+          const sch = result.data[0];
+          return {
+            nama: sch.nama,
+            npsn: sch.npsn,
+            namaProvinsi: sch.alamat?.nama_provinsi || "",
+            namaKabupaten: sch.alamat?.nama_kabupaten || "",
+            namaKecamatan: sch.alamat?.nama_kecamatan || "",
+            alamatJalan: sch.alamat?.jalan || ""
+          };
+        }
+      }
+    } catch (e) {
+      console.error("Error fetching school by NPSN:", e);
+    }
+    return null;
+  };
+
+  const fetchSchools = async (term: string) => {
+    if (!term.trim()) {
+      setApiSchools(districtSchools);
       return;
     }
-    setApiSchools([]); 
-  }, [eduRegId, jenjang]);
+    setIsLoadingSchools(true);
+    try {
+      let forms: string[] = [];
+      if (jenjang === "elementary_school") {
+        forms = ["SD", "MI"];
+      } else if (jenjang === "middle_school") {
+        forms = ["SMP", "MTS"];
+      } else if (jenjang === "high_school") {
+        forms = ["SMA", "SMK", "MA"];
+      }
+
+      const rawRegencyId = eduDisId ? eduDisId.substring(0, 4) : "";
+      const regencyId = rawRegencyId === "3171" ? "3174" : // South Jakarta
+        rawRegencyId === "3172" ? "3175" : // East Jakarta
+          rawRegencyId === "3173" ? "3171" : // Central Jakarta
+            rawRegencyId === "3174" ? "3173" : // West Jakarta
+              rawRegencyId === "3175" ? "3172" : // North Jakarta
+                rawRegencyId;
+      let query = `nama=${encodeURIComponent(term)}`;
+      if (regencyId) {
+        query += `&kode_wilayah=${regencyId}`;
+      }
+      if (eduDisName && eduDisName !== "Tidak Diisi") {
+        query += `&kecamatan=${encodeURIComponent(eduDisName)}`;
+      }
+
+      let allSchools: any[] = [];
+      if (jenjang === "college") {
+        let collegeQuery = `nama=${encodeURIComponent(term)}&limit=50`;
+        if (eduProvName && eduProvName !== "Tidak Diisi") {
+          collegeQuery += `&provinsi=${encodeURIComponent(eduProvName)}`;
+        }
+        if (eduRegName && eduRegName !== "Tidak Diisi") {
+          collegeQuery += `&kabupaten=${encodeURIComponent(eduRegName)}`;
+        }
+        const res = await fetch(`/api/universitas?${collegeQuery}`);
+        if (res.ok) {
+          const result = await res.json();
+          if (result.success && Array.isArray(result.data)) {
+            allSchools = result.data;
+          }
+        }
+      } else if (forms.length > 0) {
+        for (const form of forms) {
+          const res = await fetch(`/api/sekolah?${query}&bentuk_pendidikan=${form}&limit=50`);
+          if (res.ok) {
+            const result = await res.json();
+            if (result.success && Array.isArray(result.data)) {
+              allSchools = allSchools.concat(result.data);
+            }
+          }
+        }
+      } else {
+        const res = await fetch(`/api/sekolah?${query}&limit=50`);
+        if (res.ok) {
+          const result = await res.json();
+          if (result.success && Array.isArray(result.data)) {
+            allSchools = result.data;
+          }
+        }
+      }
+
+      const options = allSchools.map((sch: any) => ({
+        id: sch.npsn || String(sch.id || Math.random()),
+        name: sch.nm_singkat ? `${sch.nama} (${sch.nm_singkat})` : sch.nama,
+        npsn: sch.npsn || null,
+        provinsi: sch.alamat?.nama_provinsi || sch.provinsi || "",
+        kabupaten: sch.alamat?.nama_kabupaten || sch.kabupaten || "",
+        kecamatan: sch.alamat?.nama_kecamatan || sch.kecamatan || "",
+        alamat_jalan: sch.alamat?.jalan || sch.alamat_jalan || "",
+      }));
+
+      const uniqueOptions = options.filter(
+        (value, index, self) =>
+          self.findIndex((t) => t.name === value.name) === index
+      );
+
+      setApiSchools(uniqueOptions);
+    } catch (err) {
+      console.error("Error fetching schools:", err);
+    } finally {
+      setIsLoadingSchools(false);
+    }
+  };
+
+  const handleSchoolSearch = (term: string) => {
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+
+    if (!term.trim()) {
+      setApiSchools(districtSchools);
+      return;
+    }
+
+    if (/^\d{8}$/.test(term.trim())) {
+      searchTimeoutRef.current = setTimeout(async () => {
+        setIsLoadingSchools(true);
+        const sch = await fetchSchoolByNpsn(term.trim());
+        if (sch) {
+          setInstansi(sch.nama);
+          setEduProvName(sch.namaProvinsi);
+          setEduRegName(sch.namaKabupaten);
+          setEduDisName(sch.namaKecamatan);
+          setSchoolAddress(sch.alamatJalan || "");
+
+          const upperName = sch.nama.toUpperCase();
+          let targetJenjang = jenjang;
+          if (upperName.startsWith("SD") || upperName.startsWith("MI")) {
+            targetJenjang = "elementary_school";
+          } else if (upperName.startsWith("SMP") || upperName.startsWith("MTS")) {
+            targetJenjang = "middle_school";
+          } else if (upperName.startsWith("SMA") || upperName.startsWith("SMK") || upperName.startsWith("MA")) {
+            targetJenjang = "high_school";
+          } else if (upperName.includes("UNIVERSITAS") || upperName.includes("INSTITUT") || upperName.includes("POLITEKNIK") || upperName.includes("STIE") || upperName.includes("STKIP") || upperName.includes("COLLEGE") || upperName.includes("AKADEMI")) {
+            targetJenjang = "college";
+          }
+          setJenjang(targetJenjang);
+
+          resolveEmsifaIds(sch.namaProvinsi, sch.namaKabupaten, sch.namaKecamatan);
+
+          const option = {
+            id: sch.npsn || term.trim(),
+            name: sch.nama,
+            npsn: sch.npsn,
+            provinsi: sch.namaProvinsi,
+            kabupaten: sch.namaKabupaten,
+            kecamatan: sch.namaKecamatan,
+            alamat_jalan: sch.alamatJalan
+          };
+          setApiSchools([option]);
+          setDistrictSchools([option]);
+          showToast("Sekolah ditemukan & data otomatis terisi!", "success");
+        } else {
+          showToast("Sekolah dengan NPSN tersebut tidak ditemukan", "error");
+        }
+        setIsLoadingSchools(false);
+      }, 500);
+      return;
+    }
+
+    searchTimeoutRef.current = setTimeout(() => {
+      fetchSchools(term);
+    }, 500);
+  };
+
+  const loadSchoolsForRegion = async (districtId: string) => {
+    if (jenjang !== "college" && !districtId) {
+      setApiSchools([]);
+      setDistrictSchools([]);
+      return;
+    }
+    setIsLoadingSchools(true);
+    try {
+      let forms: string[] = [];
+      if (jenjang === "elementary_school") {
+        forms = ["SD", "MI"];
+      } else if (jenjang === "middle_school") {
+        forms = ["SMP", "MTS"];
+      } else if (jenjang === "high_school") {
+        forms = ["SMA", "SMK", "MA"];
+      } else if (jenjang === "college") {
+        const query = `provinsi=${encodeURIComponent(eduProvName)}&kabupaten=${encodeURIComponent(eduRegName)}&limit=100`;
+        const res = await fetch(`/api/universitas?${query}`);
+        if (res.ok) {
+          const result = await res.json();
+          if (result.success && Array.isArray(result.data)) {
+            const options = result.data.map((univ: any) => ({
+              id: univ.id || String(Math.random()),
+              name: univ.nm_singkat ? `${univ.nama} (${univ.nm_singkat})` : univ.nama,
+              npsn: null,
+              provinsi: univ.provinsi,
+              kabupaten: univ.kabupaten,
+              kecamatan: univ.kecamatan,
+              alamat_jalan: univ.alamat_jalan,
+            }));
+            const uniqueOptions = options.filter(
+              (value: any, index: number, self: any[]) =>
+                self.findIndex((t: any) => t.name === value.name) === index
+            );
+            setDistrictSchools(uniqueOptions);
+            setApiSchools(uniqueOptions);
+          }
+        }
+        setIsLoadingSchools(false);
+        return;
+      } else {
+        setApiSchools([]);
+        setDistrictSchools([]);
+        setIsLoadingSchools(false);
+        return;
+      }
+
+      const rawRegencyId = districtId.substring(0, 4);
+      const regencyId = rawRegencyId === "3171" ? "3174" : // South Jakarta
+        rawRegencyId === "3172" ? "3175" : // East Jakarta
+          rawRegencyId === "3173" ? "3171" : // Central Jakarta
+            rawRegencyId === "3174" ? "3173" : // West Jakarta
+              rawRegencyId === "3175" ? "3172" : // North Jakarta
+                rawRegencyId;
+      let allSchools: any[] = [];
+      for (const form of forms) {
+        let url = `/api/sekolah?kode_wilayah=${regencyId}&bentuk_pendidikan=${form}&limit=100`;
+        if (eduDisName && eduDisName !== "Tidak Diisi") {
+          url += `&kecamatan=${encodeURIComponent(eduDisName)}`;
+        }
+        const res = await fetch(url);
+        if (res.ok) {
+          const result = await res.json();
+          if (result.success && Array.isArray(result.data)) {
+            allSchools = allSchools.concat(result.data);
+          }
+        }
+      }
+
+      const options = allSchools.map((sch: any) => ({
+        id: sch.npsn || String(sch.id || Math.random()),
+        name: sch.nama,
+        npsn: sch.npsn,
+        provinsi: sch.alamat?.nama_provinsi || sch.provinsi || "",
+        kabupaten: sch.alamat?.nama_kabupaten || sch.kabupaten || "",
+        kecamatan: sch.alamat?.nama_kecamatan || sch.kecamatan || "",
+        alamat_jalan: sch.alamat?.jalan || sch.alamat_jalan || "",
+      }));
+
+      const uniqueOptions = options.filter(
+        (value, index, self) =>
+          self.findIndex((t) => t.name === value.name) === index
+      );
+
+      setDistrictSchools(uniqueOptions);
+      setApiSchools(uniqueOptions);
+    } catch (err) {
+      console.error("Error loading schools for region:", err);
+      setDistrictSchools([]);
+      setApiSchools([]);
+    } finally {
+      setIsLoadingSchools(false);
+    }
+  };
+
+  useEffect(() => {
+    if (country === "indonesia" && jenjang && (jenjang === "college" || eduDisId)) {
+      loadSchoolsForRegion(eduDisId);
+    } else {
+      setDistrictSchools([]);
+      setApiSchools([]);
+    }
+  }, [eduDisId, eduRegId, jenjang, country, eduDisName, eduProvName, eduRegName]);
 
   // Pulihkan ID Provinsi
   useEffect(() => {
@@ -249,8 +624,8 @@ export default function ParticipantProfilePage() {
     if (!country.trim()) return showToast("Negara Asal tidak boleh kosong!", "error");
     if (!eduProvName.trim()) return showToast("Provinsi Instansi tidak boleh kosong!", "error");
     if (!eduRegName.trim()) return showToast("Kabupaten/Kota Instansi tidak boleh kosong!", "error");
-    if (!eduDisName.trim()) return showToast("Kecamatan Instansi tidak boleh kosong!", "error");
-    if (!instansi.trim()) return showToast("Nama Sekolah tidak boleh kosong!", "error");
+    if (jenjang !== "college" && !eduDisName.trim()) return showToast("Kecamatan Instansi tidak boleh kosong!", "error");
+    if (!instansi.trim()) return showToast(jenjang === "college" ? "Nama Perguruan Tinggi tidak boleh kosong!" : "Nama Sekolah tidak boleh kosong!", "error");
     setConfirmDialog({
       isOpen: true,
       title: "Simpan Perubahan Profil?",
@@ -272,10 +647,10 @@ export default function ParticipantProfilePage() {
         const fileName = `${user.id}-${Date.now()}.${fileExt}`;
         const { error: uploadError } = await supabase.storage.from("profiles").upload(`participants/${fileName}`, selectedFile);
         if (uploadError) throw uploadError;
-        
+
         finalProfileImage = fileName;
         if (currentImageName) await supabase.storage.from("profiles").remove([`participants/${currentImageName}`]);
-        
+
         setCurrentImageName(fileName);
         const { data } = supabase.storage.from("profiles").getPublicUrl(`participants/${fileName}`);
         setProfileImage(data.publicUrl);
@@ -289,8 +664,8 @@ export default function ParticipantProfilePage() {
 
       const { data: participant } = await supabase.from("participants").select("*").eq("profile_id", user.id).single();
       if (participant) {
-        await supabase.from("participants").update({ 
-          address: personalAddress, 
+        await supabase.from("participants").update({
+          address: personalAddress,
           birth_date: birthDate,
           country: country,
         }).eq("participant_id", participant.participant_id);
@@ -320,7 +695,7 @@ export default function ParticipantProfilePage() {
   return (
     <div className="min-h-screen bg-white">
       {/* --- BANNER HEADER --- */}
-      <BannerHeader 
+      <BannerHeader
         icon={<User className="h-6 w-6 text-white" />}
         title="Profil"
         subtitle="Kelola Profile dan Data diri anda"
@@ -346,7 +721,7 @@ export default function ParticipantProfilePage() {
           </div>
           <div className="flex-1">
             <label className="flex h-10 w-max px-4 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white hover:bg-blue-600 transition-colors">
-              <Camera size={24}/>
+              <Camera size={24} />
               {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profile Baru"}
               <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
             </label>
@@ -355,14 +730,14 @@ export default function ParticipantProfilePage() {
             </p>
           </div>
         </div>
-        
+
         <hr className="my-10 border-gray-300" />
 
         {/* INFORMASI PRIBADI */}
         <section>
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <Info size={20}/> Informasi Pribadi
+              <Info size={20} /> Informasi Pribadi
             </div>
             <p className="text-sm text-gray-600">Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan</p>
           </div>
@@ -392,7 +767,7 @@ export default function ParticipantProfilePage() {
         <section className="mt-12">
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <School size={20}/> Detail Pendidikan
+              <School size={20} /> Detail Pendidikan
             </div>
             <p className="text-sm text-gray-600">Data Pendidikan bisa diisi dengan pendidikan Anda</p>
           </div>
@@ -405,8 +780,10 @@ export default function ParticipantProfilePage() {
                   placeholder="Pilih Jenjang pendidikan..."
                   options={educationLevels}
                   value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
-                  onChange={(id, name) => setJenjang(id)}
+                  onChange={(id, name) => handleEducationLevelChange(id)}
                 />
+
+
                 <SearchableSelect
                   label="Provinsi"
                   placeholder="Cari Provinsi..."
@@ -417,6 +794,8 @@ export default function ParticipantProfilePage() {
                     setEduProvName(name);
                     setEduRegId("");
                     setEduRegName("");
+                    setEduDisId("");
+                    setEduDisName(jenjang === "college" ? "Tidak Diisi" : "");
                     setInstansi("");
                   }}
                 />
@@ -429,15 +808,17 @@ export default function ParticipantProfilePage() {
                   onChange={(id, name) => {
                     setEduRegId(id);
                     setEduRegName(name);
+                    setEduDisId("");
+                    setEduDisName(jenjang === "college" ? "Tidak Diisi" : "");
                     setInstansi("");
                   }}
                 />
                 <SearchableSelect
                   label="Kecamatan"
-                  placeholder="Cari Kecamatan..."
-                  options={eduDistricts}
-                  value={eduDisName}
-                  disabled={!eduRegName}
+                  placeholder={jenjang === "college" ? "Tidak Diisi" : "Cari Kecamatan..."}
+                  options={jenjang === "college" ? [{ id: "Tidak Diisi", name: "Tidak Diisi" }] : eduDistricts}
+                  value={jenjang === "college" ? (eduDisName || "Tidak Diisi") : eduDisName}
+                  disabled={jenjang === "college" || !eduRegName}
                   onChange={(id, name) => {
                     setEduDisId(id);
                     setEduDisName(name);
@@ -445,16 +826,29 @@ export default function ParticipantProfilePage() {
                   }}
                 />
                 <SearchableSelect
-                  label="Nama Sekolah"
-                  placeholder="Cari atau ketik nama sekolah/universitas..."
+                  label={jenjang === "college" ? "Nama Perguruan Tinggi" : "Nama Sekolah"}
+                  placeholder={jenjang === "college" ? "Cari atau ketik nama perguruan tinggi..." : "Cari atau ketik nama sekolah..."}
                   options={apiSchools}
                   value={instansi}
                   allowManual={true}
-                  disabled={!eduRegName}
-                  onChange={(id, name) => setInstansi(name)}
+                  disabled={jenjang === "college" ? !country : !eduDisName}
+                  isLoading={isLoadingSchools}
+                  onChange={(id, name) => {
+                    setInstansi(name);
+                    const selected = apiSchools.find(s => s.id === id);
+                    if (selected) {
+                      if (selected.alamat_jalan) setSchoolAddress(selected.alamat_jalan);
+                      resolveEmsifaIds(
+                        selected.provinsi || "",
+                        selected.kabupaten || "",
+                        selected.kecamatan || ""
+                      );
+                    }
+                  }}
+                  onSearchChange={handleSchoolSearch}
                 />
                 <div className="col-span-2">
-                  <Field label="Alamat Lengkap Sekolah" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="Masukkan alamat sekolah" />
+                  <Field label={jenjang === "college" ? "Alamat Lengkap Perguruan Tinggi" : "Alamat Lengkap Sekolah"} value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder={jenjang === "college" ? "Masukkan alamat perguruan tinggi" : "Masukkan alamat sekolah"} />
                 </div>
               </>
             ) : (
@@ -464,16 +858,16 @@ export default function ParticipantProfilePage() {
                   placeholder="Select education level..."
                   options={educationLevels}
                   value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
-                  onChange={(id, name) => setJenjang(id)}
+                  onChange={(id, name) => handleEducationLevelChange(id)}
                 />
                 <Field label="State/Province" value={eduProvName} onChange={setEduProvName} />
                 <Field label="City/Region" value={eduRegName} onChange={setEduRegName} />
                 <Field label="District/Sub-district" value={eduDisName} onChange={setEduDisName} />
                 <div className="col-span-2">
-                  <Field label="School Name" value={instansi} onChange={setInstansi} />
+                  <Field label={jenjang === "college" ? "College/University Name" : "School Name"} value={instansi} onChange={setInstansi} />
                 </div>
                 <div className="col-span-2">
-                  <Field label="School Address" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="School Address" />
+                  <Field label={jenjang === "college" ? "College/University Address" : "School Address"} value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder={jenjang === "college" ? "College/University Address" : "School Address"} />
                 </div>
               </>
             )}
@@ -484,7 +878,7 @@ export default function ParticipantProfilePage() {
         <section className="mt-12">
           <div className="mb-6">
             <div className="flex items-center gap-1 text-s font-bold">
-              <UserRound size={20}/> Informasi Penanggung Jawab (Opsional)
+              <UserRound size={20} /> Informasi Penanggung Jawab (Opsional)
             </div>
             <p className="text-sm text-gray-600">Bisa diisi dengan nama Guru Pembimbing atau Orang Tua</p>
           </div>
@@ -505,7 +899,7 @@ export default function ParticipantProfilePage() {
       </div>
 
       {/* CONFIRM POPUP */}
-      <ConfirmPopup 
+      <ConfirmPopup
         isOpen={confirmDialog.isOpen}
         title={confirmDialog.title}
         message={confirmDialog.message}
@@ -513,7 +907,7 @@ export default function ParticipantProfilePage() {
         onConfirm={confirmDialog.onConfirm}
       />
 
-       {/* TOAST NOTIFICATION */}
+      {/* TOAST NOTIFICATION */}
       <Toast show={toast.show} message={toast.message} type={toast.type as any} />
     </div>
   );
@@ -531,11 +925,10 @@ function Field({
   placeholder,
   as = "input", // default
 }: any) {
-  const baseClass = `w-full rounded border px-3 text-sm outline-none ${
-    disabled
+  const baseClass = `w-full rounded border px-3 text-sm outline-none ${disabled
       ? "border-gray-200 bg-gray-100 text-gray-400"
       : "border-gray-300 bg-white"
-  }`;
+    }`;
 
   return (
     <div>
@@ -588,6 +981,8 @@ function SearchableSelect({
   placeholder = "Pilih...",
   allowManual = false,
   disabled = false,
+  onSearchChange,
+  isLoading = false,
 }: {
   label: string;
   value: string;
@@ -596,6 +991,8 @@ function SearchableSelect({
   placeholder?: string;
   allowManual?: boolean;
   disabled?: boolean;
+  onSearchChange?: (term: string) => void;
+  isLoading?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -626,8 +1023,8 @@ function SearchableSelect({
   return (
     <div className="relative w-full" ref={dropdownRef}>
       <label className="mb-2 block text-sm font-semibold">{label}</label>
-      
-      <div 
+
+      <div
         className={`relative flex items-center h-10 w-full rounded border border-gray-300 px-3 text-sm overflow-hidden ${disabled ? "bg-gray-100 cursor-not-allowed" : "bg-white"}`}
       >
         <Search className="text-gray-400 mr-2 text-xl min-w-[16px]" />
@@ -636,12 +1033,15 @@ function SearchableSelect({
           disabled={disabled}
           value={isOpen ? searchTerm : value}
           onChange={(e) => {
-            setSearchTerm(e.target.value);
+            const val = e.target.value;
+            setSearchTerm(val);
             if (!isOpen) setIsOpen(true);
+            if (onSearchChange) onSearchChange(val);
           }}
           onFocus={() => {
             setSearchTerm(""); // Kosongkan pencarian saat fokus agar memunculkan semua list
             setIsOpen(true);
+            if (onSearchChange) onSearchChange("");
           }}
           placeholder={placeholder}
           className="w-full bg-transparent outline-none disabled:bg-gray-100 placeholder:text-gray-400"
@@ -651,7 +1051,12 @@ function SearchableSelect({
 
       {isOpen && !disabled && (
         <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded border border-gray-200 bg-white shadow-lg text-sm">
-          {filteredOptions.length > 0 ? (
+          {isLoading ? (
+            <li className="px-4 py-2 text-gray-500 flex items-center gap-2">
+              <span className="animate-spin rounded-full h-4 w-4 border-2 border-blue-500 border-t-transparent"></span>
+              Memuat data sekolah...
+            </li>
+          ) : filteredOptions.length > 0 ? (
             filteredOptions.map((opt) => (
               <li
                 key={opt.id}
