@@ -2,18 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
 import ConfirmPopup from '@/components/ui/ConfirmPopup';
 import PaymentModal from './PaymentModal';
-import { Trophy, AppWindow, FileUp, Headphones, X } from 'lucide-react';
+import { Trophy, Flag, FileUp, Headphones, ArrowLeft } from 'lucide-react';
 
 export default function SelectPackagePage() {
   const router = useRouter();
-  
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-  );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -40,7 +35,7 @@ export default function SelectPackagePage() {
           const formattedPackages = dbPackages.map((dbPkg) => {
             const features = [
               { text: `Maksimal ${dbPkg.max_competitions} Jenis Lomba`, icon: <Trophy size={20} strokeWidth={1.5} className="text-[#1E62FF]" /> },
-              { text: `Maksimal ${dbPkg.max_stages} Babak Lomba`, icon: <AppWindow size={20} strokeWidth={1.5} className="text-[#1E62FF]" /> },
+              { text: `Maksimal ${dbPkg.max_stages} Babak Lomba`, icon: <Flag size={20} strokeWidth={1.5} className="text-[#1E62FF]" /> },
             ];
 
             // Tentukan teks upload format sesuai string Enum di DB
@@ -69,19 +64,31 @@ export default function SelectPackagePage() {
         // 2. Ambil Jumlah Kuota Paket Milik User dari Tabel 'package_payments'
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-          const { data: payments, error: payError } = await supabase
-            .from('package_payments')
-            .select('package_id')
-            .eq('organizer_id', user.id);
+          // Ambil organizer_id milik user (profiles.id) yang sedang login
+          const { data: organizer, error: orgError } = await supabase
+            .from('organizers')
+            .select('organizer_id')
+            .eq('profile_id', user.id)
+            .single();
 
-          if (!payError && payments) {
-            const counts: Record<string, number> = {};
-            // Hitung dinamis sesuai ID paket yang ada (misal ID 3, 4, 5)
-            payments.forEach((row) => {
-              const strId = row.package_id.toString();
-              counts[strId] = (counts[strId] || 0) + 1;
-            });
-            setOwnedCount(counts);
+          if (organizer && !orgError) {
+            // Gunakan organizer_id untuk mencari payment yang sudah 'verified'
+            const { data: payments, error: payError } = await supabase
+              .from('package_payments')
+              .select('package_id')
+              .eq('organizer_id', organizer.organizer_id)
+              .eq('status', 'verified'); // Filter status
+
+            if (!payError && payments) {
+              const counts: Record<string, number> = {};
+              payments.forEach((row) => {
+                const strId = row.package_id.toString();
+                counts[strId] = (counts[strId] || 0) + 1;
+              });
+              setOwnedCount(counts);
+            }
+          } else {
+             console.error("Organizer tidak ditemukan atau error:", orgError);
           }
         }
       } catch (error) {
@@ -114,120 +121,126 @@ export default function SelectPackagePage() {
   }
 
   return (
-    <div className="w-full py-10 px-6 flex justify-center items-start min-h-[calc(100vh-100px)]">
-      <div className="w-full max-w-[1280px] bg-white rounded-[24px] shadow-sm border border-gray-200 relative p-10 md:p-12 lg:p-14">
-        
-        <button 
-          onClick={() => router.back()} 
-          className="absolute top-8 right-8 text-gray-400 hover:text-gray-800 transition-colors"
-        >
-          <X size={28} strokeWidth={2} />
+    <div className="min-h-screen bg-white">
+      <div className=" mx-auto px-4 sm:px-6 lg:px-8">
+        <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-500 hover:text-[#1E62FF] transition-colors cursor-pointer mb-8 w-fit group">
+          <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
+          <span className="font-sans text-sm font-semibold">Kembali</span>
         </button>
 
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 pr-12">
-          <div>
-            <h1 className="text-[32px] font-bold text-gray-900 mb-2">Pilihan Paket</h1>
-            <p className="text-[16px] text-gray-500">Pilih/beli paket untuk membuat event baru</p>
+        <div className="w-full rounded-[2rem] border border-gray-100 bg-white relative p-6 lg:p-10 shadow-sm">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 border-b border-gray-50 pb-8">
+            <div>
+              <h1 className="text-3xl lg:text-4xl font-extrabold text-gray-900 mb-3 tracking-tight">Pilihan Paket</h1>
+              <p className="text-base text-gray-500">Pilih atau beli paket untuk mulai membuat event baru</p>
+            </div>
+            
+            {/* Lencana Kuota (UI Diperbarui) */}
+            <div className="flex gap-3 mt-6 md:mt-0 overflow-x-auto pb-2 md:pb-0 w-full md:w-auto">
+              {packagesList.map((pkg) => (
+                <div key={`badge-${pkg.id}`} className="bg-blue-50 border border-blue-100/50 rounded-2xl px-5 py-3 flex flex-col items-center justify-center min-w-[110px] transition-all hover:bg-blue-50">
+                  <span className="text-[11px] text-primary font-bold mb-1 uppercase tracking-wider">{pkg.name}</span>
+                  <span className="text-3xl font-black text-primary leading-none">
+                    {ownedCount[pkg.id] || 0}
+                  </span>
+                  <span className="text-[10px] text-blue-400 mt-1 font-medium">Tersedia</span>
+                </div>
+              ))}
+            </div>
           </div>
-          
-          {/* Lencana Kuota Sekarang Dirender Otomatis Sesuai Jumlah Paket di DB */}
-          <div className="flex gap-4 mt-6 md:mt-0 overflow-x-auto pb-2 md:pb-0">
-            {packagesList.map((pkg) => (
-              <div key={`badge-${pkg.id}`} className="border border-blue-200 rounded-lg px-6 py-2.5 flex flex-col items-center justify-center min-w-[95px]">
-                <span className="text-[12px] text-[#1E62FF] font-semibold mb-1 tracking-wide">{pkg.name}</span>
-                <span className="text-3xl font-bold text-[#1E62FF] leading-none">
-                  {ownedCount[pkg.id] || 0}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10 items-stretch">
-          
-          {packagesList.map((pkg) => {
-            const hasQuota = (ownedCount[pkg.id] || 0) > 0;
-            const isIdeal = pkg.isIdeal;
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+            {packagesList.map((pkg) => {
+              const hasQuota = (ownedCount[pkg.id] || 0) > 0;
+              const isIdeal = pkg.isIdeal;
 
-            return (
-              <div 
-                key={pkg.id} 
-                className={`bg-white rounded-[20px] p-8 lg:p-10 flex flex-col relative transition-all border ${
-                  isIdeal ? 'border-[#1E62FF] ring-1 ring-[#1E62FF] shadow-lg shadow-blue-50' : 'border-gray-200'
-                }`}
-              >
-                {isIdeal && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#1E62FF] text-white text-[11px] font-bold px-5 py-1.5 rounded-full uppercase tracking-widest z-10">
-                    Pilihan Ideal
+              return (
+                <div 
+                  key={pkg.id} 
+                  className={`group relative bg-white rounded-3xl p-8 lg:p-10 flex flex-col border transition-all duration-300 ease-out ${
+                    isIdeal 
+                      ? 'border-blue-200 bg-gradient-to-b from-blue-50/30 to-white shadow-md shadow-blue-100/50 hover:shadow-xl hover:shadow-blue-200/60 hover:-translate-y-2' 
+                      : 'border-gray-100 hover:border-blue-100 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-2'
+                  }`}
+                >
+                  {isIdeal && (
+                    <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-[#1E62FF] text-white text-[12px] font-bold px-6 py-1.5 rounded-full uppercase tracking-widest z-10 shadow-lg shadow-blue-500/30">
+                      Pilihan Ideal
+                    </div>
+                  )}
+
+                  <h3 className={`text-2xl font-bold mb-2 ${isIdeal ? 'text-[#1E62FF]' : 'text-gray-800'}`}>
+                    {pkg.name}
+                  </h3>
+                  <p className="text-sm text-gray-500 mb-8 h-10 leading-relaxed">{pkg.desc}</p>
+                  
+                  <div className="mb-10">
+                    <span className="text-sm font-semibold text-gray-400">Mulai dari</span>
+                    <p className="text-[38px] lg:text-[42px] font-extrabold text-gray-900 tracking-tight mt-1">
+                      <span className="text-2xl text-gray-400 font-medium mr-1">Rp</span>
+                      {pkg.price.toLocaleString('id-ID')}
+                    </p>
                   </div>
-                )}
 
-                <h3 className={`text-[24px] font-medium mb-2 ${isIdeal ? 'text-[#1E62FF]' : 'text-gray-800'}`}>
-                  {pkg.name}
-                </h3>
-                <p className="text-[14px] text-gray-400 mb-8 h-10">{pkg.desc}</p>
-                
-                <p className="text-[40px] lg:text-[46px] font-normal text-[#1E62FF] mb-12 tracking-tight">
-                  Rp {pkg.price.toLocaleString('id-ID')}
-                </p>
+                  <ul className="space-y-5 mb-10 flex-1">
+                    {pkg.features.map((feat: any, idx: number) => (
+                      <li key={idx} className="flex items-start gap-4 text-[15px] text-gray-600">
+                        <div className="shrink-0 mt-0.5 bg-blue-100 p-1.5 rounded-lg group-hover:scale-110 transition-transform duration-300">
+                          {feat.icon}
+                        </div>
+                        <span className="leading-relaxed font-medium">{feat.text}</span>
+                      </li>
+                    ))}
+                  </ul>
 
-                <ul className="space-y-6 mb-12 flex-1">
-                  {pkg.features.map((feat: any, idx: number) => (
-                    <li key={idx} className="flex items-start gap-4 text-[15px] text-gray-600">
-                      <div className="shrink-0 mt-0.5">{feat.icon}</div>
-                      <span className="leading-relaxed">{feat.text}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-auto">
-                  {hasQuota ? (
-                    <div className="grid grid-cols-2 gap-4">
-                      <button 
-                        onClick={handleUsePackage} 
-                        className="bg-[#1E62FF] text-white rounded-xl py-3.5 text-[15px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
-                      >
-                        Gunakan
-                      </button>
+                  <div className="mt-auto pt-6 border-t border-gray-50">
+                    {hasQuota ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        <button 
+                          onClick={handleUsePackage} 
+                          className="bg-gradient-to-r from-[#1E62FF] to-blue-700 text-white rounded-xl py-3.5 text-[14px] font-bold hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 active:scale-95"
+                        >
+                          Gunakan
+                        </button>
+                        <button 
+                          onClick={() => handleOpenPayment(pkg)} 
+                          className="bg-white text-[#1E62FF] border border-[#1E62FF] rounded-xl py-3.5 text-[14px] font-bold hover:bg-blue-50 transition-colors active:scale-95"
+                        >
+                          Beli Lagi
+                        </button>
+                      </div>
+                    ) : (
                       <button 
                         onClick={() => handleOpenPayment(pkg)} 
-                        className="bg-white text-[#1E62FF] border border-[#1E62FF] rounded-xl py-3.5 text-[15px] font-bold hover:bg-blue-50 transition-colors"
+                        className="w-full bg-gray-900 text-white rounded-xl py-4 text-[15px] font-bold hover:bg-[#1E62FF] hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 active:scale-95"
                       >
-                        Beli Lagi
+                        Beli Paket
                       </button>
-                    </div>
-                  ) : (
-                    <button 
-                      onClick={() => handleOpenPayment(pkg)} 
-                      className="w-full bg-[#1E62FF] text-white rounded-xl py-3.5 text-[15px] font-bold hover:bg-blue-700 transition-colors shadow-sm"
-                    >
-                      Beli
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      <PaymentModal 
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        packageData={selectedPackage}
-        onUploadSuccess={handlePaymentUploaded}
-      />
-
-      {isConfirmOpen && (
-        <ConfirmPopup
-          isOpen={isConfirmOpen}
-          title="Konfirmasi Pengiriman"
-          message="Apakah Anda yakin ingin melanjutkan proses transaksi ini?"
-          onConfirm={() => setIsConfirmOpen(false)}
-          onCancel={() => setIsConfirmOpen(false)}
+        <PaymentModal 
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          packageData={selectedPackage}
+          onUploadSuccess={handlePaymentUploaded}
         />
-      )}
+
+        {isConfirmOpen && (
+          <ConfirmPopup
+            isOpen={isConfirmOpen}
+            title="Konfirmasi Pengiriman"
+            message="Apakah Anda yakin ingin melanjutkan proses transaksi ini?"
+            onConfirm={() => setIsConfirmOpen(false)}
+            onCancel={() => setIsConfirmOpen(false)}
+          />
+        )}
+      </div>
     </div>
   );
 }

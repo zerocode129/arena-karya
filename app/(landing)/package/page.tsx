@@ -1,145 +1,167 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-
-export const metadata: Metadata = {
-  title: "Pilihan Paket | Arena Karya",
-  description: "Pilih paket Arena Karya yang sesuai skala event Anda",
-};
-
-// Interface untuk Ikon
-interface IconProps {
-  className?: string;
-  style?: React.CSSProperties;
-}
-
-// Komponen Ikon SVG (Garis Tebal / Solid Outline)
-const IconTrophy = ({ className, style }: IconProps) => (
-  <svg className={className} style={style} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
-    <path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
-    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
-    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
-  </svg>
-);
-
-const IconSettings = ({ className, style }: IconProps) => (
-  <svg className={className} style={style} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
-    <circle cx="12" cy="12" r="3"/>
-  </svg>
-);
-
-const IconFile = ({ className, style }: IconProps) => (
-  <svg className={className} style={style} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
-    <polyline points="14 2 14 8 20 8"/>
-  </svg>
-);
-
-const IconUser = ({ className, style }: IconProps) => (
-  <svg className={className} style={style} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-    <circle cx="12" cy="7" r="4"/>
-  </svg>
-);
+import { Trophy, Flag, FileUp, Headphones } from "lucide-react";
 
 const iconMap = {
-  trophy: IconTrophy,
-  settings: IconSettings,
-  file: IconFile,
-  user: IconUser,
+  trophy: Trophy,
+  settings: Flag,
+  file: FileUp,
+  user: Headphones,
 };
 
-// --- FUNGSI FORMAT RUPIAH ---
-const formatRupiah = (angka: number) => {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    minimumFractionDigits: 0,
-  }).format(angka);
+const formatAngka = (angka: number) => {
+  return new Intl.NumberFormat("id-ID").format(angka);
 };
 
-export default async function PackagePage() {
-  // Ambil data dari Supabase
-  const { data: dbPackages, error } = await supabase
-    .from("packages")
-    .select("*")
-    .order("price", { ascending: true });
+export default function PackagePage() {
+  const router = useRouter();
+  const [packages, setPackages] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  if (error) {
-    console.error("Error fetching packages:", error);
-    return <div className="text-center mt-20">Gagal memuat data paket.</div>;
+  useEffect(() => {
+    const fetchPackages = async () => {
+      const { data: dbPackages, error } = await supabase
+        .from("packages")
+        .select("*")
+        .order("price", { ascending: true });
+
+      if (error) {
+        console.error("Error fetching packages:", error);
+        setLoading(false);
+        return;
+      }
+
+      const transformed = dbPackages.map((pkg) => {
+        let uploadText = "Format Unggahan Bebas";
+        if (pkg.upload_format === "doc_img") uploadText = "Unggahan Dokumen & Gambar";
+        else if (pkg.upload_format === "doc_img_vid") uploadText = "Unggahan Dokumen, Gambar & Tautan Video";
+
+        const benefits = [
+          { icon: "trophy", text: `Maksimal ${pkg.max_competitions} Jenis Lomba` },
+          { icon: "settings", text: pkg.max_stages ? `Maksimal ${pkg.max_stages} Tahapan Lomba` : "Kustomisasi Tahapan Bebas" },
+          { icon: "file", text: uploadText },
+        ];
+
+        if (pkg.package_name.toLowerCase() === "mahakarya") {
+          benefits.push({ icon: "user", text: "Prioritas Dukungan Teknis" });
+        }
+
+        return {
+          name: pkg.package_name,
+          description: pkg.description || `Pilihan paket ${pkg.package_name}`,
+          price: pkg.price,
+          benefits,
+          isIdeal: pkg.package_name.toLowerCase() === "karya"
+        };
+      });
+
+      setPackages(transformed);
+      setLoading(false);
+    };
+
+    fetchPackages();
+  }, []);
+
+  const handleBuyPackage = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      const role = session?.user?.user_metadata?.role || "";
+      
+      if (role === "organizer") {
+        router.push("/organizer/event/create/package");
+      } else {
+        router.push("/login");
+      }
+    } catch (err) {
+      console.error("Gagal memeriksa sesi auth:", err);
+      router.push("/login");
+    }
+  };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500">Memuat data paket...</div>;
   }
 
-  // Transformasi data Supabase ke format UI
-  const packages = dbPackages.map((pkg) => {
-    let uploadText = "Format Unggahan Bebas";
-    if (pkg.upload_format === "doc_img") uploadText = "Unggahan Dokumen & Gambar";
-    else if (pkg.upload_format === "doc_img_vid") uploadText = "Unggahan Dokumen, Gambar & Tautan Video";
-
-    const benefits = [
-      { icon: "trophy", text: `Maksimal ${pkg.max_competitions} Jenis Lomba` },
-      { icon: "settings", text: pkg.max_stages ? `Maksimal ${pkg.max_stages} Tahapan Lomba` : "Kustomisasi Tahapan Bebas" },
-      { icon: "file", text: uploadText },
-    ];
-
-    if (pkg.package_name.toLowerCase() === "mahakarya") {
-      benefits.push({ icon: "user", text: "Prioritas Dukungan Teknis" });
-    }
-
-    return {
-      name: pkg.package_name,
-      description: pkg.description,
-      price: formatRupiah(pkg.price),
-      benefits,
-    };
-  });
+  if (packages.length === 0) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500">Gagal memuat data paket.</div>;
+  }
 
   return (
-    <div className="min-h-screen font-inter">
-      {/* Hero Section */}
-      <section className="text-center px-6 pt-20 pb-12">
-        <h1 className="font-bold font-plex text-[#2A2A2A]" style={{ fontSize: "clamp(32px, 5vw, 60px)", lineHeight: 1.1, margin: 0 }}>
+    <div className="min-h-screen bg-[#F8FAFC] pb-20">
+      <section className="text-center px-6 pt-24 pb-16">
+        <h1 className="text-4xl md:text-5xl lg:text-[56px] font-extrabold text-gray-900 mb-6 tracking-tight leading-tight">
           Pilihan Paket
         </h1>
-        <p className="font-medium font-inter text-[#2A2A2A]" style={{ fontSize: "clamp(18px, 3vw, 32px)", marginTop: "16px", lineHeight: 1.3 }}>
-          Pilih Paket Arena Karya yang Sesuai Skala<br className="hidden md:block" />Event Anda
+        <p className="text-lg md:text-xl text-gray-500 max-w-2xl mx-auto leading-relaxed">
+          Pilih Paket Arena Karya yang Sesuai Skala <br className="hidden md:block" /> Event Anda
         </p>
       </section>
 
-      {/* Cards Section */}
-      <section className="flex justify-center items-stretch flex-wrap gap-8 px-6 pb-24 max-w-7xl mx-auto">
-        {packages.map((pkg) => (
-          <div key={pkg.name} className="group flex flex-col rounded-[24px] w-full md:w-[320px] transition-all duration-300 shadow-lg hover:shadow-2xl hover:scale-105 bg-[#FFFFFF] hover:bg-[#1A73E8]" style={{ padding: "40px 32px" }}>
-            <h2 className="text-center font-bold font-plex transition-colors duration-300 text-[#2A2A2A] group-hover:text-white" style={{ fontSize: "36px", margin: 0 }}>
-              {pkg.name}
-            </h2>
-            <p className="text-center font-medium font-inter transition-colors duration-300 text-[#777777] group-hover:text-white" style={{ fontSize: "16px", marginTop: "12px", minHeight: "48px" }}>
-              {pkg.description}
-            </p>
-            <p className="font-bold font-inter text-center transition-colors duration-300 text-[#1A73E8] group-hover:text-white" style={{ fontSize: "40px", margin: "32px 0", lineHeight: 1 }}>
-              {pkg.price}
-            </p>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-stretch justify-center">
+          {packages.map((pkg) => (
+            <div 
+              key={pkg.name} 
+              className={`group relative bg-white rounded-3xl p-8 lg:p-10 flex flex-col border transition-all duration-300 ease-out ${
+                pkg.isIdeal 
+                  ? 'border-blue-200 bg-gradient-to-b from-blue-50/30 to-white shadow-md shadow-blue-100/50 hover:shadow-xl hover:shadow-blue-200/60 hover:-translate-y-2 lg:scale-105 z-10' 
+                  : 'border-gray-100 hover:border-blue-100 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-2'
+              }`}
+            >
+              {pkg.isIdeal && (
+                <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-[#1E62FF] text-white text-[12px] font-bold px-6 py-1.5 rounded-full uppercase tracking-widest z-10 shadow-lg shadow-blue-500/30">
+                  Pilihan Ideal
+                </div>
+              )}
 
-            <ul className="flex-1 flex flex-col space-y-5" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              {pkg.benefits.map((benefit, i) => {
-                const Icon = iconMap[benefit.icon as keyof typeof iconMap];
-                return (
-                  <li key={i} className="flex items-center gap-3 font-semibold font-inter transition-colors duration-300 text-[#2A2A2A] group-hover:text-white" style={{ fontSize: "15px" }}>
-                    <Icon className="flex-shrink-0 transition-colors duration-300 text-[#000000] group-hover:text-white" />
-                    <span>{benefit.text}</span>
-                  </li>
-                );
-              })}
-            </ul>
+              <h2 className={`text-2xl font-bold mb-2 text-center ${pkg.isIdeal ? 'text-[#1E62FF]' : 'text-gray-800'}`}>
+                {pkg.name}
+              </h2>
+              <p className="text-sm text-gray-500 mb-8 h-12 leading-relaxed text-center">
+                {pkg.description}
+              </p>
+              
+              <div className="mb-10 text-center">
+                <span className="text-sm font-semibold text-gray-400">Mulai dari</span>
+                <p className="text-[38px] lg:text-[42px] font-extrabold text-gray-900 tracking-tight mt-1 flex items-start justify-center">
+                  <span className="text-2xl text-gray-400 font-medium mr-1 mt-1.5">Rp</span>
+                  {formatAngka(pkg.price)}
+                </p>
+              </div>
 
-            <div className="mt-10 flex justify-center">
-              <button className="transition-all duration-300 active:scale-95 shadow-md bg-[#1A73E8] group-hover:bg-[#E7A900] text-white" style={{ width: "100%", height: "54px", borderRadius: "100px", border: "none", fontFamily: "var(--font-plex)", fontWeight: 700, fontSize: "18px", cursor: "pointer" }}>
-                Beli
-              </button>
+              <ul className="space-y-5 mb-12 flex-1">
+                {pkg.benefits.map((benefit: any, i: number) => {
+                  const Icon = iconMap[benefit.icon as keyof typeof iconMap];
+                  return (
+                    <li key={i} className="flex items-start gap-4 text-[15px] text-gray-600">
+                      <div className="shrink-0 mt-0.5 bg-blue-100 p-1.5 rounded-lg group-hover:scale-110 transition-transform duration-300 text-primary">
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="leading-relaxed font-medium">{benefit.text}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="mt-auto">
+                <button 
+                  onClick={handleBuyPackage}
+                  className={`w-full rounded-xl py-4 text-[15px] font-bold transition-all duration-300 active:scale-95 ${
+                    pkg.isIdeal 
+                      ? 'bg-gradient-to-r from-[#1E62FF] to-blue-600 text-white shadow-md hover:shadow-lg hover:shadow-blue-500/30' 
+                      : 'bg-gray-900 text-white hover:bg-[#1E62FF] hover:shadow-lg hover:shadow-blue-500/30'
+                  }`}
+                >
+                  Beli Paket
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
     </div>
   );
