@@ -63,16 +63,26 @@ export default function OrganizerEventPage() {
           return;
         }
 
-        // Ambil SELURUH events penyelenggara
+        // Ambil data events milik penyelenggara terpilih
         const { data: events, error: eventError } = await supabase
           .from("events")
-          .select("*, package_payments(packages(package_name))")
+          .select(`
+            *,
+            package_payments(packages(package_name)),
+            competitions(competition_id, status)
+          `)
           .eq("organizer_id", organizer.organizer_id)
+          .eq("competitions.status", "active")
           .order("created_at", { ascending: false });
 
         if (eventError) throw eventError;
 
-        const safeEvents = events || [];
+        // Map datanya untuk menghitung jumlah item di dalam array competitions
+        const safeEvents = (events || []).map((event: any) => ({
+          ...event,
+          competition_count: event.competitions?.length || 0
+        }));
+
         setAllEvents(safeEvents);
 
         // Hitung Statistik (Sesuai desain baru)
@@ -161,40 +171,40 @@ export default function OrganizerEventPage() {
           customFilters={
             <>
               {/* Filter Paket Dropdown */}
-                <FilterDropdown
-                  icon={<Filter className="h-4 w-4 text-gray-400" />}
-                  value={packageFilter}
-                  onChange={setPackageFilter}
-                  options={[
-                    { label: "Semua Paket", value: "all" },
-                    { label: "Mahakarya", value: "MAHAKARYA" },
-                    { label: "Karya", value: "KARYA" },
-                    { label: "Karsa", value: "KARSA" },
-                  ]}
-                />
+              <FilterDropdown
+                icon={<Filter className="h-4 w-4 text-gray-400" />}
+                value={packageFilter}
+                onChange={setPackageFilter}
+                options={[
+                  { label: "Semua Paket", value: "all" },
+                  { label: "Mahakarya", value: "MAHAKARYA" },
+                  { label: "Karya", value: "KARYA" },
+                  { label: "Karsa", value: "KARSA" },
+                ]}
+              />
 
               {/* Filter Status Dropdown */}
-                <FilterDropdown
-                  icon={<Filter className="h-4 w-4 text-gray-400" />}
-                  value={statusFilter}
-                  onChange={setStatusFilter}
-                  options={[
-                    { label: "Semua Event", value: "all" },
-                    { label: "Aktif", value: "active" },
-                    { label: "Draft", value: "draft" },
-                    { label: "Berakhir", value: "end" },
-                  ]}
-                />
+              <FilterDropdown
+                icon={<Filter className="h-4 w-4 text-gray-400" />}
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { label: "Semua Event", value: "all" },
+                  { label: "Aktif", value: "active" },
+                  { label: "Draft", value: "draft" },
+                  { label: "Berakhir", value: "end" },
+                ]}
+              />
 
               {/* Dropdown Filter Urutan */}
-                <FilterDropdown
-                  value={sortOrder}
-                  onChange={setSortOrder}
-                  options={[
-                    { label: 'Terbaru', value: 'Terbaru' },
-                    { label: 'Terlama', value: 'Terlama' }
-                  ]}
-                />
+              <FilterDropdown
+                value={sortOrder}
+                onChange={setSortOrder}
+                options={[
+                  { label: 'Terbaru', value: 'Terbaru' },
+                  { label: 'Terlama', value: 'Terlama' }
+                ]}
+              />
             </>
           }
         />

@@ -65,13 +65,25 @@ export default function OrganizerHomePage() {
         const currentOrganizerId = organizer.organizer_id;
 
         // Ambil data events milik penyelenggara terpilih
-        const { data: events } = await supabase
+        const { data: events, error: eventError } = await supabase
           .from("events")
-          .select("*, package_payments(packages(package_name))")
-          .eq("organizer_id", currentOrganizerId)
+          .select(`
+            *,
+            package_payments(packages(package_name)),
+            competitions(competition_id, status)
+          `)
+          .eq("organizer_id", organizer.organizer_id)
+          .eq("competitions.status", "active")
           .order("created_at", { ascending: false });
 
-        const safeEvents = events || [];
+        if (eventError) throw eventError;
+
+        // Map datanya untuk menghitung jumlah item di dalam array competitions
+        const safeEvents = (events || []).map((event: any) => ({
+          ...event,
+          competition_count: event.competitions?.length || 0
+        }));
+
         const totalEvent = safeEvents.length;
         const activeEvent = safeEvents.filter((e) => e.status === "active").length;
         const draftEvent = safeEvents.filter((e) => e.status === "draft").length;
