@@ -46,7 +46,7 @@ export default function ProfilePopup({ username, email, avatarUrl, profilePath }
       {/* Trigger: Foto Profil */}
         <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="relative w-12 h-12 rounded-full overflow-hidden border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary"
+        className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-transparent hover:border-primary transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
         >
         <Image
             src={avatarUrl}

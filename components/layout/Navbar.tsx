@@ -109,7 +109,7 @@ export default function Navbar() {
           {sessionUser ? (
             // JIKA SUDAH LOGIN
             <Link href={`/${userRole}/home`}>
-              <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-transparent hover:border-[#1A73E8] transition-all shadow-sm flex items-center justify-center bg-gray-200">
+              <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-transparent hover:border-primary transition-all shadow-sm flex items-center justify-center bg-gray-200">
                 <img 
                   src={profileImage || "/images/default-avatar.png"} 
                   alt="Profile" 

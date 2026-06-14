@@ -40,7 +40,7 @@ export default function DashboardBannerHeader({
           {icon}
           <h1 className="text-2xl font-bold text-white tracking-wide">{title}</h1>
         </div>
-        <p className="text-white/80 text-sm ml-9">{subtitle}</p>
+        <p className="text-white/80 text-s ml-9">{subtitle}</p>
       </div>
 
       {/* LAYER PENCARIAN & FILTER */}
