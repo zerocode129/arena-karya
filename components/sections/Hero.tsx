@@ -11,6 +11,7 @@ export default function Hero() {
           src="/images/alea_ecta_est.png"
           alt="bg"
           fill
+          sizes="100vw"
           className={styles.bgImg}
         />
       </div>

@@ -71,6 +71,7 @@ export default function Roles() {
               alt="Decor Right" 
               width={160} 
               height={160} 
+              style={{ width: "auto", height: "auto" }}
             />
           </div>
         </div>

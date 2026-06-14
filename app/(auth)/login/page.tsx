@@ -109,6 +109,7 @@ export default function LoginPage() {
           src="/images/alea_ecta_est.png"
           alt="Background"
           fill
+          sizes="50vw"
           className="object-cover"
           priority
         />
