@@ -14,13 +14,15 @@ import {
   Search, 
   User, 
   UserRound, 
-  X 
+  X,
+  Loader2,
+  Pencil,
+  XCircle
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Toast from "@/components/ui/Toast";
 import BannerHeader from '@/components/ui/DashboardBannerHeader';
-import FilterDropdown from '@/components/ui/FilterDropdown';
 
 // Interface untuk Emsifa API
 interface Region {
@@ -51,6 +53,12 @@ export default function ParticipantProfilePage() {
     message: "",
     onConfirm: () => {}
   });
+
+  /* ========================================
+     STATE MODE
+  ======================================== */
+  const [isEditing, setIsEditing] = useState(false);
+
   /* ========================================
      PROFILE (INFORMASI PRIBADI)
   ======================================== */
@@ -65,6 +73,7 @@ export default function ParticipantProfilePage() {
   const [birthDate, setBirthDate] = useState("");
   const [country, setCountry] = useState("indonesia");
   const [personalAddress, setPersonalAddress] = useState("");
+  
   /* ========================================
      EDUCATION (DETAIL PENDIDIKAN)
   ======================================== */
@@ -102,22 +111,22 @@ export default function ParticipantProfilePage() {
       ];
       
   const countries = [{ id: "indonesia", name: "Indonesia" }, { id: "overseas", name: "Luar Negeri" }];
+  
   /* ========================================
      STATE API WILAYAH (GLOBAL)
   ======================================== */
   const [apiProvinces, setApiProvinces] = useState<Region[]>([]);
+  
   /* ========================================
      FETCH DATA WILAYAH
   ======================================== */
   useEffect(() => {
-    // Fetch Provinsi
     fetch("https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json")
       .then((res) => res.json())
       .then((data) => setApiProvinces(data))
       .catch((err) => console.error("Gagal load provinsi:", err));
   }, []);
 
-  // Fetch Kabupaten Pendidikan
   useEffect(() => {
     if (!eduProvId) {
       setEduRegencies([]);
@@ -128,7 +137,6 @@ export default function ParticipantProfilePage() {
       .then((data) => setEduRegencies(data));
   }, [eduProvId]);
 
-  // Fetch Kecamatan Pendidikan
   useEffect(() => {
     if (!eduRegId) {
       setEduDistricts([]);
@@ -139,7 +147,6 @@ export default function ParticipantProfilePage() {
       .then((data) => setEduDistricts(data));
   }, [eduRegId]);
 
-  // Fetch Sekolah (DUMMY sementara lewat Reg ID)
   useEffect(() => {
     if (!eduRegId) {
       setApiSchools([]);
@@ -148,7 +155,6 @@ export default function ParticipantProfilePage() {
     setApiSchools([]); 
   }, [eduRegId, jenjang]);
 
-  // Pulihkan ID Provinsi
   useEffect(() => {
     if (apiProvinces.length > 0 && eduProvName && !eduProvId) {
       const prov = apiProvinces.find((p) => p.name === eduProvName);
@@ -156,7 +162,6 @@ export default function ParticipantProfilePage() {
     }
   }, [apiProvinces, eduProvName, eduProvId]);
 
-  // Pulihkan ID Kabupaten
   useEffect(() => {
     if (eduRegencies.length > 0 && eduRegName && !eduRegId) {
       const reg = eduRegencies.find((r) => r.name === eduRegName);
@@ -164,13 +169,13 @@ export default function ParticipantProfilePage() {
     }
   }, [eduRegencies, eduRegName, eduRegId]);
 
-  // Pulihkan ID Kecamatan
   useEffect(() => {
     if (eduDistricts.length > 0 && eduDisName && !eduDisId) {
       const dis = eduDistricts.find((d) => d.name === eduDisName);
       if (dis) setEduDisId(dis.id);
     }
   }, [eduDistricts, eduDisName, eduDisId]);
+  
   /* ========================================
      FETCH PROFILE
   ======================================== */
@@ -228,8 +233,9 @@ export default function ParticipantProfilePage() {
     setToast({ show: true, message, type });
     setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 3000);
   }
+  
   /* ========================================
-     SAVE PROFILE
+     SAVE & DISCARD
   ======================================== */
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -254,7 +260,7 @@ export default function ParticipantProfilePage() {
     setConfirmDialog({
       isOpen: true,
       title: "Simpan Perubahan Profil?",
-      message: "Apakah anda yakin ingin mengubah Profile anda?\n\nProfile yang telah diedit dapat diubah kembali nanti jika terdapat kesalahan input data.",
+      message: "Apakah anda yakin ingin mengubah Profile anda?",
       onConfirm: handleConfirm
     });
   };
@@ -309,7 +315,10 @@ export default function ParticipantProfilePage() {
 
       setPreviewImage(null);
       setSelectedFile(null);
+      setIsEditing(false); // Selesai edit, kembali ke View Mode
       showToast("Profil berhasil diupdate!", "success");
+      
+      fetchProfile();
     } catch (error: any) {
       showToast(error.message || "Terjadi kesalahan!", "error");
     } finally {
@@ -317,191 +326,318 @@ export default function ParticipantProfilePage() {
     }
   };
 
+  const handleDiscardChanges = () => {
+    setPreviewImage(null);
+    setSelectedFile(null);
+    setIsEditing(false);
+    fetchProfile(); // Reset data
+  };
+
+  // Helper untuk View Mode
+  const countryName = countries.find(r => r.id === country)?.name || country;
+  const educationLevelName = educationLevels.find(lvl => lvl.id === jenjang)?.name || jenjang;
+
   return (
     <div className="min-h-screen bg-white">
       {/* --- BANNER HEADER --- */}
       <BannerHeader 
         icon={<User className="h-6 w-6 text-white" />}
-        title="Profil"
-        subtitle="Kelola Profile dan Data diri anda"
+        title={isEditing ? "Edit Profile" : "Profile"}
+        subtitle={isEditing ? "Edit Profile dan Data Diri anda" : "Kelola Profile dan Data diri anda"}
         showSearchFilter={false}
       />
 
       {/* CARD */}
-      <div className="rounded-md border border-gray-200 bg-white px-16 py-10 shadow-sm">
-        {/* FOTO */}
-        <div className="flex items-center gap-16">
-          <div className="relative">
-            <div className="h-24 w-24 overflow-hidden rounded-full bg-gray-300">
-              <img src={previewImage || profileImage || "/images/default-avatar.png"} alt="Profile" className="h-full w-full object-cover" />
-            </div>
-            {previewImage && (
-              <button
-                onClick={() => { setPreviewImage(null); setSelectedFile(null); }}
-                className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 text-white hover:bg-red-600 transition-colors"
-              >
-                <X className="text-s" />
-              </button>
-            )}
-          </div>
-          <div className="flex-1">
-            <label className="flex h-10 w-max px-4 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white hover:bg-blue-600 transition-colors">
-              <Camera size={24}/>
-              {previewImage ? "Ganti Foto Preview" : "Unggah Foto Profile Baru"}
-              <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
-            </label>
-            <p className="mt-2 text-sm text-gray-600">
-              Disarankan foto Berukuran <b>800 x 800</b> dengan format <b>.PNG, .JPEG, .JPG</b> - maks. <b>3 MB</b>
-            </p>
-          </div>
-        </div>
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 md:p-8 md:pb-6 flex flex-col gap-4">
         
-        <hr className="my-10 border-gray-300" />
+        {/* AVATAR & USER INFO SECTION */}
+        {isEditing ? (
+          <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
+            <div className="relative group">
+              <label className="relative block w-[100px] h-[100px] rounded-full overflow-hidden border border-gray-200 shadow-sm cursor-pointer">
+                <img 
+                  src={previewImage || profileImage || "/images/default-avatar.png"} 
+                  alt="Profile" 
+                  className="w-full h-full object-cover" 
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  <Camera className="text-white h-6 w-6" />
+                </div>
+                <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
+              </label>
+              
+              {previewImage && (
+                <button
+                  type="button"
+                  onClick={() => { setPreviewImage(null); setSelectedFile(null); }}
+                  className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 text-white hover:bg-red-600 shadow-md transition-colors"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 text-center sm:text-left flex flex-col justify-center">
+              <label className="bg-[#1A73E8] hover:bg-[#1557B0] text-white px-4 py-2 rounded-lg text-[13px] font-semibold flex items-center gap-2 cursor-pointer shadow-sm w-fit mx-auto sm:mx-0">
+                <Camera className="w-4 h-4 text-white" />
+                <span>Unggah Foto Profile Baru</span>
+                <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleFileSelect} />
+              </label>
+              <p className="text-xs text-gray-500 mt-2.5 font-sans">
+                Disarankan foto Berukuran <span className="font-bold text-gray-700">800 x 800</span> dengan format <span className="font-bold text-gray-700">.PNG, .JPEG, .JPG</span> - maks. <span className="font-bold text-gray-700">3 MB</span>
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
+            <div className="relative">
+              <div className="relative block w-[100px] h-[100px] rounded-full overflow-hidden border border-gray-200 shadow-sm">
+                <img 
+                  src={profileImage || "/images/default-avatar.png"} 
+                  alt="Profile" 
+                  className="w-full h-full object-cover" 
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 text-center sm:text-left flex flex-col justify-center">
+              <h2 className="text-2xl font-bold text-slate-800 font-sans leading-tight">
+                {fullName || "-"}
+              </h2>
+              <p className="text-[14px] text-gray-500 mt-1 font-sans">
+                {email || "-"}
+              </p>
+            </div>
+          </div>
+        )}
+        
+        <div className="h-[1px] w-full bg-[#E2E8F0] my-4" />
 
         {/* INFORMASI PRIBADI */}
-        <section>
-          <div className="mb-6">
-            <div className="flex items-center gap-1 text-s font-bold">
-              <Info size={20}/> Informasi Pribadi
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-1.5">
+              <Info size={20} className="text-gray-600"/>
+              <h3 className="font-bold text-slate-800 text-[16px] font-sans">
+                Informasi Pribadi
+              </h3>
             </div>
-            <p className="text-sm text-gray-600">Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan</p>
+            <p className="text-[13px] text-gray-500 font-medium font-sans">
+              Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan
+            </p>
           </div>
 
-          <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-2 gap-8">
-            <Field label="Nama Lengkap" value={fullName} onChange={setFullName} placeholder="Masukkan nama lengkap" />
-            <div>
-              <Field label="Email" value={email} onChange={setEmail} disabled />
-              <p className="mt-2 text-sm text-gray-600">Email tidak bisa dirubah</p>
-            </div>
-            <Field label="Nomor Telepon" value={phone} onChange={setPhone} placeholder="Masukkan nomor telepon" />
-            <DateField label="Tanggal Lahir" value={birthDate} onChange={setBirthDate} />
-            <SearchableSelect
-              label="Negara Asal"
-              placeholder="Pilih Negara Asal..."
-              options={countries}
-              value={countries.find(r => r.id === country)?.name || ""}
-              onChange={(id, name) => setCountry(id)}
-            />
-            <div className="col-span-2">
-              <Field label="Alamat Lengkap" value={personalAddress} onChange={setPersonalAddress} as="textarea" placeholder="Masukkan alamat domisili" />
-            </div>
+          <div className="rounded-md border border-gray-300 p-6 bg-white">
+            {isEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Field label="Nama Lengkap" value={fullName} onChange={setFullName} placeholder="Masukkan nama lengkap" />
+                <div className="flex flex-col">
+                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Email</label>
+                  <input
+                    type="text"
+                    value={email}
+                    disabled
+                    className="w-full h-11 border border-gray-200 rounded-lg px-4 text-[13px] outline-none bg-gray-100 text-gray-400 cursor-not-allowed font-sans"
+                  />
+                  <p className="text-[11px] text-gray-400 mt-1">Email tidak bisa dirubah</p>
+                </div>
+                <Field label="Nomor Telepon" value={phone} onChange={setPhone} placeholder="Masukkan nomor telepon" />
+                <DateField label="Tanggal Lahir" value={birthDate} onChange={setBirthDate} />
+                <SearchableSelect
+                  label="Negara Asal"
+                  placeholder="Pilih Negara Asal..."
+                  options={countries}
+                  value={countryName}
+                  onChange={(id) => setCountry(id)}
+                />
+                <div className="md:col-span-2">
+                  <Field label="Alamat Lengkap" value={personalAddress} onChange={setPersonalAddress} as="textarea" placeholder="Masukkan alamat domisili" />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ViewField label="Nomor Telepon" value={phone} />
+                <ViewField label="Tanggal Lahir" value={birthDate} />
+                <ViewField label="Negara Asal" value={countryName} colSpan />
+                <ViewField label="Alamat Lengkap" value={personalAddress} colSpan />
+              </div>
+            )}
           </div>
         </section>
 
         {/* DETAIL PENDIDIKAN */}
-        <section className="mt-12">
-          <div className="mb-6">
-            <div className="flex items-center gap-1 text-s font-bold">
-              <School size={20}/> Detail Pendidikan
+        <section className="flex flex-col gap-4 mt-2">
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-1.5">
+              <School size={20} className="text-gray-600"/>
+              <h3 className="font-bold text-slate-800 text-[16px] font-sans">
+                Detail Pendidikan
+              </h3>
             </div>
-            <p className="text-sm text-gray-600">Data Pendidikan bisa diisi dengan pendidikan Anda</p>
+            <p className="text-[13px] text-gray-500 font-medium font-sans">
+              Data Pendidikan bisa diisi dengan pendidikan Anda
+            </p>
           </div>
 
-          <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-2 gap-8">
-            {country === "indonesia" ? (
-              <>
-                <SearchableSelect
-                  label="Tingkat Pendidikan"
-                  placeholder="Pilih Jenjang pendidikan..."
-                  options={educationLevels}
-                  value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
-                  onChange={(id, name) => setJenjang(id)}
-                />
-                <SearchableSelect
-                  label="Provinsi"
-                  placeholder="Cari Provinsi..."
-                  options={apiProvinces}
-                  value={eduProvName}
-                  onChange={(id, name) => {
-                    setEduProvId(id);
-                    setEduProvName(name);
-                    setEduRegId("");
-                    setEduRegName("");
-                    setInstansi("");
-                  }}
-                />
-                <SearchableSelect
-                  label="Kabupaten/Kota"
-                  placeholder="Cari Kabupaten/Kota..."
-                  options={eduRegencies}
-                  value={eduRegName}
-                  disabled={!eduProvName}
-                  onChange={(id, name) => {
-                    setEduRegId(id);
-                    setEduRegName(name);
-                    setInstansi("");
-                  }}
-                />
-                <SearchableSelect
-                  label="Kecamatan"
-                  placeholder="Cari Kecamatan..."
-                  options={eduDistricts}
-                  value={eduDisName}
-                  disabled={!eduRegName}
-                  onChange={(id, name) => {
-                    setEduDisId(id);
-                    setEduDisName(name);
-                    setInstansi("");
-                  }}
-                />
-                <SearchableSelect
-                  label="Nama Sekolah"
-                  placeholder="Cari atau ketik nama sekolah/universitas..."
-                  options={apiSchools}
-                  value={instansi}
-                  allowManual={true}
-                  disabled={!eduRegName}
-                  onChange={(id, name) => setInstansi(name)}
-                />
-                <div className="col-span-2">
-                  <Field label="Alamat Lengkap Sekolah" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="Masukkan alamat sekolah" />
-                </div>
-              </>
+          <div className="rounded-md border border-gray-300 p-6 bg-white">
+            {isEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {country === "indonesia" ? (
+                  <>
+                    <SearchableSelect
+                      label="Tingkat Pendidikan"
+                      placeholder="Pilih Jenjang pendidikan..."
+                      options={educationLevels}
+                      value={educationLevelName}
+                      onChange={(id) => setJenjang(id)}
+                    />
+                    <SearchableSelect
+                      label="Provinsi"
+                      placeholder="Cari Provinsi..."
+                      options={apiProvinces}
+                      value={eduProvName}
+                      onChange={(id, name) => {
+                        setEduProvId(id);
+                        setEduProvName(name);
+                        setEduRegId("");
+                        setEduRegName("");
+                        setInstansi("");
+                      }}
+                    />
+                    <SearchableSelect
+                      label="Kabupaten/Kota"
+                      placeholder="Cari Kabupaten/Kota..."
+                      options={eduRegencies}
+                      value={eduRegName}
+                      disabled={!eduProvName}
+                      onChange={(id, name) => {
+                        setEduRegId(id);
+                        setEduRegName(name);
+                        setInstansi("");
+                      }}
+                    />
+                    <SearchableSelect
+                      label="Kecamatan"
+                      placeholder="Cari Kecamatan..."
+                      options={eduDistricts}
+                      value={eduDisName}
+                      disabled={!eduRegName}
+                      onChange={(id, name) => {
+                        setEduDisId(id);
+                        setEduDisName(name);
+                        setInstansi("");
+                      }}
+                    />
+                    <SearchableSelect
+                      label="Nama Sekolah"
+                      placeholder="Cari atau ketik nama sekolah/universitas..."
+                      options={apiSchools}
+                      value={instansi}
+                      allowManual={true}
+                      disabled={!eduRegName}
+                      onChange={(id, name) => setInstansi(name)}
+                    />
+                    <div className="md:col-span-2">
+                      <Field label="Alamat Lengkap Sekolah" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="Masukkan alamat sekolah" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <SearchableSelect
+                      label="Education Level"
+                      placeholder="Select education level..."
+                      options={educationLevels}
+                      value={educationLevelName}
+                      onChange={(id) => setJenjang(id)}
+                    />
+                    <Field label="State/Province" value={eduProvName} onChange={setEduProvName} />
+                    <Field label="City/Region" value={eduRegName} onChange={setEduRegName} />
+                    <Field label="District/Sub-district" value={eduDisName} onChange={setEduDisName} />
+                    <div className="md:col-span-2">
+                      <Field label="School Name" value={instansi} onChange={setInstansi} />
+                    </div>
+                    <div className="md:col-span-2">
+                      <Field label="School Address" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="School Address" />
+                    </div>
+                  </>
+                )}
+              </div>
             ) : (
-              <>
-                <SearchableSelect
-                  label="Education Level"
-                  placeholder="Select education level..."
-                  options={educationLevels}
-                  value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
-                  onChange={(id, name) => setJenjang(id)}
-                />
-                <Field label="State/Province" value={eduProvName} onChange={setEduProvName} />
-                <Field label="City/Region" value={eduRegName} onChange={setEduRegName} />
-                <Field label="District/Sub-district" value={eduDisName} onChange={setEduDisName} />
-                <div className="col-span-2">
-                  <Field label="School Name" value={instansi} onChange={setInstansi} />
-                </div>
-                <div className="col-span-2">
-                  <Field label="School Address" value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder="School Address" />
-                </div>
-              </>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ViewField label="Tingkat Pendidikan" value={educationLevelName} />
+                <ViewField label={country === "indonesia" ? "Provinsi" : "State/Province"} value={eduProvName} />
+                <ViewField label={country === "indonesia" ? "Kabupaten/Kota" : "City/Region"} value={eduRegName} />
+                <ViewField label={country === "indonesia" ? "Kecamatan" : "District/Sub-district"} value={eduDisName} />
+                <ViewField label={country === "indonesia" ? "Nama Sekolah" : "School Name"} value={instansi} colSpan />
+                <ViewField label={country === "indonesia" ? "Alamat Sekolah" : "School Address"} value={schoolAddress} colSpan />
+              </div>
             )}
           </div>
         </section>
 
         {/* INFORMASI PENANGGUNG JAWAB */}
-        <section className="mt-12">
-          <div className="mb-6">
-            <div className="flex items-center gap-1 text-s font-bold">
-              <UserRound size={20}/> Informasi Penanggung Jawab (Opsional)
+        <section className="flex flex-col gap-4 mt-2">
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-1.5">
+              <UserRound size={20} className="text-gray-600"/>
+              <h3 className="font-bold text-slate-800 text-[16px] font-sans">
+                Informasi Penanggung Jawab (Opsional)
+              </h3>
             </div>
-            <p className="text-sm text-gray-600">Bisa diisi dengan nama Guru Pembimbing atau Orang Tua</p>
+            <p className="text-[13px] text-gray-500 font-medium font-sans">
+              Bisa diisi dengan nama Guru Pembimbing atau Orang Tua
+            </p>
           </div>
-          <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-2 gap-8">
-            <Field label="Nama Penanggung Jawab" value={supervisorName} onChange={setSupervisorName} placeholder="Masukkan nama" />
-            <Field label="Nomor Telepon Penanggung Jawab" value={supervisorPhone} onChange={setSupervisorPhone} placeholder="Masukkan nomor telepon" />
+          
+          <div className="rounded-md border border-gray-300 p-6 bg-white">
+            {isEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Field label="Nama Penanggung Jawab" value={supervisorName} onChange={setSupervisorName} placeholder="Masukkan nama" />
+                <Field label="Nomor Telepon Penanggung Jawab" value={supervisorPhone} onChange={setSupervisorPhone} placeholder="Masukkan nomor telepon" />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ViewField label="Nama Penanggung Jawab" value={supervisorName} />
+                <ViewField label="Nomor Telepon Penanggung Jawab" value={supervisorPhone} />
+              </div>
+            )}
           </div>
         </section>
 
         {/* BUTTON */}
-        <button
-          onClick={handleValidateAndConfirm}
-          className="mt-8 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#1F7AEE] text-sm text-white"
-        >
-          <Save size={22} />
-          Simpan Perubahan
-        </button>
+        <div className="mt-4 flex flex-col gap-3">
+          {isEditing ? (
+            <>
+              <button
+                type="button"
+                onClick={handleValidateAndConfirm}
+                disabled={uploading}
+                className="w-full h-11 flex items-center justify-center gap-2 bg-primary hover:bg-blue-700 text-white rounded-lg text-[14px] font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+              >
+                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Simpan Perubahan</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardChanges}
+                disabled={uploading}
+                  className="w-full h-11 flex items-center justify-center gap-2 bg-red-500 border border-gray-300 hover:bg-red-600 text-white rounded-lg text-[14px] font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+              >
+                <XCircle className="w-4 h-4" />
+                <span>Buang Perubahan</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="w-full h-11 flex items-center justify-center gap-2 bg-primary hover:bg-blue-700 text-white rounded-lg text-[14px] font-semibold transition-all duration-200 cursor-pointer shadow-sm"
+            >
+              <Pencil className="w-4 h-4" />
+              <span>Edit Profile</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* CONFIRM POPUP */}
@@ -523,31 +659,40 @@ export default function ParticipantProfilePage() {
    COMPONENTS
 ======================================== */
 
+function ViewField({ label, value, colSpan = false }: { label: string, value: string, colSpan?: boolean }) {
+  return (
+    <div className={`border border-[#E2E8F0] rounded-lg px-4 py-2.5 bg-white flex flex-col justify-center min-h-[64px] ${colSpan ? 'md:col-span-2' : ''}`}>
+      <span className="text-[12px] text-gray-500 font-medium">{label}</span>
+      <span className="text-[14px] font-bold text-gray-900 mt-0.5 whitespace-pre-wrap">{value || "-"}</span>
+    </div>
+  );
+}
+
 function Field({
   label,
   value,
   onChange,
   disabled = false,
   placeholder,
-  as = "input", // default
+  as = "input", 
 }: any) {
-  const baseClass = `w-full rounded border px-3 text-sm outline-none ${
+  const baseClass = `w-full border rounded-lg px-4 text-[13px] outline-none transition-all font-sans ${
     disabled
-      ? "border-gray-200 bg-gray-100 text-gray-400"
-      : "border-gray-300 bg-white"
+      ? "border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed"
+      : "border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]"
   }`;
 
   return (
-    <div>
-      <label className="mb-2 block text-sm font-semibold">{label}</label>
+    <div className="flex flex-col">
+      <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
 
       {as === "textarea" ? (
         <textarea
           disabled={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`${baseClass} py-3`}
-          rows={4}
+          className={`${baseClass} py-3 resize-none min-h-[90px]`}
+          rows={3}
           placeholder={placeholder}
         />
       ) : (
@@ -555,7 +700,7 @@ function Field({
           disabled={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`${baseClass} h-10`}
+          className={`${baseClass} h-11`}
           placeholder={placeholder}
         />
       )}
@@ -565,13 +710,13 @@ function Field({
 
 function DateField({ label, value, onChange }: any) {
   return (
-    <div>
-      <label className="mb-2 block text-sm font-semibold">{label}</label>
+    <div className="flex flex-col">
+      <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
       <input
         type="date"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full rounded border border-gray-300 px-3 text-sm outline-none"
+        className="h-11 w-full border border-gray-300 rounded-lg px-4 text-[13px] outline-none focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8] transition-all bg-white text-gray-900 font-sans"
       />
     </div>
   );
@@ -602,11 +747,9 @@ function SearchableSelect({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Sinkronkan input search dengan value jika ditutup
     if (!isOpen) setSearchTerm(value);
   }, [value, isOpen]);
 
-  // Handle klik di luar untuk menutup dropdown
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -624,13 +767,17 @@ function SearchableSelect({
   const showManualOption = allowManual && searchTerm.length > 0 && !options.some(o => o.name.toLowerCase() === searchTerm.toLowerCase());
 
   return (
-    <div className="relative w-full" ref={dropdownRef}>
-      <label className="mb-2 block text-sm font-semibold">{label}</label>
+    <div className="relative w-full flex flex-col" ref={dropdownRef}>
+      <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
       
       <div 
-        className={`relative flex items-center h-10 w-full rounded border border-gray-300 px-3 text-sm overflow-hidden ${disabled ? "bg-gray-100 cursor-not-allowed" : "bg-white"}`}
+        className={`relative flex items-center h-11 w-full border rounded-lg px-3 text-[13px] overflow-hidden transition-all ${
+          disabled 
+            ? "border-gray-200 bg-gray-100 cursor-not-allowed" 
+            : "border-gray-300 bg-white focus-within:ring-2 focus-within:ring-[#1A73E8]/10 focus-within:border-[#1A73E8]"
+        }`}
       >
-        <Search className="text-gray-400 mr-2 text-xl min-w-[16px]" />
+        <Search className="text-gray-400 mr-2 min-w-[16px]" size={16} />
         <input
           type="text"
           disabled={disabled}
@@ -640,22 +787,22 @@ function SearchableSelect({
             if (!isOpen) setIsOpen(true);
           }}
           onFocus={() => {
-            setSearchTerm(""); // Kosongkan pencarian saat fokus agar memunculkan semua list
+            setSearchTerm(""); 
             setIsOpen(true);
           }}
           placeholder={placeholder}
-          className="w-full bg-transparent outline-none disabled:bg-gray-100 placeholder:text-gray-400"
+          className="w-full bg-transparent outline-none disabled:bg-gray-100 disabled:text-gray-400 placeholder:text-gray-400 font-sans"
         />
-        <ChevronDown className="text-gray-400 ml-2 text-2xl" />
+        <ChevronDown className="text-gray-400 ml-2" size={16} />
       </div>
 
       {isOpen && !disabled && (
-        <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded border border-gray-200 bg-white shadow-lg text-sm">
+        <ul className="absolute z-10 top-[70px] max-h-48 w-full overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg text-[13px]">
           {filteredOptions.length > 0 ? (
             filteredOptions.map((opt) => (
               <li
                 key={opt.id}
-                className="cursor-pointer px-4 py-2 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                className="cursor-pointer px-4 py-2.5 hover:bg-blue-50 hover:text-[#1A73E8] transition-colors"
                 onMouseDown={() => {
                   onChange(opt.id, opt.name);
                   setIsOpen(false);
@@ -665,14 +812,14 @@ function SearchableSelect({
               </li>
             ))
           ) : (
-            !showManualOption && <li className="px-4 py-2 text-gray-500 italic">Data tidak ditemukan</li>
+            !showManualOption && <li className="px-4 py-2.5 text-gray-500 italic">Data tidak ditemukan</li>
           )}
 
           {showManualOption && (
             <li
-              className="cursor-pointer px-4 py-2 bg-gray-50 text-blue-600 hover:bg-blue-100 font-medium transition-colors"
+              className="cursor-pointer px-4 py-2.5 bg-gray-50 text-[#1A73E8] hover:bg-blue-100 font-medium transition-colors"
               onMouseDown={() => {
-                onChange(searchTerm, searchTerm); // ID & Name disamakan untuk manual
+                onChange(searchTerm, searchTerm); 
                 setIsOpen(false);
               }}
             >
