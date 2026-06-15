@@ -24,7 +24,7 @@ interface TaskCardProps {
   statusAssignment?: string;
 }
 
-export default function JudgeHistory() {
+export default function JudgeHistoryPage() {
   // --- TOAST STATE ---
   const [toastConfig, setToastConfig] = useState({
     show: false,

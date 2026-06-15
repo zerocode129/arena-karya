@@ -19,6 +19,8 @@ export default function JudgeLayout({
     const [userData, setUserData] = useState({
         username: "",
         institutionName: "",
+        prefix: "",
+        suffix: "",
         avatarUrl: "/images/default-avatar.png",
         email: "",
     });
@@ -44,7 +46,7 @@ export default function JudgeLayout({
                 username,
                 profile_image,
                 judges (
-                    institution
+                    institution, prefix, suffix
                 )
                 `)
                 .eq("id", user.id)
@@ -53,6 +55,8 @@ export default function JudgeLayout({
             if (data && !error) {
                 const judge = Array.isArray(data.judges) ? data.judges[0] : data.judges;
                 const insName = judge?.institution || "Juri";
+                const prefix = judge?.prefix || "";
+                const suffix = judge?.suffix || "";
 
                 // Handle Profile Image
                 let finalAvatarUrl = "/images/default-avatar.png";
@@ -68,6 +72,8 @@ export default function JudgeLayout({
                 setUserData({
                     username: data.username || "Juri",
                     institutionName: insName,
+                    prefix: prefix,
+                    suffix: suffix,
                     avatarUrl: finalAvatarUrl,
                     email: user.email || "",
                 });
@@ -194,7 +200,7 @@ export default function JudgeLayout({
                             <div className="flex flex-col">
                                 <span className="font-semibold text-sm text-gray-500 mb-0.5">Selamat Datang !</span>
                                 <h2 className="text-xl font-bold text-gray-900">
-                                    {userData.username} - {userData.institutionName}
+                                    {userData.prefix} {userData.username}, {userData.suffix}
                                 </h2>
                             </div>
                         ) : (

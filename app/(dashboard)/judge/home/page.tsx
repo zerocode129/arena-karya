@@ -12,7 +12,7 @@ import {
   Clock, 
   Home, 
   CalendarDays, 
-  ListFilter,
+  Filter,
   Loader2
 } from 'lucide-react'; 
 import TaskCard, { TaskType } from '@/components/ui/JudgeTaskCard';
@@ -166,7 +166,7 @@ export default function JudgeHomePage() {
             <div className="flex items-center gap-2">
               {/* Dropdown Filter Status */}
               <FilterDropdown 
-                icon={<ListFilter className="w-4 h-4 text-gray-500" />} 
+                icon={<Filter className="w-4 h-4 text-gray-500" />} 
                 value={filterStatus}
                 options={statusFilterOptions}
                 onChange={(val: string) => setFilterStatus(val)}

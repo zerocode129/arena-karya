@@ -1,30 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Icon } from "@iconify/react";
-import { createBrowserClient } from "@supabase/ssr";
+import React, { useEffect, useState } from "react";
+import {
+  User,
+  Camera,
+  Save,
+  X,
+  Loader2,
+  Pencil,
+  Info,
+  School,
+  XCircle
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Toast from "@/components/ui/Toast";
+import BannerHeader from '@/components/ui/DashboardBannerHeader';
+import { EDUCATION_OPTIONS, PREFIX_OPTIONS, SUFFIX_OPTIONS } from "@/lib/constants/education";
 
-const supabase = createBrowserClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
-
-const defaultAvatar =
-  "https://ui-avatars.com/api/?name=Judge&background=1A73E8&color=fff";
-
-const educationOptions = [
-  { label: "D3/Ahli Madya", value: "diploma3" },
-  { label: "D4/Sarjana Terapan", value: "diploma4" },
-  { label: "S1/Sarjana", value: "bachelor" },
-  { label: "S2/Magister", value: "master" },
-  { label: "S3/Doktor", value: "doctoral" },
-];
+const defaultAvatar = "/images/default-avatar.png";
 
 export default function JudgeProfilePage() {
+  /* ========================================
+     STATE
+  ======================================== */
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
 
   const [preview, setPreview] = useState(defaultAvatar);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -49,6 +51,9 @@ export default function JudgeProfilePage() {
     suffix: "",
   });
 
+  /* ========================================
+     FUNCTIONS
+  ======================================== */
   const showToast = (type: "success" | "error", message: string) => {
     setToast({ show: true, type, message });
     setTimeout(() => {
@@ -58,16 +63,14 @@ export default function JudgeProfilePage() {
 
   useEffect(() => {
     fetchProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchProfile = async () => {
     try {
       setLoading(true);
 
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
 
       if (userError || !user) {
         showToast("error", "User belum login");
@@ -76,8 +79,7 @@ export default function JudgeProfilePage() {
 
       const { data, error } = await supabase
         .from("profiles")
-        .select(
-          `
+        .select(`
           id,
           username,
           profile_image,
@@ -90,16 +92,13 @@ export default function JudgeProfilePage() {
             prefix,
             suffix
           )
-        `
-        )
+        `)
         .eq("id", user.id)
         .single();
 
       if (error) throw error;
 
-      const judge = Array.isArray(data.judges)
-        ? data.judges[0]
-        : data.judges;
+      const judge = Array.isArray(data.judges) ? data.judges[0] : data.judges;
 
       setForm({
         username: data.username || "",
@@ -121,6 +120,8 @@ export default function JudgeProfilePage() {
           .getPublicUrl(`judges/${data.profile_image}`);
 
         setPreview(publicUrl.publicUrl);
+      } else {
+        setPreview(defaultAvatar);
       }
     } catch (error) {
       console.error(error);
@@ -140,7 +141,6 @@ export default function JudgeProfilePage() {
     }
 
     const allowedTypes = ["image/png", "image/jpeg", "image/jpg"];
-
     if (!allowedTypes.includes(file.type)) {
       showToast("error", "Format foto harus PNG, JPEG, atau JPG");
       return;
@@ -155,10 +155,7 @@ export default function JudgeProfilePage() {
     setSaving(true);
 
     try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
 
       if (userError || !user) {
         showToast("error", "User belum login");
@@ -171,12 +168,14 @@ export default function JudgeProfilePage() {
         const fileExt = selectedFile.name.split(".").pop();
         newFileName = `${user.id}-${Date.now()}.${fileExt}`;
 
+        // MENGHAPUS file lama agar storage tidak bocor/menumpuk
         if (oldProfileImage) {
           await supabase.storage
             .from("profiles")
             .remove([`judges/${oldProfileImage}`]);
         }
 
+        // UPLOAD file baru
         const { error: uploadError } = await supabase.storage
           .from("profiles")
           .upload(`judges/${newFileName}`, selectedFile, {
@@ -214,7 +213,10 @@ export default function JudgeProfilePage() {
 
       setOldProfileImage(newFileName);
       setSelectedFile(null);
+      setIsEditing(false);
       showToast("success", "Profil berhasil diupdate!");
+      
+      fetchProfile();
     } catch (error) {
       console.error(error);
       showToast("error", "Profil gagal diupdate");
@@ -223,238 +225,295 @@ export default function JudgeProfilePage() {
     }
   };
 
+  const handleDiscardChanges = () => {
+    setPreview(oldProfileImage ? supabase.storage.from("profiles").getPublicUrl(`judges/${oldProfileImage}`).data.publicUrl : defaultAvatar);
+    setSelectedFile(null);
+    setIsEditing(false);
+    fetchProfile(); // Reset data
+  };
+
+  // Helper untuk View Mode
+  const educationLevelName = EDUCATION_OPTIONS.find(lvl => lvl.value === form.lastEducation)?.label || form.lastEducation;
+  const prefixName = PREFIX_OPTIONS.find(p => p.value === form.prefix)?.label || form.prefix;
+  const suffixName = SUFFIX_OPTIONS.find(s => s.value === form.suffix)?.label || form.suffix;
+
+  /* ========================================
+     RENDER
+  ======================================== */
   if (loading) {
     return (
-      <main className="min-h-screen bg-white px-10 py-8">
-        <div className="rounded-xl border border-gray-200 bg-white p-10 shadow-sm">
-          Loading profile...
-        </div>
+      <main className="min-h-screen bg-white px-10 py-8 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-[#1A73E8] animate-spin" />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-white px-10 py-8">
-      <section className="rounded-xl border border-gray-200 bg-white px-16 py-10 shadow-sm">
-        <div className="flex items-center gap-16">
-          <div className="h-28 w-28 overflow-hidden rounded-full bg-gray-300">
-            <img
-              src={preview}
-              alt="Profile"
-              className="h-full w-full object-cover"
-              onError={() => setPreview(defaultAvatar)}
-            />
+    <main className="min-h-screen bg-white">
+      {/* --- BANNER HEADER --- */}
+      <BannerHeader 
+        icon={<User className="h-6 w-6 text-white" />}
+        title={isEditing ? "Edit Profile" : "Profile"}
+        subtitle={isEditing ? "Edit Profile dan Data Diri anda" : "Kelola Profile dan Data diri anda"}
+        showSearchFilter={false}
+      />
+
+      {/* CARD WRAPPER */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 md:p-8 md:pb-6 flex flex-col gap-4">
+        
+        {/* AVATAR & USER INFO SECTION */}
+        {isEditing ? (
+          <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
+            <div className="relative group">
+              <label className="relative block w-[100px] h-[100px] rounded-full overflow-hidden border border-gray-200 shadow-sm cursor-pointer">
+                <img 
+                  src={preview} 
+                  alt="Profile" 
+                  className="w-full h-full object-cover" 
+                  onError={() => setPreview(defaultAvatar)}
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  <Camera className="text-white h-6 w-6" />
+                </div>
+                <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleUpload} />
+              </label>
+              
+              {selectedFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreview(oldProfileImage ? supabase.storage.from("profiles").getPublicUrl(`judges/${oldProfileImage}`).data.publicUrl : defaultAvatar);
+                    setSelectedFile(null);
+                  }}
+                  className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 text-white hover:bg-red-600 shadow-md transition-colors"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 text-center sm:text-left flex flex-col justify-center">
+              <label className="bg-[#1A73E8] hover:bg-[#1557B0] text-white px-4 py-2 rounded-lg text-[13px] font-semibold flex items-center gap-2 cursor-pointer shadow-sm w-fit mx-auto sm:mx-0">
+                <Camera className="w-4 h-4 text-white" />
+                <span>Unggah Foto Profile Baru</span>
+                <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleUpload} />
+              </label>
+              <p className="text-xs text-gray-500 mt-2.5 font-sans">
+                Disarankan foto Berukuran <span className="font-bold text-gray-700">800 x 800</span> dengan format <span className="font-bold text-gray-700">.PNG, .JPEG, .JPG</span> - maks. <span className="font-bold text-gray-700">2 MB</span>
+              </p>
+              <p className="text-xs text-gray-500 mt-0.5 font-sans">
+                Foto berbentuk Persegi dianjurkan
+              </p>
+            </div>
           </div>
-
-          <div className="flex-1">
-            <label className="flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1A73E8] text-sm text-white">
-              <Icon icon="mdi:camera-outline" />
-              Unggah Foto Profile Baru
-              <input
-                type="file"
-                accept=".png,.jpg,.jpeg"
-                className="hidden"
-                onChange={handleUpload}
-              />
-            </label>
-
-            <p className="mt-2 text-sm text-gray-700">
-              Disarankan foto Berukuran <b>800 x 800</b> dengan format{" "}
-              <b>.PNG, .JPEG, .JPG</b> - maks. <b>2 MB</b>
-            </p>
-            <p className="text-sm text-gray-700">
-              Foto berbentuk Persegi dianjurkan
-            </p>
-          </div>
-        </div>
-
-        <hr className="my-10 border-gray-300" />
-
-        <section>
-          <SectionTitle
-            title="Informasi Pribadi"
-            subtitle="Data Diri diisi untuk Kepentingan Administrasi dan Perlombaan"
-          />
-
-          <div className="mt-6 rounded-md border border-gray-300 px-6 py-6">
-            <div className="grid grid-cols-2 gap-x-32 gap-y-7">
-              <InputField
-                label="Nama Lengkap"
-                value={form.username}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, username: value }))
-                }
-              />
-
-              <div>
-                <InputField label="Email" value={form.email} disabled />
-                <p className="mt-2 text-xs text-gray-600">
-                  Email tidak bisa dirubah
-                </p>
-              </div>
-
-              <InputField
-                label="Keahlian"
-                value={form.speciality}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, speciality: value }))
-                }
-              />
-
-              <InputField
-                label="Nomor Telepon"
-                value={form.phone}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, phone: value }))
-                }
-              />
-
-              <div className="col-span-2">
-                <TextareaField
-                  label="Bio"
-                  value={form.bio}
-                  placeholder="Masukkan Bio Anda..."
-                  onChange={(value) =>
-                    setForm((prev) => ({ ...prev, bio: value }))
-                  }
+        ) : (
+          <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
+            <div className="relative">
+              <div className="relative block w-[100px] h-[100px] rounded-full overflow-hidden border border-gray-200 shadow-sm">
+                <img 
+                  src={preview} 
+                  alt="Profile" 
+                  className="w-full h-full object-cover" 
+                  onError={() => setPreview(defaultAvatar)}
                 />
               </div>
             </div>
-          </div>
-        </section>
 
-        <section className="mt-8">
-          <SectionTitle
-            title="Data Pendidikan"
-            subtitle="Data Pendidikan Anda diisi untuk Kepentingan Administrasi dan Perlombaan"
-          />
-
-          <div className="mt-6 rounded-md border border-gray-300 px-6 py-6">
-            <div className="grid grid-cols-2 gap-x-32 gap-y-7">
-              <SelectField
-                label="Pendidikan Terakhir"
-                value={form.lastEducation}
-                options={educationOptions}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, lastEducation: value }))
-                }
-              />
-
-              <InputField
-                label="Nama Instansi Pendidikan"
-                value={form.institution}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, institution: value }))
-                }
-              />
-
-              <SelectField
-                label="Gelar Depan"
-                value={form.prefix}
-                options={[
-                  { label: "-", value: "" },
-                  { label: "Dr.", value: "Dr." },
-                  { label: "Drg.", value: "Drg." },
-                  { label: "H.", value: "H." },
-                  { label: "Hj.", value: "Hj." },
-                  { label: "Ir.", value: "Ir." },
-                  { label: "Prof.", value: "Prof." },
-                  { label: "Prof. Dr.", value: "Prof. Dr." },
-                ]}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, prefix: value }))
-                }
-              />
-
-              <SelectField
-                label="Gelar Belakang"
-                value={form.suffix}
-                options={[
-                  { label: "-", value: "" },
-                  { label: "A.Md.", value: "A.Md." },
-                  { label: "A.Md.Keb.", value: "A.Md.Keb." },
-                  { label: "A.Md.Kep.", value: "A.Md.Kep." },
-                  { label: "A.Md.T.", value: "A.Md.T." },
-                  { label: "S.Ak.", value: "S.Ak." },
-                  { label: "S.A.P.", value: "S.A.P." },
-                  { label: "S.Ars.", value: "S.Ars." },
-                  { label: "S.Ds.", value: "S.Ds." },
-                  { label: "S.E.", value: "S.E." },
-                  { label: "S.Farm.", value: "S.Farm." },
-                  { label: "S.H.", value: "S.H." },
-                  { label: "S.Hum.", value: "S.Hum." },
-                  { label: "S.I.Kom.", value: "S.I.Kom." },
-                  { label: "S.Ked.", value: "S.Ked." },
-                  { label: "S.Kep.", value: "S.Kep." },
-                  { label: "S.Kom.", value: "S.Kom." },
-                  { label: "S.P.", value: "S.P." },
-                  { label: "S.Pd.", value: "S.Pd." },
-                  { label: "S.Psi.", value: "S.Psi." },
-                  { label: "S.S.", value: "S.S." },
-                  { label: "S.Si.", value: "S.Si." },
-                  { label: "S.Sos.", value: "S.Sos." },
-                  { label: "S.T.", value: "S.T." },
-                  { label: "S.Tr.", value: "S.Tr." },
-                  { label: "M.A.", value: "M.A." },
-                  { label: "M.Ak.", value: "M.Ak." },
-                  { label: "M.B.A.", value: "M.B.A." },
-                  { label: "M.Cs.", value: "M.Cs." },
-                  { label: "M.Kes.", value: "M.Kes." },
-                  { label: "M.Kom.", value: "M.Kom." },
-                  { label: "M.M.", value: "M.M." },
-                  { label: "M.Pd.", value: "M.Pd." },
-                  { label: "M.Psi.", value: "M.Psi." },
-                  { label: "M.Sc.", value: "M.Sc." },
-                  { label: "M.Si.", value: "M.Si." },
-                  { label: "M.T.", value: "M.T." },
-                  { label: "Dr.", value: "Dr." },
-                  { label: "Ph.D.", value: "Ph.D." },
-                ]}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, suffix: value }))
-                }
-              />
+            <div className="flex-1 text-center sm:text-left flex flex-col justify-center">
+              <h2 className="text-2xl font-bold text-slate-800 font-sans leading-tight">
+                {form.username || "-"}
+              </h2>
+              <p className="text-[14px] text-gray-500 mt-1 font-sans">
+                {form.email || "-"}
+              </p>
             </div>
           </div>
+        )}
+
+        <div className="h-[1px] w-full bg-[#E2E8F0] my-4" />
+
+        {/* INFORMASI PRIBADI */}
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-1.5">
+              <Info size={20} className="text-gray-600"/>
+              <h3 className="font-bold text-slate-800 text-[16px] font-sans">
+                Informasi Pribadi
+              </h3>
+            </div>
+            <p className="text-[13px] text-gray-500 font-medium font-sans">
+              Data Diri diisi untuk Kepentingan Administrasi dan Penjurian
+            </p>
+          </div>
+
+          <div className="rounded-md border border-gray-300 p-6 bg-white">
+            {isEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <InputField
+                  label="Nama Lengkap"
+                  value={form.username}
+                  onChange={(value) => setForm((prev) => ({ ...prev, username: value }))}
+                  placeholder="Masukkan nama lengkap"
+                />
+
+                <div className="flex flex-col">
+                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Email</label>
+                  <input
+                    type="text"
+                    value={form.email}
+                    disabled
+                    className="w-full h-11 border border-gray-200 rounded-lg px-4 text-[13px] outline-none bg-gray-100 text-gray-400 cursor-not-allowed font-sans"
+                  />
+                  <p className="text-[11px] text-gray-400 mt-1">Email tidak bisa dirubah</p>
+                </div>
+
+                <InputField
+                  label="Keahlian Spesifik"
+                  value={form.speciality}
+                  onChange={(value) => setForm((prev) => ({ ...prev, speciality: value }))}
+                  placeholder="Contoh: Web Development, AI, dll"
+                />
+
+                <InputField
+                  label="Nomor Telepon"
+                  value={form.phone}
+                  onChange={(value) => setForm((prev) => ({ ...prev, phone: value }))}
+                  placeholder="Masukkan nomor telepon"
+                />
+
+                <div className="md:col-span-2">
+                  <TextareaField
+                    label="Bio Singkat"
+                    value={form.bio}
+                    placeholder="Ceritakan sedikit tentang latar belakang penjurian Anda..."
+                    onChange={(value) => setForm((prev) => ({ ...prev, bio: value }))}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ViewField label="Keahlian Spesifik" value={form.speciality} />
+                <ViewField label="Nomor Telepon" value={form.phone} />
+                <ViewField label="Bio Singkat" value={form.bio} colSpan />
+              </div>
+            )}
+          </div>
         </section>
 
-        <button
-          disabled={saving}
-          onClick={() => setShowConfirm(true)}
-          className="mt-8 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#1A73E8] text-sm text-white disabled:opacity-60"
-        >
-          <Icon icon="mdi:content-save-outline" className="text-lg" />
-          {saving ? "Menyimpan..." : "Simpan Perubahan"}
-        </button>
-      </section>
+        {/* DATA PENDIDIKAN */}
+        <section className="flex flex-col gap-4 mt-2">
+          <div className="flex flex-col gap-1">
+            <div className="inline-flex items-center gap-1.5">
+              <School size={20} className="text-gray-600"/>
+              <h3 className="font-bold text-slate-800 text-[16px] font-sans">
+                Data Pendidikan & Gelar
+              </h3>
+            </div>
+            <p className="text-[13px] text-gray-500 font-medium font-sans">
+              Data Pendidikan Anda diisi untuk Kepentingan Administrasi dan Profil Penjurian
+            </p>
+          </div>
+
+          <div className="rounded-md border border-gray-300 p-6 bg-white">
+            {isEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <SelectField
+                  label="Pendidikan Terakhir"
+                  value={form.lastEducation}
+                  options={EDUCATION_OPTIONS}
+                  onChange={(value) => setForm((prev) => ({ ...prev, lastEducation: value }))}
+                />
+
+                <InputField
+                  label="Nama Instansi Pendidikan"
+                  value={form.institution}
+                  onChange={(value) => setForm((prev) => ({ ...prev, institution: value }))}
+                  placeholder="Universitas / Sekolah"
+                />
+
+                <SelectField
+                  label="Gelar Depan"
+                  value={form.prefix}
+                  options={PREFIX_OPTIONS}
+                  onChange={(value) => setForm((prev) => ({ ...prev, prefix: value }))}
+                />
+
+                <SelectField
+                  label="Gelar Belakang"
+                  value={form.suffix}
+                  options={SUFFIX_OPTIONS}
+                  onChange={(value) => setForm((prev) => ({ ...prev, suffix: value }))}
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ViewField label="Pendidikan Terakhir" value={educationLevelName} />
+                <ViewField label="Nama Instansi Pendidikan" value={form.institution} />
+                <ViewField label="Gelar Depan" value={prefixName} />
+                <ViewField label="Gelar Belakang" value={suffixName} />
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ACTION BUTTONS */}
+        <div className="mt-4 flex flex-col gap-3">
+          {isEditing ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowConfirm(true)}
+                disabled={saving}
+                className="w-full h-11 flex items-center justify-center gap-2 bg-primary hover:bg-blue-700 text-white rounded-lg text-[14px] font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Simpan Perubahan</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardChanges}
+                disabled={saving}
+                className="w-full h-11 flex items-center justify-center gap-2 bg-red-500 border border-gray-300 hover:bg-red-600 text-white rounded-lg text-[14px] font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+              >
+                <XCircle className="w-4 h-4" />
+                <span>Buang Perubahan</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="w-full h-11 flex items-center justify-center gap-2 bg-primary hover:bg-blue-700 text-white rounded-lg text-[14px] font-semibold transition-all duration-200 cursor-pointer shadow-sm"
+            >
+              <Pencil className="w-4 h-4" />
+              <span>Edit Profile</span>
+            </button>
+          )}
+        </div>
+      </div>
 
       <ConfirmPopup
         isOpen={showConfirm}
-        title={"Apakah anda yakin ingin mengubah\nProfile anda ?"}
+        title="Apakah anda yakin ingin mengubah Profile anda?"
         message="Profile yang telah diedit dapat diubah kembali jika terdapat kesalahan input data"
         onCancel={() => setShowConfirm(false)}
         onConfirm={handleConfirm}
       />
 
-      <Toast show={toast.show} type={toast.type} message={toast.message} />
+      <Toast show={toast.show} type={toast.type as "success" | "error"} message={toast.message} />
     </main>
   );
 }
 
-function SectionTitle({
-  title,
-  subtitle,
-}: {
-  title: string;
-  subtitle: string;
-}) {
+/* ========================================
+   COMPONENTS
+======================================== */
+
+function ViewField({ label, value, colSpan = false }: { label: string, value: string, colSpan?: boolean }) {
   return (
-    <div>
-      <div className="flex items-center gap-1 text-sm font-bold text-black">
-        <Icon icon="mdi:information-outline" />
-        {title}
-      </div>
-      <p className="text-xs text-gray-600">{subtitle}</p>
+    <div className={`border border-[#E2E8F0] rounded-lg px-4 py-2.5 bg-white flex flex-col justify-center min-h-[64px] ${colSpan ? 'md:col-span-2' : ''}`}>
+      <span className="text-[12px] text-gray-500 font-medium">{label}</span>
+      <span className="text-[14px] font-bold text-gray-900 mt-0.5 whitespace-pre-wrap">{value || "-"}</span>
     </div>
   );
 }
@@ -464,23 +523,26 @@ function InputField({
   value,
   onChange,
   disabled = false,
+  placeholder = "",
 }: {
   label: string;
   value: string;
   onChange?: (value: string) => void;
   disabled?: boolean;
+  placeholder?: string;
 }) {
   return (
-    <div>
-      <label className="mb-2 block text-xs text-gray-700">{label}</label>
+    <div className="flex flex-col">
+      <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
       <input
         disabled={disabled}
         value={value}
+        placeholder={placeholder}
         onChange={(e) => onChange?.(e.target.value)}
-        className={`h-8 w-full rounded border px-3 text-xs outline-none ${
+        className={`w-full h-11 border rounded-lg px-4 text-[13px] outline-none transition-all font-sans ${
           disabled
-            ? "border-gray-200 bg-gray-100 text-gray-400"
-            : "border-gray-300 bg-white focus:border-[#1A73E8]"
+            ? "border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed"
+            : "border-gray-300 bg-white text-gray-900 focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]"
         }`}
       />
     </div>
@@ -499,14 +561,14 @@ function TextareaField({
   onChange?: (value: string) => void;
 }) {
   return (
-    <div>
-      <label className="mb-2 block text-xs text-gray-700">{label}</label>
+    <div className="flex flex-col">
+      <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
       <textarea
         rows={3}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange?.(e.target.value)}
-        className="w-full resize-none rounded border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#1A73E8]"
+        className="w-full border border-gray-300 rounded-lg px-4 py-3 text-[13px] outline-none transition-all font-sans bg-white text-gray-900 focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8] resize-none min-h-[90px]"
       />
     </div>
   );
@@ -524,12 +586,12 @@ function SelectField({
   onChange?: (value: string) => void;
 }) {
   return (
-    <div>
-      <label className="mb-2 block text-xs text-gray-700">{label}</label>
+    <div className="flex flex-col">
+      <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
       <select
         value={value}
         onChange={(e) => onChange?.(e.target.value)}
-        className="h-8 w-full rounded border border-gray-300 bg-white px-3 text-xs outline-none focus:border-[#1A73E8]"
+        className="w-full h-11 border border-gray-300 rounded-lg px-3 text-[13px] outline-none transition-all font-sans bg-white text-gray-900 focus:ring-2 focus:ring-[#1A73E8]/10 focus:border-[#1A73E8]"
       >
         {options.map((option) => (
           <option key={option.label} value={option.value}>
