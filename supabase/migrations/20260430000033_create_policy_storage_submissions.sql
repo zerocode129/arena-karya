@@ -26,3 +26,18 @@ WITH CHECK (
     AND p.profile_id = auth.uid()
   )
 );
+
+-- Policy SELECT (View File): Juri bisa melihat file di entry yang dinilainya
+CREATE POLICY "Judges can view submissions according to their assignments"
+ON storage.objects FOR SELECT
+TO authenticated
+USING (
+  bucket_id = 'submissions' 
+  AND auth.uid() IN (
+    SELECT p.id 
+    FROM judges j
+    JOIN judge_assignments ja ON ja.judge_id = j.judge_id
+    JOIN submissions s ON s.stage_id = ja.stage_id
+    JOIN profiles p ON p.id = j.profile_id
+  )
+);
