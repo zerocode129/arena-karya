@@ -4,9 +4,19 @@ import React, { useState, useEffect } from 'react';
 import DashboardBannerHeader from '@/components/ui/DashboardBannerHeader'; 
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import Toast from '@/components/ui/Toast';
-
-import { Trophy, Award, PlayCircle, Clock, Calendar, Users, MapPin, CalendarDays, Loader2 } from 'lucide-react'; 
-import { supabase } from '@/lib/supabase';
+import Pagination from '@/components/ui/Pagination';
+import { 
+  Trophy, 
+  Award, 
+  PlayCircle, 
+  Clock, 
+  Home, 
+  CalendarDays, 
+  ListFilter,
+  Loader2
+} from 'lucide-react'; 
+import TaskCard, { TaskType } from '@/components/ui/JudgeTaskCard';
+import { fetchJudgeData } from '@/services/judge/judgeAssignments';
 
 // --- TYPES ---
 interface TaskCardProps {
@@ -23,7 +33,7 @@ interface TaskCardProps {
   statusAssignment?: string; 
 }
 
-export default function JudgeHome() {
+export default function JudgeHomePage() {
   // --- TOAST STATE ---
   const [toastConfig, setToastConfig] = useState({
     show: false,
@@ -31,7 +41,6 @@ export default function JudgeHome() {
     type: 'success'
   });
 
-  // Helper untuk memunculkan toast lalu menghilangkannya setelah 3 detik
   const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
     setToastConfig({ show: true, message, type });
     setTimeout(() => {
@@ -39,10 +48,17 @@ export default function JudgeHome() {
     }, 3000);
   };
 
+  // --- FILTER & SEARCH STATES ---
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTime, setFilterTime] = useState('semua');
+  const [filterStatus, setFilterStatus] = useState('semua');
+  const [specificDate, setSpecificDate] = useState('');
+
+  // --- PAGINATION STATES ---
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(6); // Default menampilkan 6 card
   
-  // State Dinamis
+  // --- DATA STATES ---
   const [tasks, setTasks] = useState<TaskCardProps[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -59,179 +75,127 @@ export default function JudgeHome() {
     { label: 'Tanggal Spesifik', value: 'tanggal_spesifik' },
   ];
 
+  const statusFilterOptions = [
+    { label: 'Semua Status', value: 'semua' },
+    { label: 'Berlangsung', value: 'berlangsung' },
+    { label: 'Segera', value: 'segera' },
+  ];
+
   useEffect(() => {
     fetchDashboardData();
   }, []);
 
+  // Reset pagination ke halaman 1 setiap kali filter atau pencarian berubah
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterTime, filterStatus, specificDate]);
+
   const fetchDashboardData = async () => {
     setIsLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Anda belum login');
-
-      const currentJudgeId = 1; // MOCK SEMENTARA, Ganti dengan ID Juri Asli
-
-      // Fetch Undangan Baru
-      const { count: pendingCount, error: inviteError } = await supabase
-        .from('judge_invitations')
-        .select('*', { count: 'exact', head: true })
-        .eq('judge_id', currentJudgeId)
-        .eq('status', 'pending');
-        
-      if (inviteError) throw inviteError;
-
-      // Fetch Tugas (SUDAH DIPERBAIKI NAMA KOLOMNYA)
-      const { data: assignmentsData, error: assignError } = await supabase
-        .from('judge_assignments')
-        .select(`
-          assignment_id,
-          status,
-          stages (
-            stage_id,
-            stage_name,
-            competition_id,
-            competitions (
-              competition_id,
-              competition_name,
-              type,
-              event_id,
-              events (
-                event_id,
-                event_name,
-                location
-              )
-            ),
-            stage_timelines (
-              timeline_type,
-              start_date,
-              end_date
-            )
-          )
-        `)
-        .eq('judge_id', currentJudgeId);
-
-      if (assignError) throw assignError;
-
-      // Transformasi Data
-      let eventIds = new Set<number>();
-      let competitionIds = new Set<number>();
-      let activeCount = 0;
-      let parsedTasks: TaskCardProps[] = [];
-
-      if (assignmentsData) {
-        assignmentsData.forEach((row: any) => {
-          const stage = row.stages;
-          const comp = stage?.competitions;
-          const event = comp?.events;
-
-          if (event?.event_id) eventIds.add(event.event_id);
-          if (comp?.competition_id) competitionIds.add(comp.competition_id);
-          if (row.status === 'active') activeCount++;
-
-          const judgingTimeline = stage?.stage_timelines?.find(
-            (t: any) => t.timeline_type === 'judging'
-          );
-
-          // PEMETAAN DATA (MAPPING) SUDAH DIPERBAIKI NAMA KOLOMNYA
-          parsedTasks.push({
-            id: row.assignment_id,
-            eventId: event?.event_id,
-            competitionId: comp?.competition_id,
-            eventName: event?.event_name || 'Event Tidak Diketahui',
-            competitionName: comp?.competition_name || 'Lomba Tidak Diketahui',
-            stageName: stage?.stage_name || 'Babak Tidak Diketahui',
-            startDate: judgingTimeline ? new Date(judgingTimeline.start_date) : new Date(),
-            endDate: judgingTimeline ? new Date(judgingTimeline.end_date) : new Date(),
-            type: comp?.type === 'team' ? 'Tim' : comp?.type === 'individual' ? 'Individu' : comp?.type,
-            location: event?.location || 'Online',
-            statusAssignment: row.status, 
-          });
-        });
-      }
-
-      setStats({
-        totalEvent: eventIds.size,
-        karyaDinilai: competitionIds.size,
-        tugasAktif: activeCount,
-        undanganBaru: pendingCount || 0,
-      });
-
+      const { tasks: parsedTasks, stats: assignmentsStats } = await fetchJudgeData('active');
+      setStats(assignmentsStats);
       setTasks(parsedTasks);
-
-    } catch (error: unknown) {
-      console.error(error);
-      const errorMessage = error instanceof Error ? error.message : 'Terjadi kesalahan yang tidak diketahui';
-      showToast(`Gagal memuat data: ${errorMessage}`, 'error'); 
+    } catch (error: any) {
+      showToast(`Gagal memuat data: ${error.message}`, 'error'); 
     } finally {
       setIsLoading(false);
     }
   };
 
-  const getStatusLabel = (start: Date, end: Date, status?: string) => {
-    if (status === 'cancelled') return { text: 'Dibatalkan', style: 'bg-red-100 text-red-600' };
-    
-    const now = new Date();
-    now.setHours(0, 0, 0, 0); 
-    const startDate = new Date(start); startDate.setHours(0,0,0,0);
-    const endDate = new Date(end); endDate.setHours(23,59,59,999);
-
-    if (now >= startDate && now <= endDate) return { text: 'Berlangsung', style: 'bg-blue-500 text-white' };
-    if (now < startDate) return { text: 'Segera', style: 'bg-yellow-500 text-white' };
-    if (now > endDate) return { text: 'Selesai', style: 'bg-green-100 text-green-700' };
-    
-    return { text: 'Unknown', style: 'bg-gray-200 text-gray-700' };
-  };
-
+  // --- LOGIKA FILTERING ---
   const filteredTasks = tasks.filter((task) => {
+    // 1. Pencarian (Search)
     const matchesSearch = 
       task.eventName.toLowerCase().includes(searchQuery.toLowerCase()) || 
       task.competitionName.toLowerCase().includes(searchQuery.toLowerCase());
 
-    let matchesTime = true;
-    const today = new Date();
-    today.setHours(0,0,0,0);
-    
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const now = new Date();
+    const today = new Date(); today.setHours(0,0,0,0);
+    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
 
     const taskStart = new Date(task.startDate); taskStart.setHours(0,0,0,0);
     const taskEnd = new Date(task.endDate); taskEnd.setHours(23,59,59,999);
 
+    // 2. Filter Waktu
+    let matchesTime = true;
     if (filterTime === 'hari_ini') {
       matchesTime = today >= taskStart && today <= taskEnd;
     } else if (filterTime === 'besok') {
       matchesTime = tomorrow >= taskStart && tomorrow <= taskEnd;
+    } else if (filterTime === 'tanggal_spesifik' && specificDate) {
+      // Menghindari timezone shift
+      const [year, month, day] = specificDate.split('-');
+      const selected = new Date(Number(year), Number(month) - 1, Number(day));
+      selected.setHours(0,0,0,0);
+      matchesTime = selected >= taskStart && selected <= taskEnd;
     }
 
-    return matchesSearch && matchesTime;
+    // 3. Filter Status
+    let matchesStatus = true;
+    if (filterStatus === 'berlangsung') {
+      matchesStatus = now >= taskStart && now <= taskEnd;
+    } else if (filterStatus === 'segera') {
+      matchesStatus = now < taskStart;
+    }
+
+    return matchesSearch && matchesTime && matchesStatus;
   });
 
+  // --- LOGIKA PAGINATION ---
+  const totalItems = filteredTasks.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  
+  // Data yang akan dirender untuk halaman saat ini
+  const currentTasks = filteredTasks.slice(startIndex, endIndex);
+
   return (
-    <div className="flex flex-col gap-6 w-full pb-10 relative">
+    <div className="w-full bg-white text-foreground pb-10">
       
-      {/* 1. HEADER & FILTER SECTION */}
+      {/* HEADER & FILTER SECTION */}
       <div className="flex flex-col gap-4">
         <DashboardBannerHeader 
+          icon={<Home className="h-6 w-6 text-white" />}
           title="Beranda"
           subtitle="Pantau ringkasan aktivitas dan tugas penilaian Anda di sini"
           searchPlaceholder="Telusuri Event atau Lomba Penugasan Anda"
           onSearchChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+          customFilters={
+            <div className="flex items-center gap-2">
+              {/* Dropdown Filter Status */}
+              <FilterDropdown 
+                icon={<ListFilter className="w-4 h-4 text-gray-500" />} 
+                value={filterStatus}
+                options={statusFilterOptions}
+                onChange={(val: string) => setFilterStatus(val)}
+              />
+
+              {/* Dropdown Filter Urutan Waktu */}
+              <FilterDropdown 
+                icon={<CalendarDays className="w-4 h-4 text-gray-500" />} 
+                value={filterTime}
+                options={timeFilterOptions}
+                onChange={(val: string) => setFilterTime(val)}
+              />
+
+              {/* Input Tanggal Spesifik (Muncul jika filterTime == 'tanggal_spesifik') */}
+              {filterTime === 'tanggal_spesifik' && (
+                <input
+                  type="date"
+                  className="border border-padded-white shadow-sm rounded-md px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-blue-500 h-full bg-white"
+                  value={specificDate}
+                  onChange={(e) => setSpecificDate(e.target.value)}
+                />
+              )}
+            </div>
+          }
         />
-        
-        <div className="flex justify-end w-full">
-          <div className="h-10">
-            <FilterDropdown 
-              icon={<CalendarDays className="w-4 h-4 text-gray-500" />} 
-              value={filterTime}
-              options={timeFilterOptions}
-              onChange={(val: string) => setFilterTime(val)}
-            />
-          </div>
-        </div>
       </div>
 
-      {/* 2. STATISTIC CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* STATISTIC CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
         <StatCard 
           icon={<Trophy className="text-blue-500" size={24} />} 
           bgIcon="bg-blue-100"
@@ -249,7 +213,7 @@ export default function JudgeHome() {
         <StatCard 
           icon={<PlayCircle className="text-green-500" size={24} />} 
           bgIcon="bg-green-100"
-          title="Tugas Aktif" 
+          title="Penilaian Aktif" 
           value={isLoading ? "..." : stats.tugasAktif.toString()} 
           desc="Menunggu proses penilaian" 
         />
@@ -263,7 +227,7 @@ export default function JudgeHome() {
       </div>
 
       {/* 3. TUGAS SECTION */}
-      <div className="mt-4">
+      <div className="mt-8">
         <h2 className="text-lg font-bold text-gray-800">Tugas</h2>
         <p className="text-sm text-gray-500 mb-4">Tugas Penjurian yang anda Terima</p>
 
@@ -274,45 +238,34 @@ export default function JudgeHome() {
           </div>
         ) : filteredTasks.length === 0 ? (
           <div className="text-center py-10 bg-gray-50 rounded-xl border border-dashed border-gray-300">
-            <p className="text-gray-500">Belum ada tugas penjurian yang ditemukan.</p>
+            <p className="text-gray-500">Belum ada tugas penjurian yang sesuai dengan filter.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredTasks.map((task) => {
-              const label = getStatusLabel(task.startDate, task.endDate, task.statusAssignment);
-              
-              return (
-                <div key={task.id} className="border border-gray-200 rounded-xl p-5 bg-white shadow-sm hover:shadow-md transition-shadow">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className={`text-xs font-semibold px-3 py-1 rounded-md ${label.style}`}>
-                      {label.text}
-                    </span>
-                  </div>
-                  
-                  <h3 className="text-gray-400 text-sm mt-2">{task.eventName}</h3>
-                  <h2 className="text-base font-bold text-gray-800">{task.competitionName}</h2>
-                  <p className="text-sm font-semibold text-gray-700 mb-4">{task.stageName}</p>
-                  
-                  <div className="space-y-2 text-sm text-gray-600">
-                    <div className="flex justify-between">
-                      <span className="flex items-center gap-2"><Calendar size={16} /> Tanggal</span>
-                      <span className="font-medium text-gray-800">
-                        {task.startDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} - {task.endDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="flex items-center gap-2"><Users size={16} /> Tipe Lomba</span>
-                      <span className="font-medium text-gray-800">{task.type}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="flex items-center gap-2"><MapPin size={16} /> Lokasi</span>
-                      <span className="font-medium text-gray-800">{task.location}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {currentTasks.map((task: TaskType) => (
+                <TaskCard key={task.id} task={task} mode="active" />
+              ))}
+            </div>
+
+            {/* KOMPONEN PAGINATION */}
+            {totalPages > 1 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                itemsPerPage={itemsPerPage}
+                startIndex={startIndex}
+                endIndex={endIndex}
+                onPageChange={setCurrentPage}
+                onItemsPerPageChange={(items) => {
+                  setItemsPerPage(items);
+                  setCurrentPage(1); // Reset ke hal 1 saat mengganti jumlah item per halaman
+                }}
+                itemName="tugas"
+              />
+            )}
+          </>
         )}
       </div>
 
