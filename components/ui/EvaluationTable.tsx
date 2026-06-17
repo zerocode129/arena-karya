@@ -32,12 +32,12 @@ export default function EvaluationTable({
         <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 sticky top-0 z-10">
           <tr>
             <th className="px-4 py-3 font-semibold text-center w-12">No</th>
-            <th className="px-4 py-3 font-semibold">Nama {competitionType === 'team' ? 'Tim' : 'Peserta'}</th>
-            <th className="px-4 py-3 font-semibold text-center">Karya</th>
+            <th className="px-4 py-3 font-semibold w-[22%] min-w-[200px]">Nama {competitionType === 'team' ? 'Tim' : 'Peserta'}</th>
+            <th className="px-4 py-3 font-semibold text-center w-[20%] min-w-[180px]">Karya</th>
             
             {/* Render Kolom Kriteria Dinamis */}
             {criteria.map((crit) => (
-              <th key={crit.criteria_id} className="px-4 py-3 font-semibold text-center w-32">
+              <th key={crit.criteria_id} className="px-4 py-3 font-semibold text-center min-w-[140px] w-auto">
                 <div className="flex items-center justify-center gap-1">
                   <span>{crit.name}</span>
                   <Tooltip
@@ -53,7 +53,7 @@ export default function EvaluationTable({
                 </div>
               </th>
             ))}
-            <th className="px-4 py-3 font-semibold w-48">Catatan (Opsional)</th>
+            <th className="px-4 py-3 font-semibold w-[22%] min-w-[200px]">Catatan (Opsional)</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">

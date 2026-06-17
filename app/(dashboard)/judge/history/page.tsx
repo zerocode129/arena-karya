@@ -6,7 +6,7 @@ import FilterDropdown from '@/components/ui/FilterDropdown';
 import Pagination from '@/components/ui/Pagination';
 import Toast from '@/components/ui/Toast'; 
 import { fetchJudgeData } from '@/services/judge/judgeAssignments';
-import { History, CalendarDays, ListFilter, Loader2 } from 'lucide-react';
+import { History, CalendarDays, Filter, Loader2 } from 'lucide-react';
 import TaskCard, { TaskType } from '@/components/ui/JudgeTaskCard';
 
 // --- TYPES ---
@@ -142,7 +142,7 @@ export default function JudgeHistoryPage() {
           <div className="flex items-center gap-2">
             {/* Dropdown Filter Status */}
             <FilterDropdown 
-              icon={<ListFilter className="w-4 h-4 text-gray-500" />} 
+              icon={<Filter className="w-4 h-4 text-gray-500" />} 
               value={filterStatus}
               options={statusFilterOptions}
               onChange={(val: string) => setFilterStatus(val)}

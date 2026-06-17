@@ -4,16 +4,18 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import Link from "next/link";
+import { getAssignmentSummary } from "@/services/judge/judgeSummary"; 
 import { supabase } from "@/lib/supabase"; 
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
 import SummaryTable from "@/components/ui/SummaryTable";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 
+
 export default function SummaryPage() {
   const params = useParams();
   const router = useRouter();
-  const assignmentId = params.assignmentId;
+  const assignmentId = params.assignmentId as string;
 
   const [loading, setLoading] = useState(true);
   const [judgeId, setJudgeId] = useState<number | null>(null);
@@ -36,103 +38,31 @@ export default function SummaryPage() {
     setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3000);
   };
 
-  useEffect(() => {
-    fetchSummaryData();
-  }, [assignmentId]);
-
   const fetchSummaryData = async () => {
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+    const data = await getAssignmentSummary(assignmentId);
+    
+    setJudgeId(data.judgeId);
+    setHeaderInfo(data.headerInfo);
+    setCriteria(data.criteria);
+    setSubmissions(data.submissions);
+    setScores(data.scores);
+    setRanks(data.ranks);
 
-      // 1. Ambil Info Assignment
-      const { data: assignmentData, error: assignError } = await supabase
-        .from("judge_assignments")
-        .select(`
-          judge_id, stage_id,
-          stages (
-            stage_name,
-            competitions ( competition_name, type, events (event_name) )
-          )
-        `)
-        .eq("assignment_id", assignmentId)
-        .single();
-
-      if (assignError || !assignmentData) throw assignError;
-      
-      const stgId = assignmentData.stage_id;
-      const jId = assignmentData.judge_id;
-      setJudgeId(jId);
-      setHeaderInfo({
-        eventName: assignmentData.stages.competitions.events.event_name,
-        compName: assignmentData.stages.competitions.competition_name,
-        stageName: assignmentData.stages.stage_name,
-        compType: assignmentData.stages.competitions.type,
-      });
-
-      // 2. Ambil Kriteria
-      const { data: critData } = await supabase
-        .from("evaluation_criteria")
-        .select("*")
-        .eq("stage_id", stgId)
-        .order("criteria_id", { ascending: true });
-      setCriteria(critData || []);
-
-      // 3. Ambil Submissions & Scores
-      const { data: subData } = await supabase
-        .from("submissions")
-        .select(`
-          submission_id, file_url, link_url,
-          entries ( entry_name, entry_members ( member_id, participants ( profiles ( username ) ) ) ),
-          evaluations ( criteria_id, score )
-        `)
-        .eq("stage_id", stgId);
-
-      const formattedSubmissions = subData || [];
-      
-      // Ambil Ranks dari SQL View
-      const { data: rankData } = await supabase
-        .from("judge_submission_ranks")
-        .select("*")
-        .eq("judge_id", jId);
-
-      // Map Scores & Ranks
-      const initialScores: any = {};
-      const initialRanks: any = {};
-      
-      formattedSubmissions.forEach((sub: any) => {
-        const myEvals = sub.evaluations || [];
-        if (myEvals.length > 0) {
-          initialScores[sub.submission_id] = {};
-          myEvals.forEach((ev: any) => {
-            initialScores[sub.submission_id][ev.criteria_id] = ev.score;
-          });
-        }
-      });
-
-      rankData?.forEach((r: any) => {
-        initialRanks[r.submission_id] = { avg_judge: r.avg_judge, judge_rank: r.judge_rank };
-      });
-
-      // Sort submissions berdasarkan Rank (1, 2, 3...)
-      formattedSubmissions.sort((a, b) => {
-        const rankA = initialRanks[a.submission_id]?.judge_rank ?? 9999;
-        const rankB = initialRanks[b.submission_id]?.judge_rank ?? 9999;
-        return rankA - rankB;
-      });
-
-      setSubmissions(formattedSubmissions);
-      setScores(initialScores);
-      setRanks(initialRanks);
-
-    } catch (err) {
-      console.error(err);
-      showToast("Gagal memuat data rekap", "error");
+    } catch (err: any) {
+    console.error(err);
+    showToast(err.message || "Gagal memuat data rekap", "error");
     } finally {
-      setLoading(false);
+    setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (assignmentId) {
+      fetchSummaryData();
+    }
+  }, [assignmentId]);
 
   const handleOpenFile = async (filePath: string) => {
     try {
@@ -145,11 +75,12 @@ export default function SummaryPage() {
   };
 
   const handleSelesaiClick = () => {
-    // Validasi: Cek apakah semua submission memiliki nilai untuk semua kriteria
+    // Cek apakah semua submission memiliki nilai untuk semua kriteria
     let isIncomplete = false;
     for (const sub of submissions) {
       for (const crit of criteria) {
-        if (scores[sub.submission_id]?.[crit.criteria_id] === undefined) {
+        const currentScore = scores[sub.submission_id]?.[crit.criteria_id];      
+        if (currentScore === undefined || currentScore === null || currentScore === "") {
           isIncomplete = true;
           break;
         }
@@ -217,9 +148,9 @@ export default function SummaryPage() {
       {/* HEADER */}
       <div className="bg-white mb-5 px-4">
         <div>
-          <p className="text-sm font-semibold text-blue-600">{headerInfo.eventName}</p>
-          <h1 className="text-2xl font-bold text-gray-900">{headerInfo.compName}</h1>
-          <p className="text-gray-500 font-medium">Tahap: {headerInfo.stageName} (Rangkuman Nilai)</p>
+          <p className="text-xl font-bold text-primary">{headerInfo.eventName}</p>
+          <h1 className="text-lg font-semibold text-gray-900">{headerInfo.compName}</h1>
+          <p className="text-s text-gray-500 font-medium">Tahap: {headerInfo.stageName} (Rangkuman Nilai)</p>
         </div>
       </div>
 
@@ -235,17 +166,19 @@ export default function SummaryPage() {
           startIndex={startIndex}
         />
 
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          itemsPerPage={itemsPerPage}
-          startIndex={startIndex}
-          endIndex={startIndex + itemsPerPage}
-          onPageChange={setCurrentPage}
-          onItemsPerPageChange={setItemsPerPage}
-          itemName="Karya"
-        />
+        {totalPages > 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            startIndex={startIndex}
+            endIndex={startIndex + itemsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+            itemName="Karya"
+          />
+        )}
       </div>
 
       {/* STICKY FOOTER NAVIGATION */}

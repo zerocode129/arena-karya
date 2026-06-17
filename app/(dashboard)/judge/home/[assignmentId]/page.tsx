@@ -4,7 +4,6 @@ import { useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Search, Save, ArrowRight } from "lucide-react";
 import Link from "next/link";
-// Sesuaikan import path Supabase dan komponenmu
 import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
@@ -33,6 +32,7 @@ export default function JudgingPage() {
   
   // Toast State
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
+  const [isDirty, setIsDirty] = useState(false);
 
   const showToast = (message: string, type: string = "success") => {
     setToast({ show: true, message, type });
@@ -49,17 +49,23 @@ export default function JudgingPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // 1. Ambil Judge ID & Info Assignment
+      // Ambil Judge ID & Info Assignment
       const { data: assignmentData, error: assignError } = await supabase
         .from("judge_assignments")
         .select(`
           judge_id,
           stage_id,
+          status,
           stages (
             stage_name,
             competitions (
               competition_name, type,
               events (event_name)
+            ),
+            stage_timelines (
+              timeline_type,
+              start_date,
+              end_date
             )
           )
         `)
@@ -67,6 +73,41 @@ export default function JudgingPage() {
         .single();
 
       if (assignError || !assignmentData) throw assignError;
+
+      // Validasi
+      const currentStatus = assignmentData.status;
+      
+      if (currentStatus === 'completed' || currentStatus === 'cancelled') {
+        showToast(`Tugas ini telah ${currentStatus === 'completed' ? 'Selesai' : 'Dibatalkan'}. Mengalihkan ke riwayat...`, "error");
+        setTimeout(() => {
+          router.push(`/judge/history/${assignmentId}`);
+        }, 2000);
+        return;
+      }
+
+      // Cek Tanggal Penjurian
+      const judgingTimeline = assignmentData.stages.stage_timelines?.find(
+        (t: any) => t.timeline_type === 'judging'
+      );
+
+      if (judgingTimeline) {
+        const now = new Date();
+        const start = new Date(judgingTimeline.start_date);
+        const end = new Date(judgingTimeline.end_date);
+        end.setHours(23, 59, 59, 999);
+
+        if (now < start) {
+          showToast("Penjurian belum dimulai. Mengalihkan ke Beranda...", "error");
+          setTimeout(() => router.push('/judge/home'), 2000);
+          return;
+        }
+
+        if (now > end) {
+          showToast("Waktu penjurian sudah berakhir. Mengalihkan ke Beranda...", "error");
+          setTimeout(() => router.push('/judge/home'), 2000);
+          return;
+        }
+      }
       
       const stgId = assignmentData.stage_id;
       setJudgeId(assignmentData.judge_id);
@@ -109,9 +150,6 @@ export default function JudgingPage() {
       const initialNotes: any = {};
       
       formattedSubmissions.forEach((sub: any) => {
-        // Filter evaluations hanya milik juri ini (dilakukan via mapping jika backend mengembalikan semua)
-        // Idealnya query difilter `.eq('evaluations.judge_id', judgeId)` tapi postgrest bersarang kadang butuh rpc.
-        // Kita asumsikan RLS atau kita set via client:
         const myEvals = sub.evaluations || []; 
         
         if (myEvals.length > 0) {
@@ -119,7 +157,7 @@ export default function JudgingPage() {
           myEvals.forEach((ev: any) => {
             initialScores[sub.submission_id][ev.criteria_id] = ev.score;
             if (ev.notes && !initialNotes[sub.submission_id]) {
-               initialNotes[sub.submission_id] = ev.notes; // Ambil note dari kriteria pertama yang ada
+               initialNotes[sub.submission_id] = ev.notes;
             }
           });
         }
@@ -137,7 +175,6 @@ export default function JudgingPage() {
 
   // --- Handlers ---
   const handleScoreChange = (submissionId: number, criteriaId: number, value: string) => {
-    // Validasi rentang nilai 0-100
     let numVal = parseFloat(value);
     if (numVal > 100) value = "100";
     if (numVal < 0) value = "0";
@@ -149,13 +186,26 @@ export default function JudgingPage() {
         [criteriaId]: value,
       },
     }));
+    setIsDirty(true);
   };
 
   const handleNoteChange = (submissionId: number, value: string) => {
     setNotes((prev) => ({ ...prev, [submissionId]: value }));
+    setIsDirty(true);
   };
 
-  const handleSaveAll = async () => {
+  useEffect(() => {
+    if (!isDirty) return;
+    
+    const timeoutId = setTimeout(() => {
+      handleSaveAll(true);
+      setIsDirty(false);
+    }, 2000); // Jeda 2 detik setelah selesai mengetik
+
+    return () => clearTimeout(timeoutId);
+  }, [scores, notes, isDirty]);
+
+  const handleSaveAll = async (isAutoSave = false) => {
     if (!judgeId) return;
     
     // Siapkan array data untuk upsert
@@ -183,10 +233,7 @@ export default function JudgingPage() {
       });
     });
 
-    if (upsertData.length === 0) {
-      showToast("Tidak ada nilai baru untuk disimpan", "warning");
-      return;
-    }
+    if (upsertData.length === 0) return;
 
     try {
       const { error } = await supabase
@@ -194,7 +241,8 @@ export default function JudgingPage() {
         .upsert(upsertData, { onConflict: 'submission_id, judge_id, criteria_id' });
 
       if (error) throw error;
-      showToast("Perubahan berhasil tersimpan!", "success");
+      
+      showToast(isAutoSave ? "Perubahan tersimpan otomatis!" : "Perubahan berhasil tersimpan!", "success");
     } catch (error) {
       console.error(error);
       showToast("Gagal menyimpan perubahan", "error");
@@ -294,18 +342,12 @@ export default function JudgingPage() {
           <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full uppercase tracking-wide">
             {headerInfo.compType === 'team' ? 'Tim' : 'Individu'}
           </span>
-          <span className="text-sm text-gray-500 hidden sm:inline-block">
-            Silahkan Simpan Perubahan Tabel Secara Berkala.
-          </span>
         </div>
-        
-        <button
-          onClick={handleSaveAll}
-          className="flex items-center gap-2 px-4 py-2 bg-accent text-sm font-medium rounded-lg hover:bg-yellow-600 transition"
-        >
+
+        <div className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg text-green-700 bg-green-50 border border-green-200 transition-all">
           <Save className="h-4 w-4" />
-          Simpan Perubahan
-        </button>
+          {isDirty ? 'Menyimpan...' : 'Perubahan tersimpan otomatis'}
+        </div>
       </div>
 
       {/* MAIN CONTENT AREA */}
@@ -322,17 +364,19 @@ export default function JudgingPage() {
           startIndex={startIndex}
         />
 
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          itemsPerPage={itemsPerPage}
-          startIndex={startIndex}
-          endIndex={startIndex + itemsPerPage}
-          onPageChange={setCurrentPage}
-          onItemsPerPageChange={setItemsPerPage}
-          itemName="Karya"
-        />
+        {totalPages > 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            startIndex={startIndex}
+            endIndex={startIndex + itemsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+            itemName="Karya"
+          />
+        )}
       </div>
 
       {/* STICKY FOOTER NAVIGATION */}
