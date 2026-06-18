@@ -7,7 +7,7 @@ import ConfirmPopup from '@/components/ui/ConfirmPopup';
 import PaymentModal from './PaymentModal';
 import { Trophy, Flag, FileUp, Headphones, ArrowLeft } from 'lucide-react';
 
-export default function SelectPackagePage() {
+export default function OrganizerSelectPackagePage() {
   const router = useRouter();
 
   const [isModalOpen, setIsModalOpen] = useState(false);

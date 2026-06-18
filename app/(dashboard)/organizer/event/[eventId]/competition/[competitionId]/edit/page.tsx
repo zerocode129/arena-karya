@@ -141,7 +141,7 @@ const HoldButton = ({ onAction, children, className, ...props }: HoldButtonProps
     );
 };
 
-export default function EditCompetitionPage() {
+export default function OrganizerEditCompetitionPage() {
     const params = useParams();
     const router = useRouter();
     const eventId = params.eventId;

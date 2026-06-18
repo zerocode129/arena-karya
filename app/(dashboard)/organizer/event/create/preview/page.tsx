@@ -9,7 +9,7 @@ import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import { Type, Image, FileText, Settings } from "lucide-react";
 import PosterModal from "@/components/ui/PosterModal";
 
-export default function CreateEventPreview() {
+export default function OrganizerCreateEventPreviewPage() {
   const router = useRouter();
   const { formData, resetForm } = useEventForm();
 

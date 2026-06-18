@@ -17,7 +17,7 @@ interface PackageData {
   } | null;
 }
 
-export default function CreateEventDetail() {
+export default function OrganizerCreateEventDetailPage() {
   const router = useRouter();
   const { formData, setFormData } = useEventForm();
 

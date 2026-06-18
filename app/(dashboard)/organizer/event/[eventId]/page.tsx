@@ -7,13 +7,14 @@ import {
     Info, X, CircleAlert, ArrowRight
 } from "lucide-react";
 import { useState, useEffect } from "react";
+import Link from "next/link"
 import { supabase } from "@/lib/supabase";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import PosterModal from "@/components/ui/PosterModal";
 import { usePoster } from "@/hooks/usePoster";
 import { getDocumentUrl } from "@/services/url/getDocumentUrl";
 
-export default function DetailEventPage() {
+export default function OrganizerEventDetailPage() {
     const params = useParams();
     const router = useRouter();
     const eventId = params.eventId;
@@ -704,16 +705,18 @@ export default function DetailEventPage() {
                                             <div className="flex items-center justify-center gap-2">
                                                 {event.is_published ? (
                                                     <>
-                                                        <button
+                                                        <Link
+                                                            href={`/organizer/event/${event.event_id}/competition/${comp.competition_id}/detail`}
                                                             className="flex items-center gap-1 bg-primary text-white px-3 py-1.5 rounded-lg font-bold hover:bg-blue-700 text-xs shadow-sm transition-all"
                                                         >
                                                             Detail <ArrowRight size={14} className="ml-0.5" />
-                                                        </button>
-                                                        <button
+                                                        </Link>
+                                                        <Link
+                                                            href={`/organizer/event/${event.event_id}/competition/${comp.competition_id}/timeline`}
                                                             className="flex items-center gap-1 bg-primary text-white px-3 py-1.5 rounded-lg font-bold hover:bg-blue-700 text-xs shadow-sm transition-all"
                                                         >
                                                             Timeline <ArrowRight size={14} className="ml-0.5" />
-                                                        </button>
+                                                        </Link>
                                                     </>
                                                 ) : (
                                                     <>
