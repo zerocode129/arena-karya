@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useState, ReactNode } from "react";
 
-// Tipe data untuk form kita
 interface EventFormData {
   title: string;
   description: string;
@@ -18,7 +17,6 @@ interface EventFormData {
   packageName: string;
 }
 
-// Inisialisasi state kosong
 const defaultData: EventFormData = {
   title: "",
   description: "",
@@ -58,7 +56,6 @@ export function EventFormProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Hook buatan sendiri biar gampang dipakai di halaman lain
 export function useEventForm() {
   const context = useContext(EventFormContext);
   if (!context) throw new Error("useEventForm harus digunakan di dalam EventFormProvider");
