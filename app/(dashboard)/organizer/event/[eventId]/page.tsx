@@ -1,7 +1,6 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import Image from "next/image";
 import {
     ChevronLeft, Calendar, Globe, MapPin, Flag, FileText,
     Search, Filter, Users, User, Edit, Trash2, CheckCircle2,
@@ -10,6 +9,9 @@ import {
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import FilterDropdown from "@/components/ui/FilterDropdown";
+import PosterModal from "@/components/ui/PosterModal";
+import { usePoster } from "@/hooks/usePoster";
+import { getDocumentUrl } from "@/services/url/getDocumentUrl";
 
 export default function DetailEventPage() {
     const params = useParams();
@@ -41,6 +43,20 @@ export default function DetailEventPage() {
     const [isDeleteConfirmModalOpen, setIsDeleteConfirmModalOpen] = useState(false);
     const [competitionToDelete, setCompetitionToDelete] = useState<any>(null);
     const [isPublishConfirmModalOpen, setIsPublishConfirmModalOpen] = useState(false);
+
+    // --- STATE POSTER ---
+    const posterSrc = usePoster(event?.poster);
+
+    // --- STATE PACKAGE ---
+    const pkgName = event?.packages?.package_name || event?.package_payments?.packages?.package_name || "-";
+
+    // Badge Style
+    let badgeStyle = "bg-green-500 text-white";
+    if (pkgName.toUpperCase() === "KARYA") {
+        badgeStyle = "bg-primary text-white";
+    } else if (pkgName.toUpperCase() === "MAHAKARYA") {
+        badgeStyle = "bg-accent text-white";
+    }
 
     const fetchEventDetails = async () => {
         try {
@@ -155,10 +171,8 @@ export default function DetailEventPage() {
     }, [eventId]);
 
     const initDefaultStages = async (supabase: any, competitionId: number, packageName: string, startDate: string, endDate: string) => {
-        const pkg = (packageName || "mahakarya").toLowerCase();
-
         let stageConfigs: any[] = [];
-        if (pkg === "karsa") {
+        if (pkgName === "KARSA") {
             stageConfigs = [
                 {
                     stage_name: "Pendaftaran",
@@ -180,7 +194,7 @@ export default function DetailEventPage() {
                     ]
                 }
             ];
-        } else if (pkg === "karya") {
+        } else if (pkgName === "KARYA") {
             stageConfigs = [
                 {
                     stage_name: "Pendaftaran",
@@ -318,7 +332,6 @@ export default function DetailEventPage() {
         } else {
             // Initialize default stages and timelines based on package
             try {
-                const pkgName = event?.packages?.package_name || event?.package_payments?.packages?.package_name || "mahakarya";
                 const startDate = event?.start_date || new Date().toISOString().split('T')[0];
                 const endDate = event?.end_date || new Date().toISOString().split('T')[0];
 
@@ -446,17 +459,7 @@ export default function DetailEventPage() {
             {/* 2. Banner & Header Event */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="h-[267px] w-full bg-gray-200 relative">
-                    {event.poster ? (
-                        <img
-                            src={event.poster}
-                            alt={event.event_name}
-                            className="w-full h-full object-cover"
-                        />
-                    ) : (
-                        <div className="absolute inset-0 flex items-center justify-center text-gray-400 font-semibold bg-gray-150">
-                            [Belum ada poster event]
-                        </div>
-                    )}
+                    <PosterModal src={posterSrc} alt={event.event_name} />
                 </div>
 
                 <div className="p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -464,9 +467,9 @@ export default function DetailEventPage() {
                         {/* Title & Package Badge */}
                         <div className="flex items-center gap-3 flex-wrap">
                             <h1 className="text-2xl font-bold text-[#2a2a2a]">{event.event_name}</h1>
-                            <div className="bg-[#1A73E8] px-3 py-1 rounded-md">
+                            <div className={`px-3 py-1 rounded-md ${badgeStyle}`}>
                                 <span className="text-[10px] sm:text-xs font-bold text-white uppercase tracking-wider">
-                                    {event.package_payments?.packages?.package_name || "DRAFT"}
+                                    {event.package_payments?.packages?.package_name || "-"}
                                 </span>
                             </div>
                         </div>
@@ -534,14 +537,14 @@ export default function DetailEventPage() {
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2 text-gray-500">
                                     <MapPin size={18} />
-                                    <span className="font-bold">Lokasi</span>
+                                    <span className="font-regular">Lokasi</span>
                                 </div>
                                 <p className="font-bold text-gray-800">{event.location || "Online / Belum ditentukan"}</p>
                             </div>
                             <div className="space-y-1">
                                 <div className="flex items-center gap-2 text-gray-500">
                                     <Flag size={18} />
-                                    <span className="font-bold">Multi Lomba</span>
+                                    <span className="font-regular">Multi Lomba</span>
                                 </div>
                                 <p className="font-bold text-gray-800">{event.allow_multi_comp ? "Ya" : "Tidak"}</p>
                             </div>
@@ -554,7 +557,7 @@ export default function DetailEventPage() {
                     <h2 className="text-xl font-semibold mb-4 text-black">Dokumen</h2>
                     {event.event_guidebook ? (
                         <a
-                            href={event.event_guidebook.startsWith("http") ? event.event_guidebook : supabase.storage.from("events").getPublicUrl(`guidebooks/${event.event_guidebook}`).data.publicUrl}
+                            href={getDocumentUrl(event?.event_guidebook, 'events')}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="border border-gray-200 rounded-lg p-4 flex flex-col gap-2 bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
@@ -639,7 +642,8 @@ export default function DetailEventPage() {
                                 options={[
                                     { label: "Semua Status", value: "all" },
                                     { label: "Draft", value: "draft" },
-                                    { label: "Ready", value: "ready" }
+                                    { label: "Ready", value: "ready" },
+                                    { label: "Berakhir", value: "end" }
                                 ]}
                             />
                             {!event.is_published && (

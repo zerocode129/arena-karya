@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import FilterDropdown from "@/components/ui/FilterDropdown";
+import { getDocumentUrl } from "@/services/url/getDocumentUrl";
 
 const defaultTimelines = (stageType: string) => {
     if (stageType === 'registration') {
@@ -963,16 +964,17 @@ export default function EditCompetitionPage() {
             try {
                 const fileExt = file.name.split('.').pop();
                 const fileName = `${Date.now()}_guidebook.${fileExt}`;
-                const filePath = `guidebooks/comp_${competitionId}/${fileName}`;
+
+                const relativePath = `event_${eventId}/${fileName}`;
+                const filePath = `guidebooks/${relativePath}`;
 
                 const { error: uploadError } = await supabase.storage
                     .from('competitions')
                     .upload(filePath, file, { upsert: true });
 
                 if (uploadError) throw uploadError;
+                setGuidebookUrl(relativePath);
 
-                const { data } = supabase.storage.from("competitions").getPublicUrl(filePath);
-                setGuidebookUrl(data.publicUrl);
                 showToast("Buku panduan berhasil diunggah!", "success");
             } catch (error: any) {
                 showToast(`Gagal mengunggah file: ${error.message}`, "error");
@@ -1374,18 +1376,11 @@ export default function EditCompetitionPage() {
 
     return (
         <div className="flex flex-col gap-6 pb-12 text-[#2a2a2a]">
-
-            {/* ========================================= */}
-            {/* HEADER ATAS & BREADCRUMB                  */}
-            {/* ========================================= */}
             <div className="flex flex-wrap items-center justify-between border-b border-gray-200 pb-4 gap-4">
-                <div className="flex items-center gap-2 text-sm text-gray-500 font-semibold">
-                    <span>{eventName || "Event"}</span>
-                    <ChevronRight size={16} />
-                    <span className="text-primary font-bold">{competitionName || "Lomba"}</span>
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900">{competitionName || "Pengaturan Lomba"}</h1>
+                    <p className="text-gray-500 text-sm">Kelola pengaturan lomba Anda</p>
                 </div>
-
-                {/* Tombol Aksi Kanan Atas */}
                 <div className="flex items-center gap-3">
                     <button
                         onClick={() => router.back()}
@@ -1406,26 +1401,20 @@ export default function EditCompetitionPage() {
                 </div>
             </div>
 
-            {/* Judul Halaman */}
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900">{competitionName || "Pengaturan Lomba"}</h1>
-                <p className="text-gray-500 text-sm">Kelola pengaturan lomba Anda</p>
-            </div>
-
             {/* ========================================= */}
             {/* TAB SELECTOR (INFORMASI VS TAHAPAN)       */}
             {/* ========================================= */}
-            <div className="flex bg-gray-100 p-1 rounded-xl w-fit border border-gray-200">
+            <div className="flex bg-gray-100 p-2 rounded-4xl w-fit border border-gray-200">
                 <button
                     onClick={() => handleTabChange("informasi")}
-                    className={`px-6 py-2 rounded-lg font-semibold text-sm transition-all ${activeTab === "informasi" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
+                    className={`px-6 py-2 rounded-2xl font-semibold text-sm transition-all ${activeTab === "informasi" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
                         }`}
                 >
                     Informasi
                 </button>
                 <button
                     onClick={() => handleTabChange("tahapan")}
-                    className={`px-6 py-2 rounded-lg font-semibold text-sm transition-all ${activeTab === "tahapan" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
+                    className={`px-6 py-2 rounded-2xl font-semibold text-sm transition-all ${activeTab === "tahapan" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
                         }`}
                 >
                     Tahapan
@@ -1728,7 +1717,7 @@ export default function EditCompetitionPage() {
                                         <div className="flex flex-col">
                                             <span className="text-sm font-semibold text-gray-800">Panduan Teknis Lomba</span>
                                             <a
-                                                href={guidebookUrl}
+                                                href={getDocumentUrl(guidebookUrl, 'competitions')}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-xs text-primary hover:underline font-bold mt-0.5"
