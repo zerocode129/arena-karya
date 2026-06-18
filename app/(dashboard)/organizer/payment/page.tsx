@@ -8,6 +8,7 @@ import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import Toast from "@/components/ui/Toast";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
+import Pagination from "@/components/ui/Pagination";
 
 type PaymentStatus = "success" | "verified" | "rejected";
 
@@ -66,9 +67,16 @@ export default function OrganizerPaymentPage() {
   const [showRejectPopup, setShowRejectPopup] = useState(false);
   const [toast, setToast] = useState({ show: false, type: "success", message: "" });
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
   const showToast = (message: string, type: "success" | "error" | "warning" = "success") => {
     setToast({ show: true, type, message });
     setTimeout(() => setToast({ show: false, type: "success", message: "" }), 3000);
+  };
+
+  const truncateText = (text: string, maxLength: number = 15) => {
+    return text.length > maxLength ? text.substring(0, maxLength) + "..." : text;
   };
 
   useEffect(() => {
@@ -140,6 +148,10 @@ export default function OrganizerPaymentPage() {
     };
     fetchPayments();
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, eventFilter, competitionFilter, statusFilter, sortOrder]);
 
   useEffect(() => {
     const fetchSignedUrl = async () => {
@@ -243,6 +255,12 @@ export default function OrganizerPaymentPage() {
     return result;
   }, [payments, search, eventFilter, competitionFilter, statusFilter, sortOrder]);
 
+  const totalItems = filteredPayments.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedPayments = filteredPayments.slice(startIndex, endIndex);
+
   const totalPayments = payments.length;
   const verifiedCount = payments.filter((i) => i.status === "verified").length;
   const processingCount = payments.filter((i) => i.status === "success").length;
@@ -258,8 +276,18 @@ export default function OrganizerPaymentPage() {
         searchPlaceholder="Cari peserta, event, atau lomba..."
         customFilters={
           <>
-            <FilterDropdown value={eventFilter} onChange={setEventFilter} options={eventOptions} label={eventFilter || "Semua Event"} />
-            <FilterDropdown value={competitionFilter} onChange={setCompetitionFilter} options={competitionOptions} label={competitionFilter || "Semua Lomba"} />
+            <FilterDropdown 
+              value={eventFilter} 
+              onChange={setEventFilter} 
+              options={eventOptions} 
+              label={truncateText(eventFilter || "Semua Event", 20)} 
+            />
+            <FilterDropdown 
+              value={competitionFilter} 
+              onChange={setCompetitionFilter} 
+              options={competitionOptions} 
+              label={truncateText(competitionFilter || "Semua Lomba", 20)} 
+            />
             <FilterDropdown 
               value={statusFilter} 
               onChange={setStatusFilter} 
@@ -303,12 +331,13 @@ export default function OrganizerPaymentPage() {
           <div className="p-3">
             {isLoading ? (
               <div className="flex justify-center py-20 text-[#777777]">Loading...</div>
-            ) : filteredPayments.length === 0 ? (
+            ) : paginatedPayments.length === 0 ? (
               <div className="flex justify-center py-20 text-[#777777]">Tidak ada entri yang perlu diproses.</div>
             ) : (
-              filteredPayments.map((payment, index) => {
+              paginatedPayments.map((payment, index) => {
                 const selected = selectedPayment?.paymentId === payment.paymentId;
                 const status = getStatusConfig(payment.status);
+                const nomorUrut = startIndex + index + 1;
 
                 return (
                   <div
@@ -316,7 +345,7 @@ export default function OrganizerPaymentPage() {
                     onClick={() => setSelectedPayment(payment)}
                     className={`mb-2 cursor-pointer transition-all duration-200 grid grid-cols-[70px_1.5fr_1.8fr_1fr_1fr] px-4 py-4 rounded-xl border ${selected ? "border-[#1A73E8] shadow-md bg-[#F9FBFF]" : "border-transparent hover:bg-[#FAFAFA]"}`}
                   >
-                    <div className="flex items-center text-sm text-[#777777]">{index + 1}</div>
+                    <div className="flex items-center text-sm text-[#777777]">{nomorUrut}</div>
                     <div className="flex items-center">
                       <p className="font-medium text-[#2A2A2A]">{payment.username}</p>
                     </div>
@@ -421,6 +450,26 @@ export default function OrganizerPaymentPage() {
           )}
         </div>
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="px-5 pb-5 border-t border-[#ECECEC]">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            startIndex={startIndex}
+            endIndex={endIndex}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(items) => {
+              setItemsPerPage(items);
+              setCurrentPage(1);
+            }}
+            itemName="pembayaran"
+          />
+        </div>
+      )}
 
       <ConfirmPopup isOpen={showApprovePopup} title="Terima Pembayaran?" message="Apakah Anda yakin data transfer ini sudah benar dan masuk?" onCancel={() => setShowApprovePopup(false)} onConfirm={() => selectedPayment && handleUpdateStatus(selectedPayment.paymentId, "verified")} />
       <ConfirmPopup isOpen={showRejectPopup} title="Tolak Pembayaran?" message="Apakah Anda yakin ingin menolak? Pastikan Anda mengisi alasan penolakan." onCancel={() => setShowRejectPopup(false)} onConfirm={() => {
