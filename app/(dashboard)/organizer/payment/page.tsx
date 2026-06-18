@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, Suspense } from "react";
 import { Icon } from "@iconify/react";
 import { supabase } from "@/lib/supabase"; 
-
+import { useSearchParams } from "next/navigation";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import Toast from "@/components/ui/Toast";
@@ -50,18 +50,21 @@ function getStatusConfig(status: PaymentStatus) {
   }
 }
 
-export default function OrganizerPaymentPage() {
+function PaymentContent() {
+  const searchParams = useSearchParams();
+
   const [payments, setPayments] = useState<PaymentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedPayment, setSelectedPayment] = useState<PaymentItem | null>(null);
   const [signedProofUrl, setSignedProofUrl] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
-  const [eventFilter, setEventFilter] = useState("");
-  const [competitionFilter, setCompetitionFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("success"); // Default filter 'success'
-  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
 
+  const [eventFilter, setEventFilter] = useState(searchParams.get("event") || "");
+  const [competitionFilter, setCompetitionFilter] = useState(searchParams.get("competition") || "");
+  const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "success"); 
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  
   const [reason, setReason] = useState("");
   const [showApprovePopup, setShowApprovePopup] = useState(false);
   const [showRejectPopup, setShowRejectPopup] = useState(false);
@@ -479,5 +482,13 @@ export default function OrganizerPaymentPage() {
       }} />
       <Toast show={toast.show} type={toast.type as any} message={toast.message} />
     </div>
+  );
+}
+
+export default function OrganizerPaymentPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Memuat data...</div>}>
+      <PaymentContent />
+    </Suspense>
   );
 }
