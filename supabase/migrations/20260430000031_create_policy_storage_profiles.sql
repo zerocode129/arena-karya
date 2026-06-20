@@ -1,4 +1,4 @@
--- Policy Storage (Bucket: profiles)
+ Policy Storage (Bucket: profiles)
 -- Buat policy INSERT baru untuk peserta
 CREATE POLICY "Upload own avatar" ON storage.objects FOR INSERT TO authenticated 
 WITH CHECK (

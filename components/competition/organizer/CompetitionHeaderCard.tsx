@@ -1,15 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Flag, List, Users } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 interface CompetitionHeaderCardProps {
-  competitionName: string;
-  status: string;
-  minStartDate?: string | null;
-  maxEndDate?: string | null;
-  activeStageName?: string | null;
-  activeTimelineType?: string | null;
-  participantCount: number;
+  competitionId: string;
+  activeStageId?: number;
 }
 
 // Helpers
@@ -45,26 +42,149 @@ const formatStageToRoman = (stageName?: string | null) => {
 };
 
 export default function CompetitionHeaderCard({
-  competitionName,
-  status,
-  minStartDate,
-  maxEndDate,
-  activeStageName,
-  activeTimelineType,
-  participantCount,
+  competitionId,
+  activeStageId,
 }: CompetitionHeaderCardProps) {
+  const [data, setData] = useState({
+    competitionName: "",
+    status: "",
+    minStartDate: null as string | null,
+    maxEndDate: null as string | null,
+    activeStageName: null as string | null,
+    activeTimelineType: null as string | null,
+    participantCount: 0
+  });
+
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!competitionId) return;
+      setLoading(true);
+
+      try {
+        // 1. Competition info
+        const { data: comp } = await supabase
+          .from("competitions")
+          .select("competition_name, status")
+          .eq("competition_id", competitionId)
+          .single();
+
+        // 2. Participant count
+        const { count } = await supabase
+          .from("entries")
+          .select("*", { count: "exact", head: true })
+          .eq("competition_id", competitionId);
+
+        // 3. Stages and Timelines
+        const { data: stages } = await supabase
+          .from("stages")
+          .select(`
+            stage_id, stage_name,
+            stage_timelines ( timeline_type, start_date, end_date )
+          `)
+          .eq("competition_id", competitionId)
+          .order("stage_id", { ascending: true });
+
+        let minDate: Date | null = null;
+        let maxDate: Date | null = null;
+        let currentActiveType: string | null = null;
+        let currentActiveStageName: string | null = null;
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        if (stages) {
+          stages.forEach((stg: any) => {
+            if (activeStageId && stg.stage_id === activeStageId) {
+               currentActiveStageName = stg.stage_name;
+            }
+
+            stg.stage_timelines?.forEach((tl: any) => {
+              if (tl.start_date) {
+                const start = new Date(tl.start_date);
+                start.setHours(0, 0, 0, 0);
+                if (!minDate || start < minDate) minDate = start;
+              }
+              if (tl.end_date) {
+                const end = new Date(tl.end_date);
+                end.setHours(23, 59, 59, 999);
+                if (!maxDate || end > maxDate) maxDate = end;
+              }
+
+              if (tl.start_date && tl.end_date) {
+                const start = new Date(tl.start_date);
+                const end = new Date(tl.end_date);
+                start.setHours(0, 0, 0, 0);
+                end.setHours(23, 59, 59, 999);
+                
+                if (today >= start && today <= end) {
+                  currentActiveType = tl.timeline_type;
+                  if (!activeStageId) {
+                     currentActiveStageName = stg.stage_name;
+                  }
+                }
+              }
+            });
+          });
+        }
+
+        setData({
+          competitionName: comp?.competition_name || "-",
+          status: comp?.status || "draft",
+          minStartDate: minDate ? (minDate as Date).toISOString() : null,
+          maxEndDate: maxDate ? (maxDate as Date).toISOString() : null,
+          activeStageName: currentActiveStageName,
+          activeTimelineType: currentActiveType,
+          participantCount: count || 0
+        });
+      } catch (err) {
+        console.error("Failed to fetch competition header data:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [competitionId, activeStageId]);
+
+  if (loading) {
+    return (
+      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 animate-pulse">
+        <div>
+          <div className="h-8 w-64 bg-gray-200 rounded mb-2"></div>
+          <div className="h-4 w-40 bg-gray-200 rounded"></div>
+        </div>
+        <div className="flex items-center gap-2 divide-x divide-gray-200">
+          <div className="flex items-center gap-3 pl-0 md:pl-6 px-4">
+            <div className="h-10 w-10 bg-gray-200 rounded-lg"></div>
+            <div><div className="h-4 w-16 bg-gray-200 rounded mb-1"></div><div className="h-3 w-10 bg-gray-200 rounded"></div></div>
+          </div>
+          <div className="flex items-center gap-3 pl-6 px-4">
+            <div className="h-10 w-10 bg-gray-200 rounded-lg"></div>
+            <div><div className="h-4 w-16 bg-gray-200 rounded mb-1"></div><div className="h-3 w-10 bg-gray-200 rounded"></div></div>
+          </div>
+          <div className="flex items-center gap-3 pl-6">
+            <div className="h-10 w-10 bg-gray-200 rounded-lg"></div>
+            <div><div className="h-4 w-16 bg-gray-200 rounded mb-1"></div><div className="h-3 w-10 bg-gray-200 rounded"></div></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <h1 className="text-2xl font-bold text-gray-900">{competitionName}</h1>
-          <span className={`px-3 py-1 text-xs font-semibold rounded-full ${status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
+          <h1 className="text-2xl font-bold text-gray-900">{data.competitionName}</h1>
+          <span className={`px-3 py-1 text-xs font-semibold rounded-full ${data.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
             <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current"></span>
-            {status === 'active' ? 'Aktif' : 'Selesai'}
+            {data.status === 'active' ? 'Aktif' : 'Selesai'}
           </span>
         </div>
         <p className="text-sm text-gray-500">
-          {formatDate(minStartDate)} - {formatDate(maxEndDate)}
+          {formatDate(data.minStartDate)} - {formatDate(data.maxEndDate)}
         </p>
       </div>
 
@@ -74,7 +194,7 @@ export default function CompetitionHeaderCard({
             <Flag className="text-xl" />
           </div>
           <div>
-            <p className="text-base font-bold text-gray-900">{formatStageToRoman(activeStageName)}</p>
+            <p className="text-base font-bold text-gray-900">{formatStageToRoman(data.activeStageName)}</p>
             <p className="text-xs text-gray-500">Babak</p>
           </div>
         </div>
@@ -85,7 +205,7 @@ export default function CompetitionHeaderCard({
           </div>
           <div>
             <p className="text-base font-bold text-gray-900">
-              {activeTimelineType ? translateTimeline(activeTimelineType) : "-"}
+              {data.activeTimelineType ? translateTimeline(data.activeTimelineType) : "-"}
             </p>
             <p className="text-xs text-gray-500">Tahapan</p>
           </div>
@@ -96,7 +216,7 @@ export default function CompetitionHeaderCard({
             <Users className="text-xl" />
           </div>
           <div>
-            <p className="text-base font-bold text-gray-900">{participantCount}</p>
+            <p className="text-base font-bold text-gray-900">{data.participantCount || "-"}</p>
             <p className="text-xs text-gray-500">Jumlah Peserta</p>
           </div>
         </div>

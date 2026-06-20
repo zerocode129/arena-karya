@@ -159,16 +159,18 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
             <p className="text-sm text-gray-600">
               Pemberian Sertifikat bisa berupa Link Luar atau Unggah File sertifikat kepada pemenang.
             </p>
-            <button 
-              disabled={!isAwardActive}
-              className={`w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all ${
-                isAwardActive 
-                ? "bg-blue-600 text-white hover:bg-blue-700 shadow-sm" 
-                : "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
-              }`}
-            >
-              Berikan Sertifikat <ArrowRight size={16} />
-            </button>
+            {isAwardActive ? (
+              <Link 
+                href={`/organizer/event/${competition.event_id}/competition/${competition.competition_id}/awards`}
+                className="w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm"
+              >
+                Berikan Sertifikat <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <div className="w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200">
+                Berikan Sertifikat <ArrowRight size={16} />
+              </div>
+            )}
           </div>
         </div>
       )}

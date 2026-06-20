@@ -12,7 +12,7 @@ export default function QualificationPage() {
   const params = useParams();
   const router = useRouter();
   const competitionId = params.competitionId as string;
-  const stageId = params.stageId as string; // Pastikan stageId didapat dari URL/Props
+  const stageId = params.stageId as string;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -24,7 +24,7 @@ export default function QualificationPage() {
   const [judges, setJudges] = useState<any[]>([]);
   const [awardCategories, setAwardCategories] = useState<any[]>([]);
   const [rows, setRows] = useState<any[]>([]);
-  
+
   // Input State
   const [selectedQualifications, setSelectedQualifications] = useState<Record<number, boolean>>({});
   const [selectedAwards, setSelectedAwards] = useState<Record<number, number | "">>({});
@@ -95,10 +95,10 @@ export default function QualificationPage() {
 
         // --- MENGOLAH DATA MATEMATIKA ---
         let processedRows: any[] = [];
-        
+
         participants?.forEach(p => {
           // Cari submission milik stage ini (diasumsikan submission terakhir/pertama adalah milik stage ini)
-          const submission = p.entries?.submissions?.[0]; 
+          const submission = p.entries?.submissions?.[0];
           const evals = submission?.evaluations || [];
 
           // Kalkulasi rata-rata per juri
@@ -120,7 +120,7 @@ export default function QualificationPage() {
           Object.keys(judgeScores).forEach(jId => {
             const avgForJudge = judgeScores[Number(jId)] / judgeEvalCounts[Number(jId)];
             judgeScores[Number(jId)] = avgForJudge; // Replace sum with average
-            
+
             totalScoreAllJudges += avgForJudge;
             judgesCount += 1;
           });
@@ -151,11 +151,11 @@ export default function QualificationPage() {
 
         processedRows.forEach((row, index) => {
           row.rank = index + 1;
-          
+
           // Logika Kelulusan: Jika status di DB sudah 'qualified', tetapkan true
           if (row.dbStatus === 'qualified') {
             initialChecks[row.participantId] = true;
-          } 
+          }
           // Logika Auto-Check: Jika belum final, dan masuk kuota ranking teratas
           else if (!isFinal && maxQualified > 0 && row.rank <= maxQualified && row.finalScore > 0) {
             initialChecks[row.participantId] = true;
@@ -190,7 +190,7 @@ export default function QualificationPage() {
       ...prev,
       [participantId]: categoryId
     }));
-    
+
     // Auto qualified jika dapat juara
     if (categoryId !== "") {
       setSelectedQualifications(prev => ({ ...prev, [participantId]: true }));
@@ -211,16 +211,17 @@ export default function QualificationPage() {
     setSaving(true);
     try {
       const isFinal = stage.stage_type === 'final';
-      
+
       // 1. Update Qualification Status di stage_participants
       const updatePromises = rows.map(row => {
         const isQualified = selectedQualifications[row.participantId];
         return supabase
           .from("stage_participants")
-          .update({ 
+          .update({
             qualification_status: isQualified ? 'qualified' : 'eliminated',
             final_score: row.finalScore,
-            rank_position: row.rank
+            rank_position: row.rank,
+            decided_by: competition?.events?.organizer_id
           })
           .eq("stage_participant_id", row.participantId);
       });
@@ -229,19 +230,16 @@ export default function QualificationPage() {
 
       // 2. Jika Final, Simpan Gelar Juara ke tabel awards
       if (isFinal) {
-        // Untuk tabel awards, constraint 'decided_by' membutuhkan judge_id[cite: 3].
-        // Karena organizer yang mengeksekusi, kita harus mem-bypass dengan mengambil judge_id pertama sebagai perwakilan, 
-        // atau pastikan database mengizinkan organizer mengisinya.
-        const representativeJudgeId = judges.length > 0 ? judges[0].judge_id : null;
+        const organizerId = competition?.events?.organizer_id;
 
         const awardInserts: any[] = [];
         rows.forEach(row => {
           const awardId = selectedAwards[row.participantId];
-          if (awardId && representativeJudgeId) {
+          if (awardId && organizerId) {
             awardInserts.push({
               category_id: awardId,
               entry_id: row.entryId,
-              decided_by: representativeJudgeId
+              decided_by: organizerId
             });
           }
         });
@@ -253,10 +251,10 @@ export default function QualificationPage() {
       }
 
       showToast(isFinal ? "Juara berhasil diumumkan!" : "Kelulusan berhasil disimpan!", "success");
-      
+
       // Redirect kembali ke timeline setelah 2 detik
       setTimeout(() => router.back(), 2000);
-      
+
     } catch (error: any) {
       showToast(error.message || "Terjadi kesalahan saat menyimpan", "error");
     } finally {
@@ -273,18 +271,15 @@ export default function QualificationPage() {
       <Toast show={toast.show} message={toast.message} type={toast.type} />
 
       <div className="flex justify-between items-center mb-6">
-        <button onClick={() => router.back()} className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-black">
+        <button onClick={() => router.back()} className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-primary">
           <ChevronLeft className="text-xl" />
-          Kembali ke babak {stage?.title || ''}
+          Kembali ke timeline
         </button>
       </div>
 
-      <CompetitionHeaderCard 
-        competitionName={competition?.competition_name}
-        status={competition?.status}
-        activeStageName={`Babak ${stage?.stage_name}`}
-        activeTimelineType={isFinal ? "award" : "announcement"}
-        participantCount={rows.length}
+      <CompetitionHeaderCard
+        competitionId={competitionId}
+        activeStageId={Number(stageId)}
       />
 
       <div className="mt-8 mb-4 flex justify-between items-end">
@@ -294,8 +289,8 @@ export default function QualificationPage() {
             {isFinal ? "Tetapkan gelar juara berdasarkan hasil akhir penjurian." : "Tentukan peserta yang berhak lolos ke babak selanjutnya."}
           </p>
         </div>
-        
-        <button 
+
+        <button
           onClick={handleSave}
           disabled={saving}
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-semibold text-sm shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -305,7 +300,7 @@ export default function QualificationPage() {
         </button>
       </div>
 
-      <QualificationTable 
+      <QualificationTable
         isFinal={isFinal}
         judges={judges}
         rows={rows}

@@ -82,15 +82,9 @@ export default function OrganizerCompetitionDetailPage() {
         Kembali ke event
       </button>
 
-      {/* Reusable Header Card dipanggil di sini */}
+      {/* Competition Header Card */}
       <CompetitionHeaderCard 
-        competitionName={competition.competition_name}
-        status={competition.status}
-        minStartDate={minStartDate}
-        maxEndDate={maxEndDate}
-        activeStageName={activeStage?.stage_name}
-        activeTimelineType={activeTimeline?.timeline_type}
-        participantCount={participantCount}
+        competitionId={params.competitionId as string}
       />
 
       {/* Tabs Layout */}

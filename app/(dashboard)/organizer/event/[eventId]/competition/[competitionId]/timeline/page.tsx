@@ -160,7 +160,7 @@ export default function OrganizerTimelinePage() {
     <div className="min-h-screen bg-white">
       {/* Tombol Kembali & Selector Babak */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <button onClick={() => router.back()} className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-black">
+        <button onClick={() => router.back()} className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-primary">
           <ChevronLeft className="text-xl" />
           Kembali ke event
         </button>
@@ -197,13 +197,7 @@ export default function OrganizerTimelinePage() {
 
       {/* Header Info */}
       <CompetitionHeaderCard 
-        competitionName={competition.competition_name}
-        status={competition.status}
-        minStartDate={groupedStages[0]?.startDate}
-        maxEndDate={groupedStages[groupedStages.length - 1]?.endDate}
-        activeStageName={`Babak ${activeGroup.title}`}
-        activeTimelineType={currentActiveTimelineType} 
-        participantCount={totalEntries}
+        competitionId={competition.competition_id}
       />
 
       {/* Konten Timeline Kiri dan Cards Kanan */}
