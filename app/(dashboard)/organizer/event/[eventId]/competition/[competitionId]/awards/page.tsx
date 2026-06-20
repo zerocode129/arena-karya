@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
 import CompetitionHeaderCard from "@/components/competition/organizer/CompetitionHeaderCard";
 import AwardsTable from "@/components/competition/organizer/AwardsTable";
-import { UploadCertificateModal } from "@/components/ui/UploadCertificateModal";
+import { UploadCertificateModal } from "@/components/competition/organizer/UploadCertificateModal";
 
 export default function AwardsPage() {
   const params = useParams();

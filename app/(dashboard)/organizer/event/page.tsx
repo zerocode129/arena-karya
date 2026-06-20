@@ -6,14 +6,14 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import { CalendarDays, PlayCircle, FileText, CheckCircle, Filter } from "lucide-react";
-import EventCard from "@/components/ui/OrganizerEventCard";
+import EventCard from "@/components/competition/organizer/OrganizerEventCard";
 import Pagination from '@/components/ui/Pagination';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import Toast from '@/components/ui/Toast';
 
 export default function OrganizerEventPage() {
   const router = useRouter();
-  
+
   // State Data
   const [allEvents, setAllEvents] = useState<any[]>([]);
   const [stats, setStats] = useState({ totalEvent: 0, activeEvent: 0, draftEvent: 0, endEvent: 0 });
@@ -115,27 +115,27 @@ export default function OrganizerEventPage() {
       .filter((event) => {
         // Filter Pencarian Nama
         const matchSearch = event.event_name.toLowerCase().includes(searchQuery.toLowerCase());
-        
+
         // Filter Paket
         const pkgName = event.package_payments?.packages?.package_name || "MAHAKARYA";
         const matchPackage = packageFilter === "all" || pkgName.toUpperCase() === packageFilter.toUpperCase();
-        
+
         // Filter Status
         const matchStatus = statusFilter === "all" || event.status === statusFilter;
 
         return matchSearch && matchPackage && matchStatus;
       })
       .sort((a, b) => {
-      // Logika Sorting (Terbaru / Terlama berdasarkan tanggal dibuat)
-      const dateA = new Date(a.created_at || 0).getTime();
-      const dateB = new Date(b.created_at || 0).getTime();
+        // Logika Sorting (Terbaru / Terlama berdasarkan tanggal dibuat)
+        const dateA = new Date(a.created_at || 0).getTime();
+        const dateB = new Date(b.created_at || 0).getTime();
 
-      if (sortOrder === 'Terbaru') {
-        return dateB - dateA; // Terbesar ke terkecil
-      } else {
-        return dateA - dateB; // Terkecil ke terbesar
-      }
-    });
+        if (sortOrder === 'Terbaru') {
+          return dateB - dateA; // Terbesar ke terkecil
+        } else {
+          return dateA - dateB; // Terkecil ke terbesar
+        }
+      });
   }, [allEvents, searchQuery, packageFilter, statusFilter, sortOrder]);
 
   // Logika Pagination
@@ -213,7 +213,7 @@ export default function OrganizerEventPage() {
       {/* --- STATISTIK & TOMBOL BUAT EVENT --- */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 px-2">
         <div className="flex flex-wrap items-center gap-3">
-          
+
           {/* Card Total Event */}
           <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-padded-white">
             <span className="text-lg font-bold text-blue-600">{stats.totalEvent}</span>
@@ -244,7 +244,7 @@ export default function OrganizerEventPage() {
         </div>
 
         {/* Tombol Buat Event Baru */}
-        <Link 
+        <Link
           href="/organizer/event/create/package"
           className="bg-primary hover:bg-blue-600 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-all shrink-0 flex items-center justify-center gap-2"
         >
@@ -257,8 +257,8 @@ export default function OrganizerEventPage() {
       <div className="bg-transparent mb-6">
         {currentEvents.length === 0 ? (
           <div className="bg-white text-center py-16 text-sm text-gray-400 border border-dashed border-gray-300 rounded-2xl">
-            {allEvents.length === 0 
-              ? "Belum ada event yang kamu buat." 
+            {allEvents.length === 0
+              ? "Belum ada event yang kamu buat."
               : "Tidak ada event yang sesuai dengan filter pencarian."}
           </div>
         ) : (

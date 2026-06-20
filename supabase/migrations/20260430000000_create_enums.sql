@@ -30,6 +30,6 @@ CREATE TYPE country_enum AS ENUM ('indonesia', 'overseas');
 
 CREATE TYPE stage_type_enum AS ENUM ('registration', 'submission', 'final');
 
-CREATE TYPE timeline_type_enum AS ENUM ('registration', 'submission', 'judging', 'announcement', 'award');
+CREATE TYPE timeline_type_enum AS ENUM ('registration', 'submission', 'presentation', 'judging', 'announcement', 'award');
 
 CREATE TYPE public.assignment_status_enum AS ENUM ('active', 'completed', 'cancelled');

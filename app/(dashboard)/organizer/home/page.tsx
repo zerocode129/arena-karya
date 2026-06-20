@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import { Home, Trophy, Users, PlayCircle, FileText } from "lucide-react";
-import EventCard from "@/components/ui/OrganizerEventCard";
+import EventCard from "@/components/competition/organizer/OrganizerEventCard";
 
 export default function OrganizerHomePage() {
   const router = useRouter();
@@ -207,8 +207,8 @@ export default function OrganizerHomePage() {
             <h3 className="text-lg font-bold text-gray-800 font-plex">Event Yang Sedang Kamu Kelola</h3>
             <p className="text-sm text-gray-500">Kelola dan Pantau semua Event yang anda Selenggarakan</p>
           </div>
-          
-          <Link 
+
+          <Link
             href="/organizer/event/create/package"
             className="bg-primary hover:bg-blue-600 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-all inline-flex items-center gap-2 self-start sm:self-auto shadow"
           >
