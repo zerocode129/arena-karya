@@ -1,30 +1,40 @@
 "use client";
-import { useRouter } from "next/navigation";
+
 import { FileText, CreditCard, Users, Trophy, Sparkles, ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export default function TimelineActionCards({ group, competition, totalEntries, qualifiedParticipants }: any) {
   const router = useRouter();
   const isTeam = competition.type === 'team';
   const participantText = isTeam ? "Tim" : "Peserta";
   
+  // 1. Logika Perbandingan Tanggal yang Tahan Banting (Anti Timezone Bug)
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // Cek apakah aksi bisa dilakukan berdasarkan timeline
-  const findTimeline = (type: string) => group.timelines.find((t: any) => t.timeline_type === type);
-  
-  const regTimeline = findTimeline("registration");
-  const annTimeline = findTimeline("announcement");
-  const awdTimeline = findTimeline("award");
+  const checkIsActive = (dateString?: string) => {
+    if (!dateString) return false;
+    const targetDate = new Date(dateString);
+    targetDate.setHours(0, 0, 0, 0); // Paksa ke jam 00:00 lokal
+    return today.getTime() >= targetDate.getTime();
+  };
 
-  const isVerifikasiActive = regTimeline && today >= new Date(regTimeline.start_date);
-  const isPengumumanActive = annTimeline && today >= new Date(annTimeline.start_date);
-  const isAwardActive = awdTimeline && today >= new Date(awdTimeline.start_date);
+  const regTimeline = group.timelines.find((t: any) => t.timeline_type?.toLowerCase() === "registration");
+  const annTimeline = group.timelines.find((t: any) => t.timeline_type?.toLowerCase() === "announcement");
+  const awdTimeline = group.timelines.find((t: any) => t.timeline_type?.toLowerCase() === "award");
+
+  const isVerifikasiActive = checkIsActive(regTimeline?.start_date);
+  const isPengumumanActive = checkIsActive(annTimeline?.start_date);
+  const isAwardActive = checkIsActive(awdTimeline?.start_date);
+
+  // Helper untuk mendapatkan Stage ID yang benar
+  const currentStageId = group.stageIds?.[group.stageIds.length - 1];
 
   return (
     <div className="space-y-6">
       
-      {/* Card Informasi */}
+      {/* 1. Card Informasi */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
         <div className="border-b border-gray-100 p-4 bg-gray-50 flex items-center gap-2">
           <FileText size={18} className="text-gray-800" />
@@ -37,7 +47,7 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
         </div>
       </div>
 
-      {/* Card Verifikasi Pembayaran (Muncul jika ada Registration timeline di babak ini) */}
+      {/* 2. Card Verifikasi Pembayaran */}
       {regTimeline && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
           <div className="border-b border-gray-100 p-4 bg-gray-50 flex items-center gap-2">
@@ -59,8 +69,8 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
               }}
               className={`w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all ${
                 isVerifikasiActive 
-                ? "bg-blue-600 text-white hover:bg-blue-700" 
-                : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                ? "bg-blue-600 text-white hover:bg-blue-700 shadow-sm" 
+                : "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
               }`}
             >
               Verifikasi Pembayaran <ArrowRight size={16} />
@@ -69,7 +79,7 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
         </div>
       )}
 
-      {/* Card Kelolosan Peserta (Muncul jika BUKAN Final ATAU Jika Final) */}
+      {/* 3. Card Kelolosan Peserta (HANYA JIKA BUKAN FINAL) */}
       {!group.isFinal && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
           <div className="border-b border-gray-100 p-4 bg-gray-50 flex items-center gap-2">
@@ -91,21 +101,23 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
               </div>
             </div>
             
-            <button 
-              disabled={!isPengumumanActive}
-              className={`w-full mt-4 py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all ${
-                isPengumumanActive 
-                ? "bg-blue-600 text-white hover:bg-blue-700" 
-                : "bg-gray-100 text-gray-400 cursor-not-allowed"
-              }`}
-            >
-              Loloskan {participantText} <ArrowRight size={16} />
-            </button>
+            {isPengumumanActive ? (
+              <Link 
+                href={`/organizer/event/${competition.event_id}/competition/${competition.competition_id}/stage/${currentStageId}/qualification`}
+                className="w-full mt-4 py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm"
+              >
+                Loloskan {participantText} <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <div className="w-full mt-4 py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200">
+                Loloskan {participantText} <ArrowRight size={16} />
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Card Pengumuman Juara (HANYA Muncul jika Final) */}
+      {/* 4. Card Pengumuman Juara (HANYA JIKA FINAL) */}
       {group.isFinal && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
           <div className="border-b border-gray-100 p-4 bg-gray-50 flex items-center gap-2">
@@ -119,21 +131,24 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
                 <span className="font-bold">{qualifiedParticipants}</span> <Users size={14} className="text-gray-400" />
               </div>
             </div>
-            <button 
-              disabled={!isPengumumanActive}
-              className={`w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all ${
-                isPengumumanActive 
-                ? "bg-blue-600 text-white hover:bg-blue-700" 
-                : "bg-gray-100 text-gray-400 cursor-not-allowed"
-              }`}
-            >
-              Umumkan Juara <ArrowRight size={16} />
-            </button>
+            
+            {isPengumumanActive ? (
+              <Link 
+                href={`/organizer/event/${competition.event_id}/competition/${competition.competition_id}/stage/${currentStageId}/qualification`}
+                className="w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm"
+              >
+                Umumkan Juara <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <div className="w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200">
+                Umumkan Juara <ArrowRight size={16} />
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Card Pemberian Sertifikat (HANYA Muncul jika Final) */}
+      {/* 5. Card Pemberian Sertifikat (HANYA JIKA FINAL) */}
       {group.isFinal && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
           <div className="border-b border-gray-100 p-4 bg-gray-50 flex items-center gap-2">
@@ -148,8 +163,8 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
               disabled={!isAwardActive}
               className={`w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all ${
                 isAwardActive 
-                ? "bg-blue-600 text-white hover:bg-blue-700" 
-                : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                ? "bg-blue-600 text-white hover:bg-blue-700 shadow-sm" 
+                : "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
               }`}
             >
               Berikan Sertifikat <ArrowRight size={16} />
