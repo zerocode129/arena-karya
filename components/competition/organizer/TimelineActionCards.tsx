@@ -62,16 +62,11 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
               </span>
             </div>
             <button 
-              disabled={!isVerifikasiActive}
               onClick={() => {
                 const compName = encodeURIComponent(competition.competition_name);
                 router.push(`/organizer/payment?competition=${compName}`);
               }}
-              className={`w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all ${
-                isVerifikasiActive 
-                ? "bg-blue-600 text-white hover:bg-blue-700 shadow-sm" 
-                : "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
-              }`}
+              className="w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
             >
               Verifikasi Pembayaran <ArrowRight size={16} />
             </button>

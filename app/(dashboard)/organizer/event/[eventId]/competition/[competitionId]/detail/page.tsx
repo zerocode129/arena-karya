@@ -30,7 +30,7 @@ const formatDate = (dateString?: string | null) => {
 export default function OrganizerCompetitionDetailPage() {
   const params = useParams();
   const router = useRouter();
-  
+
   // States
   const [activeTab, setActiveTab] = useState("informasi");
   const [data, setData] = useState<any>(null);
@@ -64,7 +64,13 @@ export default function OrganizerCompetitionDetailPage() {
     fetchData();
   }, [params.competitionId]);
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center bg-white">Loading...</div>;
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-5 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
   if (!data?.competition) return <div className="flex min-h-screen items-center justify-center bg-white">Data tidak ditemukan.</div>;
 
   const { competition, activeStage, activeTimeline, participantCount, minStartDate, maxEndDate } = data;
@@ -74,8 +80,8 @@ export default function OrganizerCompetitionDetailPage() {
       <Toast show={toast.show} message={toast.message} type={toast.type} />
 
       {/* Tombol Kembali */}
-      <button 
-        onClick={() => router.back()} 
+      <button
+        onClick={() => router.back()}
         className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-primary mb-6 transition-colors"
       >
         <ChevronLeft className="text-xl" />
@@ -83,26 +89,26 @@ export default function OrganizerCompetitionDetailPage() {
       </button>
 
       {/* Competition Header Card */}
-      <CompetitionHeaderCard 
+      <CompetitionHeaderCard
         competitionId={params.competitionId as string}
       />
 
       {/* Tabs Layout */}
       <div className="flex bg-gray-100 p-2 rounded-4xl w-fit border border-gray-200 mb-6">
-          <button
-              onClick={() => handleTabChange("informasi")}
-              className={`px-6 py-2 rounded-2xl font-semibold text-sm transition-all ${activeTab === "informasi" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
-                  }`}
-          >
-              Informasi
-          </button>
-          <button
-              onClick={() => handleTabChange("tahapan")}
-              className={`px-6 py-2 rounded-2xl font-semibold text-sm transition-all ${activeTab === "tahapan" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
-                  }`}
-          >
-              Tahapan
-          </button>
+        <button
+          onClick={() => handleTabChange("informasi")}
+          className={`px-6 py-2 rounded-2xl font-semibold text-sm transition-all ${activeTab === "informasi" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
+            }`}
+        >
+          Informasi
+        </button>
+        <button
+          onClick={() => handleTabChange("tahapan")}
+          className={`px-6 py-2 rounded-2xl font-semibold text-sm transition-all ${activeTab === "tahapan" ? "bg-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900"
+            }`}
+        >
+          Tahapan
+        </button>
       </div>
 
       {/* Render Konten Berdasarkan Tab */}
@@ -135,7 +141,7 @@ export default function OrganizerCompetitionDetailPage() {
                   <span className="mr-4">:</span>
                   <span className="font-semibold">{formatDate(maxEndDate)}</span>
                 </div>
-                
+
                 {competition.type === 'team' && (
                   <>
                     <div className="flex">
@@ -150,7 +156,7 @@ export default function OrganizerCompetitionDetailPage() {
                     </div>
                   </>
                 )}
-                
+
                 <div className="flex">
                   <span className="w-48 text-gray-500">Max {competition.type === 'team' ? `Tim` : `Peserta`} Terdaftar</span>
                   <span className="mr-4">:</span>
@@ -170,9 +176,9 @@ export default function OrganizerCompetitionDetailPage() {
                 <h2 className="text-lg font-bold text-gray-900">Panduan Lomba</h2>
               </div>
               <div className="border-t border-gray-100 pt-4">
-                <a 
-                  href={getDocumentUrl(competition.guidebook_url, 'competitions')} 
-                  target="_blank" 
+                <a
+                  href={getDocumentUrl(competition.guidebook_url, 'competitions')}
+                  target="_blank"
                   rel="noreferrer"
                   className="flex items-center justify-between rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition-colors"
                 >
@@ -188,7 +194,7 @@ export default function OrganizerCompetitionDetailPage() {
             </div>
 
             <div className="rounded-xl border border-gray-200 bg-white p-6">
-               <div className="flex items-center gap-2 mb-4">
+              <div className="flex items-center gap-2 mb-4">
                 <CreditCard className="text-xl text-gray-800" />
                 <h2 className="text-lg font-bold text-gray-900">Pembayaran Lomba</h2>
               </div>
@@ -219,7 +225,7 @@ export default function OrganizerCompetitionDetailPage() {
           </div>
         </div>
       )}
-      
+
       {/* Tab Tahapan */}
       {activeTab === "tahapan" && (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">

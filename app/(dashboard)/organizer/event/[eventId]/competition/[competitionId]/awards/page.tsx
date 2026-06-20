@@ -18,7 +18,9 @@ export default function AwardsPage() {
   const [loading, setLoading] = useState(true);
   const [competition, setCompetition] = useState<any>(null);
   const [awards, setAwards] = useState<any[]>([]);
-  
+  const [isAwardActive, setIsAwardActive] = useState<boolean>(false);
+  const [timelineInfo, setTimelineInfo] = useState<{ start: string | null, end: string | null }>({ start: null, end: null });
+
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
@@ -33,12 +35,52 @@ export default function AwardsPage() {
   const fetchAllData = async () => {
     setLoading(true);
     try {
-      // 1. Fetch Competition
+      // Fetch Competition
       const compRes = await supabase.from('competitions').select('*').eq('competition_id', competitionId).single();
 
       if (compRes.data) setCompetition(compRes.data);
 
-      // 2. Fetch Awards with Entries and Categories
+      // Fetch Award Timeline
+      const { data: finalStage } = await supabase
+        .from('stages')
+        .select(`
+          stage_timelines (
+            timeline_type,
+            start_date,
+            end_date
+          )
+        `)
+        .eq('competition_id', competitionId)
+        .eq('stage_type', 'final')
+        .single();
+
+      if (finalStage?.stage_timelines) {
+        const awardTimeline = finalStage.stage_timelines.find((t: any) => t.timeline_type === 'award');
+        if (awardTimeline) {
+          setTimelineInfo({ start: awardTimeline.start_date, end: awardTimeline.end_date });
+
+          const now = new Date();
+          const startDate = awardTimeline.start_date ? new Date(awardTimeline.start_date) : null;
+          const endDate = awardTimeline.end_date ? new Date(awardTimeline.end_date) : null;
+
+          if (endDate) {
+            endDate.setHours(23, 59, 59, 999);
+          }
+
+          if (startDate && endDate) {
+            setIsAwardActive(now >= startDate && now <= endDate);
+          } else if (startDate && !endDate) {
+            setIsAwardActive(now >= startDate);
+          } else if (!startDate && endDate) {
+            setIsAwardActive(now <= endDate);
+          } else {
+            // Jika tanggal tidak diset, biarkan aktif
+            setIsAwardActive(true);
+          }
+        }
+      }
+
+      // Fetch Awards with Entries and Categories
       const { data: awardsData, error: awardsError } = await supabase
         .from('awards')
         .select(`
@@ -57,13 +99,13 @@ export default function AwardsPage() {
 
       if (awardsError) throw awardsError;
 
-      // 3. Fetch Team Members if there are team entries
+      // Fetch Team Members
       const teamEntryIds = awardsData
         .filter((a: any) => a.entries.entry_type === 'team')
         .map((a: any) => a.entry_id);
 
       let membersMap: Record<number, any[]> = {};
-      
+
       if (teamEntryIds.length > 0) {
         const { data: membersData, error: membersError } = await supabase
           .from('entry_members')
@@ -117,13 +159,13 @@ export default function AwardsPage() {
   };
 
   const handleUploadSuccess = () => {
-    fetchAllData(); // Refresh data after upload
+    fetchAllData();
   };
 
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+        <div className="h-10 w-10 animate-spin rounded-full border-5 border-primary border-t-transparent"></div>
       </div>
     );
   }
@@ -142,26 +184,39 @@ export default function AwardsPage() {
       )}
 
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="border-b border-gray-100 p-6">
-          <h2 className="text-lg font-bold text-gray-900">Pemberian Sertifikat</h2>
-          <p className="text-sm text-gray-500 mt-1">Unggah atau berikan link sertifikat kepada peserta yang mendapatkan gelar juara.</p>
+        <div className="border-b border-gray-100 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Pemberian Sertifikat</h2>
+            <p className="text-sm text-gray-500 mt-1">Unggah atau berikan link sertifikat kepada peserta yang mendapatkan gelar juara.</p>
+          </div>
+
+          {!isAwardActive && (
+            <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
+              {timelineInfo.start && new Date() < new Date(timelineInfo.start)
+                ? "Masa pemberian sertifikat belum dimulai"
+                : "Masa pemberian sertifikat telah berakhir"}
+            </div>
+          )}
         </div>
-        
+
         <div className="p-6">
-          <AwardsTable 
-            rows={awards} 
-            onOpenUploadModal={handleOpenModal} 
+          <AwardsTable
+            rows={awards}
+            onOpenUploadModal={handleOpenModal}
+            isAwardActive={isAwardActive}
           />
         </div>
       </div>
 
-      <UploadCertificateModal 
+      <UploadCertificateModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onUploadSuccess={handleUploadSuccess}
         entryData={selectedEntry}
         eventId={eventId}
         competitionId={competitionId}
+        isAwardActive={isAwardActive}
       />
 
       <Toast show={toast.show} message={toast.message} type={toast.type} />

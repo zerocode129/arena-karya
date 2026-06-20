@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { getJudgesByStageIds } from "@/services/profile/getJudges";
 
 interface JuriModalProps {
   isOpen: boolean;
@@ -21,23 +22,7 @@ export default function JudgeModal({ isOpen, onClose, babakTitle, stageIds }: Ju
     const fetchJudges = async () => {
       setLoading(true);
       try {
-        // Fetch ke tabel judge_assignments, relasi ke judges, dan relasi ke profiles
-        const { data, error } = await supabase
-          .from("judge_assignments")
-          .select(`
-            judge_id,
-            judges (
-              institution,
-              profiles (
-                username,
-                profile_image
-              )
-            )
-          `)
-          .in("stage_id", stageIds)
-          .eq("status", "active");
-
-        if (error) throw error;
+        const data = await getJudgesByStageIds(stageIds);
         setJudges(data || []);
       } catch (error) {
         console.error("Error fetching judges:", error);
@@ -60,12 +45,18 @@ export default function JudgeModal({ isOpen, onClose, babakTitle, stageIds }: Ju
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div 
+        className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex justify-between items-center p-6 border-b border-gray-100">
           <h3 className="text-lg font-bold flex items-center gap-2 text-gray-900">
             <Users size={20} />
-            Juri - Babak {babakTitle}
+            Juri - {babakTitle}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-900 transition-colors">
             <X size={20} />

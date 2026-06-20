@@ -19,7 +19,7 @@ export default function ParticipantCompetitionDetailPage() {
 
   const [loading, setLoading] = useState(true);
   const [expandedTab, setExpandedTab] = useState<string>("");
-  
+
   // States Data Database
   const [entryData, setEntryData] = useState<any>(null);
   const [competition, setCompetition] = useState<any>(null);
@@ -54,7 +54,7 @@ export default function ParticipantCompetitionDetailPage() {
     isOpen: false,
     title: "",
     message: "",
-    onConfirm: () => {}
+    onConfirm: () => { }
   });
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function ParticipantCompetitionDetailPage() {
       today.setHours(0, 0, 0, 0);
 
       const sortedStages = [...compStages].sort((a, b) => (a.stage_order || 0) - (b.stage_order || 0));
-      
+
       for (const stage of sortedStages) {
         if (stage.start_date) {
           const stageStartDate = new Date(stage.start_date + 'T00:00:00');
@@ -109,23 +109,23 @@ export default function ParticipantCompetitionDetailPage() {
           }
         }
       }
-            
+
       // Cari Status dan Tahap Tertinggi Peserta Saat Ini
       let userHighestStageOrder = 0;
       let isUserEliminated = false;
 
       if (sps.length > 0) {
         const sortedSps = [...sps].sort((a, b) => (a.stages?.stage_order || 0) - (b.stages?.stage_order || 0));
-        const lastSp = sortedSps[sortedSps.length - 1]; 
-        
+        const lastSp = sortedSps[sortedSps.length - 1];
+
         userHighestStageOrder = lastSp.stages?.stage_order || 0;
         isUserEliminated = lastSp.qualification_status === 'eliminated';
       }
 
       // SECURITY CHECK
       if (
-        !isMember || 
-        entry.competitions?.status === 'end' || 
+        !isMember ||
+        entry.competitions?.status === 'end' ||
         (isUserEliminated && activeStageOrder > userHighestStageOrder)
       ) {
         router.push('/participant/competition');
@@ -157,11 +157,11 @@ export default function ParticipantCompetitionDetailPage() {
 
       if (payment?.proof_image) {
         const leaderRecord = entry.entry_members.find((m: any) => m.participant_id === entry.leader_id);
-        const leaderProfileId = leaderRecord?.participants?.profile_id; 
+        const leaderProfileId = leaderRecord?.participants?.profile_id;
         const fileNameOnly = payment.proof_image.split('/').pop();
 
         const { data: signedData } = await supabase.storage
-          .from('payment_proofs') 
+          .from('payment_proofs')
           .createSignedUrl(`entry_payments/${leaderProfileId}/${fileNameOnly}`, 60 * 60);
 
         if (signedData) setProofImageUrl(signedData.signedUrl);
@@ -180,7 +180,7 @@ export default function ParticipantCompetitionDetailPage() {
 
       // 1. Fetch Data Timelines & Stage Participants
       const stageIds = stgs.map((s: any) => s.stage_id);
-      
+
       const { data: timelines } = await supabase
         .from("stage_timelines")
         .select("*")
@@ -193,7 +193,7 @@ export default function ParticipantCompetitionDetailPage() {
         .in("stage_id", stageIds);
 
       const now = new Date();
-      
+
       // 2. Map Timeline & Participant ke tiap Stage
       let processedStages = (stgs || []).map((stage: any, index: number, arr: any[]) => {
         let isBlue = false;
@@ -202,12 +202,12 @@ export default function ParticipantCompetitionDetailPage() {
         } else if (stage.status === 'completed') {
           const nextStage = arr[index + 1];
           if (nextStage && new Date(nextStage.start_date) > now) {
-            isBlue = true; 
+            isBlue = true;
           } else if (!nextStage) {
             isBlue = true;
           }
         }
-        
+
         const stageTimelines = timelines?.filter(t => t.stage_id === stage.stage_id) || [];
         const stageParticipant = stageParts?.find(sp => sp.stage_id === stage.stage_id) || null;
 
@@ -223,22 +223,22 @@ export default function ParticipantCompetitionDetailPage() {
         const hasPayment = !!payment?.proof_image;
 
         if (regTimeline && new Date(regTimeline.end_date) < now && !hasPayment && sp?.qualification_status !== 'eliminated') {
-           const { data: upsertedSp } = await supabase
-             .from('stage_participants')
-             .upsert({
-                stage_participant_id: sp?.stage_participant_id,
-                stage_id: regStage.stage_id,
-                entry_id: parseInt(lombaId),
-                qualification_status: 'eliminated'
-             }, { onConflict: 'stage_id, entry_id' })
-             .select().single();
-           
-           processedStages[regStageIndex].stage_participant = upsertedSp;
+          const { data: upsertedSp } = await supabase
+            .from('stage_participants')
+            .upsert({
+              stage_participant_id: sp?.stage_participant_id,
+              stage_id: regStage.stage_id,
+              entry_id: parseInt(lombaId),
+              qualification_status: 'eliminated'
+            }, { onConflict: 'stage_id, entry_id' })
+            .select().single();
+
+          processedStages[regStageIndex].stage_participant = upsertedSp;
         }
       }
 
       setStages(processedStages);
-      
+
       const activeStage = processedStages.find((s: any) => s.isActiveUI);
       if (activeStage) setExpandedTab(activeStage.stage_id);
 
@@ -264,7 +264,7 @@ export default function ParticipantCompetitionDetailPage() {
     try {
       const leaderRecord = members.find((m: any) => m.role === 'leader');
       const leaderProfileId = leaderRecord?.participants?.profiles?.id;
-      
+
       if (!leaderProfileId) throw new Error("Leader tim tidak ditemukan");
 
       const previewUrl = URL.createObjectURL(file);
@@ -301,10 +301,10 @@ export default function ParticipantCompetitionDetailPage() {
         if (insertError) throw insertError;
       }
       showToast("Bukti pembayaran berhasil diunggah!", "success");
-      fetchDetailLomba(); 
+      fetchDetailLomba();
     } catch (error: any) {
       showToast(`Gagal mengunggah bukti: ${error.message}`, "error");
-      setUploadPreview(null); 
+      setUploadPreview(null);
     }
   };
 
@@ -393,7 +393,7 @@ export default function ParticipantCompetitionDetailPage() {
           if (error) throw error;
 
           showToast("Berhasil membatalkan lomba.", "success");
-          setTimeout(() => router.push('/participant/home'), 1500); 
+          setTimeout(() => router.push('/participant/home'), 1500);
         } catch (error) {
           showToast("Terjadi kesalahan saat membatalkan lomba.", "error");
           console.error(error);
@@ -402,7 +402,13 @@ export default function ParticipantCompetitionDetailPage() {
     });
   };
 
-  if (loading) return <div className="p-10 text-center">Memuat detail lomba...</div>;
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-5 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full bg-white text-foreground">
@@ -415,7 +421,7 @@ export default function ParticipantCompetitionDetailPage() {
         {/* BANNER */}
         <div className="relative h-[240px] rounded-2xl overflow-hidden shadow-sm mb-6 bg-gray-100 border border-gray-200">
           {eventData?.poster ? (
-            <PosterModal 
+            <PosterModal
               src={supabase.storage.from("events").getPublicUrl(`posters/${eventData.poster}`).data.publicUrl}
               alt="Banner Lomba"
             />
@@ -430,29 +436,27 @@ export default function ParticipantCompetitionDetailPage() {
             <div key={tahap.stage_id} className="flex flex-col">
               <div
                 onClick={() => setExpandedTab(expandedTab === tahap.stage_id ? "" : tahap.stage_id)}
-                className={`px-6 py-4 rounded-xl flex justify-between items-center border transition-all cursor-pointer ${
-                  tahap.isActiveUI
+                className={`px-6 py-4 rounded-xl flex justify-between items-center border transition-all cursor-pointer ${tahap.isActiveUI
                     ? "bg-primary text-white border-transparent shadow-md"
                     : "bg-[#E0E0E0] text-gray-500 border-gray-300"
-                }`}
+                  }`}
               >
                 <div className="flex items-center gap-3">
                   <Trophy size={18} className={tahap.isActiveUI ? "text-white" : "text-gray-400"} />
                   <span className="font-sans font-bold text-sm tracking-wide">{tahap.stage_name}</span>
                 </div>
-                <span className={`font-sans text-sm font-semibold px-3 py-1 rounded-full ${
-                  tahap.isActiveUI ? "bg-black/10 text-white" : "bg-gray-300 text-gray-600"
-                }`}>
+                <span className={`font-sans text-sm font-semibold px-3 py-1 rounded-full ${tahap.isActiveUI ? "bg-black/10 text-white" : "bg-gray-300 text-gray-600"
+                  }`}>
                   {getStatusLabel(tahap.status)}
                 </span>
               </div>
 
               {expandedTab === tahap.stage_id && (
                 <div className="mt-6 mb-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                  
+
                   {/* RENDER KOMPONEN BERDASARKAN STAGE_TYPE */}
                   {tahap.stage_type === 'registration' && (
-                    <RegistrationStage 
+                    <RegistrationStage
                       competition={competition}
                       eventData={eventData}
                       tahap={tahap}
@@ -472,8 +476,8 @@ export default function ParticipantCompetitionDetailPage() {
                   )}
 
                   {(tahap.stage_type === 'submission' || tahap.stage_type === 'final') && (
-                    <SubmissionStage 
-                      tahap={tahap} 
+                    <SubmissionStage
+                      tahap={tahap}
                       competition={competition}
                       currentUserId={currentUserId}
                       eventData={eventData}
@@ -499,23 +503,23 @@ export default function ParticipantCompetitionDetailPage() {
           <div className="bg-white rounded-2xl p-8 w-full max-w-xl">
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-bold text-lg">Tambah Anggota Tim</h3>
-              <button onClick={() => setIsInviteModalOpen(false)}><X size={22}/></button>
+              <button onClick={() => setIsInviteModalOpen(false)}><X size={22} /></button>
             </div>
             <div className="flex gap-2 mb-4">
-              <input 
-                type="text" 
-                placeholder="Cari username peserta..." 
+              <input
+                type="text"
+                placeholder="Cari username peserta..."
                 className="flex-1 border border-gray-300 rounded-lg px-3 py-3 text-sm"
                 value={searchUsername}
                 onChange={(e) => setSearchUsername(e.target.value)}
               />
               <button onClick={searchUsersToInvite} className="bg-[#1E62FF] text-white px-3 py-2 rounded-lg">Cari</button>
             </div>
-            
+
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {searchResults.map(user => {
                 const isAlreadyInTeam = members.some((m: any) => m.participants?.profile_id === user.profile_id);
-                
+
                 return (
                   <div key={user.profile_id} className="flex justify-between items-center border border-gray-100 p-4 rounded-xl">
                     <div className="flex items-center gap-3">
@@ -523,12 +527,12 @@ export default function ParticipantCompetitionDetailPage() {
                         {user.profile_image ? (
                           <img src={supabase.storage.from('profiles').getPublicUrl(`participants/${user.profile_image}`).data.publicUrl} alt="Profil" className="w-full h-full object-cover" />
                         ) : (
-                          <User size={20} className="m-auto mt-2 text-gray-400"/>
+                          <User size={20} className="m-auto mt-2 text-gray-400" />
                         )}
                       </div>
                       <p className="text-sm font-bold text-gray-800">{user.username}</p>
                     </div>
-                    
+
                     {isAlreadyInTeam ? (
                       <span className="text-sm font-semibold text-gray-400 bg-gray-100 px-2 py-1 rounded">Sudah di Tim</span>
                     ) : (
@@ -546,7 +550,7 @@ export default function ParticipantCompetitionDetailPage() {
       )}
 
       {/* MODAL PENDAFTARAN */}
-      <EntryPaymentModal 
+      <EntryPaymentModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
         competitionData={competition}
@@ -558,7 +562,7 @@ export default function ParticipantCompetitionDetailPage() {
       <Toast show={toast.show} message={toast.message} type={toast.type} />
 
       {/* CONFIRM POPUP */}
-      <ConfirmPopup 
+      <ConfirmPopup
         isOpen={confirmDialog.isOpen}
         title={confirmDialog.title}
         message={confirmDialog.message}

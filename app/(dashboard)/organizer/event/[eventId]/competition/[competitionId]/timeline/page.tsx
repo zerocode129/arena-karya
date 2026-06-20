@@ -51,7 +51,7 @@ export default function OrganizerTimelinePage() {
         if (stagesData) {
           const groups = stagesData.reduce((acc: any[], currentStage: any, index: number, array: any[]) => {
             const isPendaftaran = currentStage.stage_name.toLowerCase().includes("pendaftaran");
-            
+
             if (isPendaftaran) {
               acc.push({
                 title: "I",
@@ -73,12 +73,12 @@ export default function OrganizerTimelinePage() {
                   existingBabakI.capacity = currentStage.max_qualified; // Overwrite dengan kapasitas Babak I (bukan pendaftaran)
                   existingBabakI.isFinal = currentStage.stage_type === 'final';
 
-                  existingBabakI.babakStartDate = currentStage.start_date; 
+                  existingBabakI.babakStartDate = currentStage.start_date;
                   existingBabakI.endDate = currentStage.end_date;
                 }
               } else {
                 const roman = currentStage.stage_name.replace(/babak/i, "").trim();
-                const prevStage = array[index - 1]; 
+                const prevStage = array[index - 1];
                 acc.push({
                   title: roman,
                   stageIds: [currentStage.stage_id],
@@ -97,7 +97,7 @@ export default function OrganizerTimelinePage() {
 
           // Tandai Babak Final jika ini item terakhir dan tidak ada yang berstatus final
           if (groups.length > 0 && !groups.some(g => g.isFinal)) {
-             groups[groups.length - 1].isFinal = true;
+            groups[groups.length - 1].isFinal = true;
           }
 
           setGroupedStages(groups);
@@ -138,23 +138,29 @@ export default function OrganizerTimelinePage() {
     }
   }, [activeTabIndex, groupedStages]);
 
-  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center">Loading Timeline...</div>;
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-5 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
   if (!competition || groupedStages.length === 0) return <div>Data Timeline Kosong.</div>;
 
   const activeGroup = groupedStages[activeTabIndex];
   const today = new Date();
 
-    // Cari timeline yang sedang berjalan hari ini di babak tersebut
-    let currentActiveTimelineType = null;
-    if (activeGroup?.timelines) {
+  // Cari timeline yang sedang berjalan hari ini di babak tersebut
+  let currentActiveTimelineType = null;
+  if (activeGroup?.timelines) {
     const activeTl = activeGroup.timelines.find((t: any) => {
-        const s = new Date(t.start_date).getTime();
-        const e = new Date(t.end_date).getTime();
-        const n = today.getTime();
-        return n >= s && n <= e;
+      const s = new Date(t.start_date).getTime();
+      const e = new Date(t.end_date).getTime();
+      const n = today.getTime();
+      return n >= s && n <= e;
     });
     if (activeTl) currentActiveTimelineType = activeTl.timeline_type;
-    }
+  }
 
   return (
     <div className="min-h-screen bg-white">
@@ -171,19 +177,18 @@ export default function OrganizerTimelinePage() {
             {groupedStages.map((group, idx) => {
               const startDate = new Date(group.startDate);
               const isLocked = today < startDate;
-              
+
               return (
                 <button
                   key={idx}
                   onClick={() => !isLocked && setActiveTabIndex(idx)}
                   disabled={isLocked}
-                  className={`text-sm font-bold pb-1 transition-all ${
-                    activeTabIndex === idx 
-                      ? "text-blue-600 border-b-2 border-blue-600" 
-                      : isLocked 
-                        ? "text-gray-300 cursor-not-allowed" 
+                  className={`text-sm font-bold pb-1 transition-all ${activeTabIndex === idx
+                      ? "text-blue-600 border-b-2 border-blue-600"
+                      : isLocked
+                        ? "text-gray-300 cursor-not-allowed"
                         : "text-gray-500 hover:text-gray-900"
-                  }`}
+                    }`}
                 >
                   Babak {group.title} {group.isFinal ? "- Final" : ""}
                 </button>
@@ -196,18 +201,18 @@ export default function OrganizerTimelinePage() {
       </div>
 
       {/* Header Info */}
-      <CompetitionHeaderCard 
+      <CompetitionHeaderCard
         competitionId={competition.competition_id}
       />
 
       {/* Konten Timeline Kiri dan Cards Kanan */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-8">
-        <TimelineStepper 
-          group={activeGroup} 
-          competitionName={competition.competition_name} 
+        <TimelineStepper
+          group={activeGroup}
+          competitionName={competition.competition_name}
         />
-        
-        <TimelineActionCards 
+
+        <TimelineActionCards
           group={activeGroup}
           competition={competition}
           totalEntries={totalEntries}

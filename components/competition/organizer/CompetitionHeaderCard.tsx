@@ -52,6 +52,7 @@ export default function CompetitionHeaderCard({
     maxEndDate: null as string | null,
     activeStageName: null as string | null,
     activeTimelineType: null as string | null,
+    isFinalStage: false,
     participantCount: 0
   });
 
@@ -80,7 +81,7 @@ export default function CompetitionHeaderCard({
         const { data: stages } = await supabase
           .from("stages")
           .select(`
-            stage_id, stage_name,
+            stage_id, stage_name, stage_type,
             stage_timelines ( timeline_type, start_date, end_date )
           `)
           .eq("competition_id", competitionId)
@@ -129,6 +130,25 @@ export default function CompetitionHeaderCard({
           });
         }
 
+        let isEnded = comp?.status === 'end';
+        if (maxDate && today.getTime() > (maxDate as Date).getTime()) {
+          isEnded = true;
+        }
+
+        let isFinal = false;
+
+        if (isEnded && stages && stages.length > 0) {
+          const finalStage = stages.find((s: any) => s.stage_type === 'final') || stages[stages.length - 1];
+          currentActiveStageName = finalStage.stage_name;
+          currentActiveType = "Selesai";
+          isFinal = true;
+        } else if (stages) {
+          const activeStageObj = stages.find((s: any) => s.stage_name === currentActiveStageName);
+          if (activeStageObj && activeStageObj.stage_type === 'final') {
+            isFinal = true;
+          }
+        }
+
         setData({
           competitionName: comp?.competition_name || "-",
           status: comp?.status || "draft",
@@ -136,6 +156,7 @@ export default function CompetitionHeaderCard({
           maxEndDate: maxDate ? (maxDate as Date).toISOString() : null,
           activeStageName: currentActiveStageName,
           activeTimelineType: currentActiveType,
+          isFinalStage: isFinal,
           participantCount: count || 0
         });
       } catch (err) {
@@ -194,7 +215,10 @@ export default function CompetitionHeaderCard({
             <Flag className="text-xl" />
           </div>
           <div>
-            <p className="text-base font-bold text-gray-900">{formatStageToRoman(data.activeStageName)}</p>
+            <p className="text-base font-bold text-gray-900">
+              {formatStageToRoman(data.activeStageName)}
+              {data.isFinalStage && !formatStageToRoman(data.activeStageName)}
+            </p>
             <p className="text-xs text-gray-500">Babak</p>
           </div>
         </div>

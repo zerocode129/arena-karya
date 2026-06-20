@@ -42,12 +42,18 @@ export default function CriteriaModal({ isOpen, onClose, babakTitle, stageIds }:
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div 
+        className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex justify-between items-center p-6 border-b border-gray-100">
           <h3 className="text-lg font-bold flex items-center gap-2 text-gray-900">
             <FileCheck size={20} />
-            Kriteria Penilaian - Babak {babakTitle}
+            Kriteria Penilaian - {babakTitle}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-900 transition-colors">
             <X size={20} />

@@ -5,9 +5,10 @@ import { Award, UploadCloud, CheckCircle } from "lucide-react";
 interface AwardsTableProps {
   rows: any[];
   onOpenUploadModal: (entryData: any) => void;
+  isAwardActive?: boolean;
 }
 
-export default function AwardsTable({ rows, onOpenUploadModal }: AwardsTableProps) {
+export default function AwardsTable({ rows, onOpenUploadModal, isAwardActive = false }: AwardsTableProps) {
   return (
     <div className="w-full max-h-[65vh] overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
       <table className="w-full min-w-max border-collapse text-left text-sm">
@@ -51,15 +52,24 @@ export default function AwardsTable({ rows, onOpenUploadModal }: AwardsTableProp
                     {hasCertificate ? (
                       <button 
                         onClick={() => onOpenUploadModal(row)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 font-semibold text-xs transition-colors"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-xs transition-colors ${
+                          !isAwardActive 
+                            ? "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200" 
+                            : "bg-green-50 text-green-700 border border-green-200 hover:bg-green-100"
+                        }`}
                       >
                         <CheckCircle size={14} />
-                        Ganti / Lihat
+                        {!isAwardActive ? "Lihat" : "Ganti / Lihat"}
                       </button>
                     ) : (
                       <button 
                         onClick={() => onOpenUploadModal(row)}
-                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-semibold text-xs transition-colors shadow-sm"
+                        disabled={!isAwardActive}
+                        className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-semibold text-xs transition-colors shadow-sm ${
+                          !isAwardActive
+                            ? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
+                            : "bg-blue-600 text-white hover:bg-blue-700"
+                        }`}
                       >
                         <UploadCloud size={14} />
                         Unggah

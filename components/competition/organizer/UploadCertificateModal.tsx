@@ -12,6 +12,7 @@ interface UploadCertificateModalProps {
   entryData: any;
   eventId: string;
   competitionId: string;
+  isAwardActive?: boolean;
 }
 
 export function UploadCertificateModal({
@@ -21,6 +22,7 @@ export function UploadCertificateModal({
   entryData,
   eventId,
   competitionId,
+  isAwardActive = true,
 }: UploadCertificateModalProps) {
   // State Form
   const [uploadType, setUploadType] = useState<"link" | "file">("file");
@@ -174,8 +176,8 @@ export function UploadCertificateModal({
           <div className="flex items-center gap-3">
             <UploadCloud className="text-gray-900" size={24} strokeWidth={2.5}/>
             <div>
-              <h3 className="font-bold text-lg text-gray-900">Unggah Sertifikat</h3>
-              <p className="text-[12px] text-gray-500">Upload Sertifikat kepada Juara Lomba</p>
+              <h3 className="font-bold text-lg text-gray-900">{!isAwardActive ? "Detail Sertifikat" : "Unggah Sertifikat"}</h3>
+              <p className="text-[12px] text-gray-500">{!isAwardActive ? "Sertifikat yang telah diberikan kepada pemenang" : "Upload Sertifikat kepada Juara Lomba"}</p>
             </div>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-800"><X size={20}/></button>
@@ -202,113 +204,153 @@ export function UploadCertificateModal({
             </div>
           </div>
 
-          {/* Pilihan Metode */}
-          <div>
-            <label className="block font-bold text-[13px] text-gray-800 mb-2">Berikan Sertifikat Lewat</label>
-            <div className="space-y-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input 
-                  type="radio" 
-                  name="uploadType" 
-                  value="link" 
-                  checked={uploadType === "link"} 
-                  onChange={() => setUploadType("link")}
-                  className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
-                />
-                <span className="text-sm font-medium text-gray-700">Link</span>
-              </label>
-              
-              {uploadType === "link" && (
-                <div className="pl-6">
-                  <input 
-                    type="url" 
-                    value={linkUrl} 
-                    onChange={(e)=>setLinkUrl(e.target.value)} 
-                    placeholder="Masukkan Link Sertifikat...." 
-                    className="w-full bg-gray-100 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:bg-white focus:border-[#1E62FF] focus:ring-1 focus:ring-[#1E62FF] outline-none transition-all" 
-                  />
-                  {entryData.certificate_external_url && (
+          {/* Pilihan Metode & Form Upload (HANYA MUNCUL JIKA AKTIF) */}
+          {isAwardActive ? (
+            <>
+              <div>
+                <label className="block font-bold text-[13px] text-gray-800 mb-2">Berikan Sertifikat Lewat</label>
+                <div className="space-y-3">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input 
+                      type="radio" 
+                      name="uploadType" 
+                      value="link" 
+                      checked={uploadType === "link"} 
+                      onChange={() => setUploadType("link")}
+                      className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Link</span>
+                  </label>
+                  
+                  {uploadType === "link" && (
+                    <div className="pl-6">
+                      <input 
+                        type="url" 
+                        value={linkUrl} 
+                        onChange={(e)=>setLinkUrl(e.target.value)} 
+                        placeholder="Masukkan Link Sertifikat...." 
+                        className="w-full bg-gray-100 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:bg-white focus:border-[#1E62FF] focus:ring-1 focus:ring-[#1E62FF] outline-none transition-all" 
+                      />
+                      {entryData.certificate_external_url && (
+                        <div className="mt-3 flex items-center justify-between bg-green-50 border border-green-100 rounded-lg p-3">
+                          <div className="flex items-center gap-2 overflow-hidden">
+                            <LinkIcon size={16} className="text-green-600 shrink-0" />
+                            <span className="text-sm font-medium text-green-900 truncate">Link sudah ditautkan</span>
+                          </div>
+                          <button 
+                            onClick={handlePreviewSertifikat}
+                            className="flex items-center gap-1 text-[13px] font-bold text-green-700 hover:text-green-800 transition-colors shrink-0"
+                          >
+                            <ExternalLink size={14} /> Lihat Link
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <label className="flex items-center gap-2 cursor-pointer mt-2">
+                    <input 
+                      type="radio" 
+                      name="uploadType" 
+                      value="file" 
+                      checked={uploadType === "file"} 
+                      onChange={() => setUploadType("file")}
+                      className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">File</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Upload File Area */}
+              {uploadType === "file" && (
+                <div>
+                  <label className="block font-bold text-[13px] text-gray-800 mb-2">Upload File Sertifikat</label>
+                  
+                  <div 
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    className={`w-full border-2 border-dashed transition-colors rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer ${
+                      isDragging ? "border-[#1E62FF] bg-[#EAF2FF]" : "border-gray-300 bg-gray-50 hover:bg-gray-100 hover:border-gray-400"
+                    }`}
+                  >
+                    <UploadCloud size={40} className={`mb-3 ${isDragging ? "text-blue-700 animate-bounce" : "text-blue-400"}`} />
+                    <p className="text-sm font-bold text-gray-700">
+                      {isDragging ? "Lepaskan file di sini" : "Pilih atau Drag File untuk Upload"}
+                    </p>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Disarankan PNG, JPG, JPEG, PDF (Maks 5MB)
+                    </p>
+                    <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-md text-xs font-semibold hover:bg-blue-700 transition-colors">
+                      Pilih File
+                    </button>
+                  </div>
+                  <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
+                  
+                  {selectedFile && (
+                    <div className="mt-3 flex items-center justify-between bg-blue-50 border border-blue-100 rounded-lg p-3">
+                      <div className="flex items-center gap-2 overflow-hidden">
+                        <FileText size={16} className="text-blue-600 shrink-0" />
+                        <span className="text-sm font-medium text-blue-900 truncate">{selectedFile.name}</span>
+                      </div>
+                      <button onClick={(e) => { e.stopPropagation(); setSelectedFile(null); }} className="text-blue-400 hover:text-blue-600 shrink-0">
+                        <X size={16} />
+                      </button>
+                    </div>
+                  )}
+                  
+                  {!selectedFile && entryData.certificate_file_path && (
                     <div className="mt-3 flex items-center justify-between bg-green-50 border border-green-100 rounded-lg p-3">
                       <div className="flex items-center gap-2 overflow-hidden">
-                        <LinkIcon size={16} className="text-green-600 shrink-0" />
-                        <span className="text-sm font-medium text-green-900 truncate">Link sudah ditautkan</span>
+                        <FileText size={16} className="text-green-600 shrink-0" />
+                        <span className="text-sm font-medium text-green-900 truncate">Sertifikat sudah diunggah</span>
                       </div>
                       <button 
                         onClick={handlePreviewSertifikat}
                         className="flex items-center gap-1 text-[13px] font-bold text-green-700 hover:text-green-800 transition-colors shrink-0"
                       >
-                        <ExternalLink size={14} /> Lihat Link
+                        <ExternalLink size={14} /> Lihat File
                       </button>
                     </div>
                   )}
                 </div>
               )}
-
-              <label className="flex items-center gap-2 cursor-pointer mt-2">
-                <input 
-                  type="radio" 
-                  name="uploadType" 
-                  value="file" 
-                  checked={uploadType === "file"} 
-                  onChange={() => setUploadType("file")}
-                  className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500"
-                />
-                <span className="text-sm font-medium text-gray-700">File</span>
-              </label>
-            </div>
-          </div>
-
-          {/* Upload File Area */}
-          {uploadType === "file" && (
+            </>
+          ) : (
+            // Tampilan READ-ONLY jika waktu sudah berakhir
             <div>
-              <label className="block font-bold text-[13px] text-gray-800 mb-2">Upload File Sertifikat</label>
-              
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={`w-full border-2 border-dashed transition-colors rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer ${
-                  isDragging ? "border-[#1E62FF] bg-[#EAF2FF]" : "border-gray-300 bg-gray-50 hover:bg-gray-100 hover:border-gray-400"
-                }`}
-              >
-                <UploadCloud size={40} className={`mb-3 ${isDragging ? "text-blue-700 animate-bounce" : "text-blue-400"}`} />
-                <p className="text-sm font-bold text-gray-700">
-                  {isDragging ? "Lepaskan file di sini" : "Pilih atau Drag File untuk Upload"}
-                </p>
-                <p className="text-[11px] text-gray-500 mt-1">
-                  Disarankan PNG, JPG, JPEG, PDF (Maks 5MB)
-                </p>
-                <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-md text-xs font-semibold hover:bg-blue-700 transition-colors">
-                  Pilih File
-                </button>
-              </div>
-              <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
-              
-              {selectedFile && (
-                <div className="mt-3 flex items-center justify-between bg-blue-50 border border-blue-100 rounded-lg p-3">
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <FileText size={16} className="text-blue-600 shrink-0" />
-                    <span className="text-sm font-medium text-blue-900 truncate">{selectedFile.name}</span>
-                  </div>
-                  <button onClick={(e) => { e.stopPropagation(); setSelectedFile(null); }} className="text-blue-400 hover:text-blue-600 shrink-0">
-                    <X size={16} />
-                  </button>
-                </div>
-              )}
-              
-              {!selectedFile && entryData.certificate_file_path && (
-                <div className="mt-3 flex items-center justify-between bg-green-50 border border-green-100 rounded-lg p-3">
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <FileText size={16} className="text-green-600 shrink-0" />
-                    <span className="text-sm font-medium text-green-900 truncate">Sertifikat sudah diunggah</span>
+              <label className="block font-bold text-[13px] text-gray-800 mb-2">Sertifikat Tersedia</label>
+              {entryData.certificate_external_url ? (
+                <div className="flex items-center justify-between bg-green-50 border border-green-100 rounded-lg p-4">
+                  <div className="flex items-center gap-3 overflow-hidden">
+                    <LinkIcon size={20} className="text-green-600 shrink-0" />
+                    <span className="text-sm font-medium text-green-900 truncate">Sertifikat dibagikan via Link</span>
                   </div>
                   <button 
                     onClick={handlePreviewSertifikat}
-                    className="flex items-center gap-1 text-[13px] font-bold text-green-700 hover:text-green-800 transition-colors shrink-0"
+                    className="flex items-center gap-1 text-[13px] font-bold text-green-700 hover:text-green-800 transition-colors shrink-0 bg-white px-3 py-1.5 rounded-md border border-green-200"
                   >
-                    <ExternalLink size={14} /> Lihat File
+                    <ExternalLink size={14} /> Buka Link
                   </button>
+                </div>
+              ) : entryData.certificate_file_path ? (
+                <div className="flex items-center justify-between bg-green-50 border border-green-100 rounded-lg p-4">
+                  <div className="flex items-center gap-3 overflow-hidden">
+                    <FileText size={20} className="text-green-600 shrink-0" />
+                    <span className="text-sm font-medium text-green-900 truncate">Sertifikat berupa File</span>
+                  </div>
+                  <button 
+                    onClick={handlePreviewSertifikat}
+                    className="flex items-center gap-1 text-[13px] font-bold text-green-700 hover:text-green-800 transition-colors shrink-0 bg-white px-3 py-1.5 rounded-md border border-green-200"
+                  >
+                    <ExternalLink size={14} /> Buka File
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-center">
+                  <p className="text-sm text-gray-500">Penyelenggara tidak memberikan sertifikat.</p>
                 </div>
               )}
             </div>
@@ -317,10 +359,14 @@ export function UploadCertificateModal({
 
         {/* Footer Modal */}
         <div className="p-5 border-t border-gray-100 flex justify-end gap-3 bg-white">
-          <button onClick={onClose} disabled={isUploading} className="px-6 py-2.5 bg-gray-200 text-gray-700 font-bold text-sm rounded-lg hover:bg-gray-300 transition-colors">Batal</button>
-          <button onClick={handleUploadCertificate} disabled={isUploading} className="px-6 py-2.5 bg-[#1E62FF] text-white font-bold text-sm rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2">
-            {isUploading ? "Memproses..." : "Berikan Sertifikat"}
+          <button onClick={onClose} disabled={isUploading} className="px-6 py-2.5 bg-gray-200 text-gray-700 font-bold text-sm rounded-lg hover:bg-gray-300 transition-colors">
+            {!isAwardActive ? "Tutup" : "Batal"}
           </button>
+          {isAwardActive && (
+            <button onClick={handleUploadCertificate} disabled={isUploading} className="px-6 py-2.5 bg-[#1E62FF] text-white font-bold text-sm rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2">
+              {isUploading ? "Memproses..." : "Berikan Sertifikat"}
+            </button>
+          )}
         </div>
 
       </div>

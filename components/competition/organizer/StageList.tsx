@@ -35,41 +35,64 @@ export default function StageList({ stages }: StageListProps) {
   const [judgeModal, setJudgeModal] = useState<{ isOpen: boolean; title: string; ids: number[] }>({ isOpen: false, title: "", ids: [] });
   const [criteriaModal, setCriteriaModal] = useState<{ isOpen: boolean; title: string; ids: number[] }>({ isOpen: false, title: "", ids: [] });
 
-  const groupedBabak = stages.reduce((acc: any[], currentStage: any, index: number, array: any[]) => {
-    const isPendaftaran = currentStage.stage_name.toLowerCase().includes("pendaftaran");
-    
-    if (isPendaftaran) {
-      acc.push({
-        title: "I",
-        stageIds: [currentStage.stage_id],
-        timelines: currentStage.stage_timelines || [],
-        capacity: currentStage.max_qualified, // Kapasitas Babak I diambil dari max_qualified tahap Pendaftaran
-      });
-    } else {
-      const existingBabakI = acc.find(b => b.title === "I");
-      
-      if (currentStage.stage_name.toLowerCase().includes("babak 1") || currentStage.stage_name.toLowerCase().includes("babak i")) {
-        if (existingBabakI) {
-          existingBabakI.stageIds.push(currentStage.stage_id);
-          existingBabakI.timelines = [...existingBabakI.timelines, ...(currentStage.stage_timelines || [])];
-          existingBabakI.nextCapacity = currentStage.max_qualified; 
-        }
-      } else {
-        // Untuk Babak II, III, dst
-        const roman = currentStage.stage_name.replace(/babak/i, "").trim();
-        // Ambil kapasitas dari stage sebelumnya
-        const prevStage = array[index - 1]; 
-        
-        acc.push({
-          title: roman,
-          stageIds: [currentStage.stage_id],
-          timelines: currentStage.stage_timelines || [],
-          capacity: prevStage ? prevStage.max_qualified : "-",
-        });
+  const romanize = (num: number) => {
+    const lookup: Record<string, number> = {M:1000,CM:900,D:500,CD:400,C:100,XC:90,L:50,XL:40,X:10,IX:9,V:5,IV:4,I:1};
+    let roman = '';
+    for (let i in lookup) {
+      while (num >= lookup[i]) {
+        roman += i;
+        num -= lookup[i];
       }
     }
-    return acc;
-  }, []);
+    return roman;
+  };
+
+  const groupedBabak: any[] = [];
+  let currentBabakIndex = -1;
+  let babakCount = 0;
+
+  // Pastikan stages di-sort berdasarkan stage_order
+  const sortedStages = [...stages].sort((a, b) => a.stage_order - b.stage_order);
+
+  sortedStages.forEach((stage) => {
+    if (stage.stage_type === 'registration') {
+      babakCount = 1;
+      groupedBabak.push({
+        title: romanize(babakCount),
+        stageName: 'Pendaftaran', // default, akan tertimpa
+        stageIds: [stage.stage_id],
+        timelines: [...(stage.stage_timelines || [])],
+        capacity: "-",
+        capacityLabel: "Peserta Lolos",
+        isRegistrationOnly: true
+      });
+      currentBabakIndex = 0;
+    } else {
+      let capacityStr = String(stage.max_qualified);
+      let labelStr = stage.stage_type === 'final' ? "Pemenang" : "Peserta Lolos";
+
+      if (currentBabakIndex >= 0 && groupedBabak[currentBabakIndex].isRegistrationOnly) {
+        // Merge ke babak I
+        groupedBabak[currentBabakIndex].stageName = stage.stage_name;
+        groupedBabak[currentBabakIndex].stageIds.push(stage.stage_id);
+        groupedBabak[currentBabakIndex].timelines.push(...(stage.stage_timelines || []));
+        groupedBabak[currentBabakIndex].capacity = capacityStr;
+        groupedBabak[currentBabakIndex].capacityLabel = labelStr;
+        groupedBabak[currentBabakIndex].isRegistrationOnly = false;
+      } else {
+        babakCount++;
+        groupedBabak.push({
+          title: romanize(babakCount),
+          stageName: stage.stage_name,
+          stageIds: [stage.stage_id],
+          timelines: [...(stage.stage_timelines || [])],
+          capacity: capacityStr,
+          capacityLabel: labelStr
+        });
+        currentBabakIndex = groupedBabak.length - 1;
+      }
+    }
+  });
 
   return (
     <div className="space-y-8">
@@ -82,26 +105,26 @@ export default function StageList({ stages }: StageListProps) {
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-900 text-white font-bold text-lg">
                 {babak.title}
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Babak {babak.title}</h3>
+              <h3 className="text-lg font-bold text-gray-900">{babak.stageName}</h3>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-lg border border-gray-200">
                 <Users size={16} className="text-gray-500" />
                 <span className="text-sm font-semibold text-gray-900">
-                  {babak.capacity} <span className="text-gray-500 font-normal">Peserta</span>
+                  {babak.capacity} <span className="text-gray-500 font-normal">{babak.capacityLabel}</span>
                 </span>
               </div>
               
               <button 
-                onClick={() => setJudgeModal({ isOpen: true, title: babak.title, ids: babak.stageIds })}
+                onClick={() => setJudgeModal({ isOpen: true, title: babak.stageName, ids: babak.stageIds })}
                 className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
               >
                 Lihat Juri <ArrowRight size={16} />
               </button>
               
               <button 
-                onClick={() => setCriteriaModal({ isOpen: true, title: babak.title, ids: babak.stageIds })}
+                onClick={() => setCriteriaModal({ isOpen: true, title: babak.stageName, ids: babak.stageIds })}
                 className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
               >
                 Lihat Kriteria <ArrowRight size={16} />

@@ -24,6 +24,9 @@ export default function QualificationPage() {
   const [judges, setJudges] = useState<any[]>([]);
   const [awardCategories, setAwardCategories] = useState<any[]>([]);
   const [rows, setRows] = useState<any[]>([]);
+  const [isAnnounced, setIsAnnounced] = useState(false);
+  const [isBeforeAnnouncement, setIsBeforeAnnouncement] = useState(false);
+  const [announcementStartDate, setAnnouncementStartDate] = useState<string | null>(null);
 
   // Input State
   const [selectedQualifications, setSelectedQualifications] = useState<Record<number, boolean>>({});
@@ -38,7 +41,7 @@ export default function QualificationPage() {
     const fetchData = async () => {
       setLoading(true);
       try {
-        // 1. Fetch Competition & Event (untuk organizer_id)
+        // Fetch Competition & Event (untuk organizer_id)
         const { data: compData } = await supabase
           .from("competitions")
           .select("*, events (event_name, organizer_id)")
@@ -46,7 +49,7 @@ export default function QualificationPage() {
           .single();
         setCompetition(compData);
 
-        // 2. Fetch Stage & Timelines
+        // Fetch Stage & Timelines
         const { data: stageData } = await supabase
           .from("stages")
           .select("*, stage_timelines(*)")
@@ -54,7 +57,19 @@ export default function QualificationPage() {
           .single();
         setStage(stageData);
 
-        // 3. Fetch Juri yang ditugaskan ke babak ini[cite: 9]
+        if (stageData?.stage_timelines) {
+          const annTimeline = stageData.stage_timelines.find((t: any) => t.timeline_type === 'announcement');
+          if (annTimeline?.start_date) {
+            setAnnouncementStartDate(annTimeline.start_date);
+            const targetDate = new Date(annTimeline.start_date);
+            targetDate.setHours(0, 0, 0, 0);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            setIsBeforeAnnouncement(today.getTime() < targetDate.getTime());
+          }
+        }
+
+        // Fetch Juri yang ditugaskan ke babak ini
         const { data: judgeData } = await supabase
           .from("judge_assignments")
           .select(`
@@ -63,10 +78,10 @@ export default function QualificationPage() {
           `)
           .eq("stage_id", stageId)
           .eq("status", "active")
-          .limit(5); // Maksimal 5 juri sesuai request
+          .limit(5);
         setJudges(judgeData || []);
 
-        // 4. Fetch Gelar Juara (jika final)
+        // Fetch Gelar Juara (jika final)
         if (stageData?.stage_type === 'final') {
           const { data: awardData } = await supabase
             .from("award_categories")
@@ -76,7 +91,7 @@ export default function QualificationPage() {
           setAwardCategories(awardData || []);
         }
 
-        // 5. Fetch Stage Participants + Entries + Submissions + Evaluations
+        // Fetch Stage Participants + Entries + Submissions + Evaluations
         const { data: participants } = await supabase
           .from("stage_participants")
           .select(`
@@ -97,7 +112,7 @@ export default function QualificationPage() {
         let processedRows: any[] = [];
 
         participants?.forEach(p => {
-          // Cari submission milik stage ini (diasumsikan submission terakhir/pertama adalah milik stage ini)
+          // Cari submission milik stage ini
           const submission = p.entries?.submissions?.[0];
           const evals = submission?.evaluations || [];
 
@@ -119,7 +134,7 @@ export default function QualificationPage() {
 
           Object.keys(judgeScores).forEach(jId => {
             const avgForJudge = judgeScores[Number(jId)] / judgeEvalCounts[Number(jId)];
-            judgeScores[Number(jId)] = avgForJudge; // Replace sum with average
+            judgeScores[Number(jId)] = avgForJudge;
 
             totalScoreAllJudges += avgForJudge;
             judgesCount += 1;
@@ -136,7 +151,7 @@ export default function QualificationPage() {
             linkUrl: submission?.link_url,
             judgeScores,
             finalScore,
-            rank: 0, // Akan dihitung setelah di-sort
+            rank: 0,
             dbStatus: p.qualification_status
           });
         });
@@ -148,6 +163,29 @@ export default function QualificationPage() {
         const initialChecks: Record<number, boolean> = {};
         const isFinal = stageData?.stage_type === 'final';
         const maxQualified = stageData?.max_qualified || 0;
+
+        // Cek apakah juara sudah pernah diumumkan (jika babak final)
+        let hasAnnounced = false;
+        if (isFinal) {
+          const entryIds = processedRows.map(r => r.entryId).filter(Boolean);
+          if (entryIds.length > 0) {
+            const { data: existingAwards } = await supabase
+              .from("awards")
+              .select("entry_id, category_id")
+              .in("entry_id", entryIds);
+
+            if (existingAwards && existingAwards.length > 0) {
+              hasAnnounced = true;
+              const awardsMap: any = {};
+              existingAwards.forEach(aw => {
+                const pId = processedRows.find(r => r.entryId === aw.entry_id)?.participantId;
+                if (pId) awardsMap[pId] = aw.category_id;
+              });
+              setSelectedAwards(awardsMap);
+            }
+          }
+        }
+        setIsAnnounced(hasAnnounced);
 
         processedRows.forEach((row, index) => {
           row.rank = index + 1;
@@ -210,9 +248,19 @@ export default function QualificationPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const isFinal = stage.stage_type === 'final';
+      const isFinal = stage?.stage_type === 'final';
 
-      // 1. Update Qualification Status di stage_participants
+      if (isFinal) {
+        // Validasi: pastikan setiap peserta memiliki gelar juara yang dipilih
+        const allHaveAwards = rows.every(row => !!selectedAwards[row.participantId]);
+        if (!allHaveAwards) {
+          showToast("Kolom juara harus diisi untuk SEMUA peserta sebelum mengumumkan pemenang!", "error");
+          setSaving(false);
+          return;
+        }
+      }
+
+      // Update Qualification Status di stage_participants
       const updatePromises = rows.map(row => {
         const isQualified = selectedQualifications[row.participantId];
         return supabase
@@ -228,7 +276,7 @@ export default function QualificationPage() {
 
       await Promise.all(updatePromises);
 
-      // 2. Jika Final, Simpan Gelar Juara ke tabel awards
+      // Jika Final, Simpan Gelar Juara ke tabel awards
       if (isFinal) {
         const organizerId = competition?.events?.organizer_id;
 
@@ -245,14 +293,11 @@ export default function QualificationPage() {
         });
 
         if (awardInserts.length > 0) {
-          // Hapus award lama untuk stage ini jika perlu (opsional, tergantung logic bisnis)
           await supabase.from("awards").insert(awardInserts);
         }
       }
 
       showToast(isFinal ? "Juara berhasil diumumkan!" : "Kelulusan berhasil disimpan!", "success");
-
-      // Redirect kembali ke timeline setelah 2 detik
       setTimeout(() => router.back(), 2000);
 
     } catch (error: any) {
@@ -262,7 +307,13 @@ export default function QualificationPage() {
     }
   };
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center bg-gray-50">Memuat data...</div>;
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-5 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
 
   const isFinal = stage?.stage_type === 'final';
 
@@ -282,7 +333,7 @@ export default function QualificationPage() {
         activeStageId={Number(stageId)}
       />
 
-      <div className="mt-8 mb-4 flex justify-between items-end">
+      <div className="mt-8 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900">{isFinal ? "Pengumuman Juara" : "Kelulusan Peserta"}</h2>
           <p className="text-sm text-gray-500 mt-1">
@@ -290,14 +341,25 @@ export default function QualificationPage() {
           </p>
         </div>
 
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-semibold text-sm shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Save size={18} />
-          {saving ? "Menyimpan..." : (isFinal ? "Umumkan Juara" : "Loloskan Peserta")}
-        </button>
+        <div className="flex flex-col sm:items-end gap-2">
+          {isBeforeAnnouncement && (
+            <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
+              {isFinal ? "Masa pengumuman juara belum dimulai" : "Masa pengumuman kelulusan belum dimulai"}
+            </div>
+          )}
+          <button
+            onClick={handleSave}
+            disabled={saving || (isFinal && isAnnounced) || isBeforeAnnouncement}
+            className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-sm shadow-sm transition-colors ${((isFinal && isAnnounced) || isBeforeAnnouncement)
+                ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                : "bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              }`}
+          >
+            <Save size={18} />
+            {saving ? "Menyimpan..." : (isFinal && isAnnounced) ? "Telah Diumumkan" : isBeforeAnnouncement ? "Belum Waktunya" : (isFinal ? "Umumkan Juara" : "Loloskan Peserta")}
+          </button>
+        </div>
       </div>
 
       <QualificationTable
@@ -310,6 +372,7 @@ export default function QualificationPage() {
         onToggleQualification={handleToggleQualification}
         onAwardChange={handleAwardChange}
         onOpenFile={handleOpenFile}
+        isAnnounced={isAnnounced || isBeforeAnnouncement}
       />
     </div>
   );

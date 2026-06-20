@@ -15,6 +15,7 @@ interface QualificationTableProps {
   onToggleQualification: (participantId: number) => void;
   onAwardChange: (participantId: number, categoryId: number | "") => void;
   onOpenFile: (url: string) => void;
+  isAnnounced?: boolean;
 }
 
 export default function QualificationTable({
@@ -27,6 +28,7 @@ export default function QualificationTable({
   onToggleQualification,
   onAwardChange,
   onOpenFile,
+  isAnnounced = false,
 }: QualificationTableProps) {
 
   // Helper untuk mendapatkan gambar profil juri
@@ -83,7 +85,7 @@ export default function QualificationTable({
                     <div className="text-left w-48">
                       <p className="text-xs text-gray-100">
                         {isFinal 
-                          ? "Berikan gelar juara pada peserta lomba. Kosongkan apabila peserta tidak mendapat gelar juara (Finalis)."
+                          ? "Berikan gelar juara pada peserta lomba."
                           : "Centang untuk meloloskan peserta ke babak selanjutnya."}
                       </p>
                     </div>
@@ -148,9 +150,10 @@ export default function QualificationTable({
                       <select
                         value={selectedAwards[row.participantId] || ""}
                         onChange={(e) => onAwardChange(row.participantId, e.target.value ? Number(e.target.value) : "")}
+                        disabled={isAnnounced}
                         className={`w-full rounded-lg border px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
                           selectedAwards[row.participantId] ? 'bg-blue-50 border-blue-200 text-blue-800 font-semibold' : 'bg-white border-gray-300 text-gray-600'
-                        }`}
+                        } ${isAnnounced ? 'opacity-70 cursor-not-allowed bg-gray-100 text-gray-500' : ''}`}
                       >
                         <option value="">-- Beri Gelar Juara --</option>
                         {awardCategories.map(cat => (
@@ -164,9 +167,12 @@ export default function QualificationTable({
                             type="checkbox" 
                             className="peer sr-only"
                             checked={isChecked}
+                            disabled={isAnnounced}
                             onChange={() => onToggleQualification(row.participantId)}
                           />
-                          <div className="h-6 w-6 rounded border-2 border-gray-300 bg-white transition-all peer-checked:border-blue-500 peer-checked:bg-blue-500 hover:border-blue-400 flex items-center justify-center">
+                          <div className={`h-6 w-6 rounded border-2 bg-white flex items-center justify-center transition-all ${
+                            isAnnounced ? "border-gray-200 bg-gray-50 cursor-not-allowed opacity-70" : "border-gray-300 peer-checked:border-blue-500 peer-checked:bg-blue-500 hover:border-blue-400"
+                          }`}>
                             <UserCheck className={`h-4 w-4 text-white opacity-0 transition-opacity peer-checked:opacity-100 ${isChecked ? 'opacity-100' : ''}`} strokeWidth={3} />
                           </div>
                         </label>
