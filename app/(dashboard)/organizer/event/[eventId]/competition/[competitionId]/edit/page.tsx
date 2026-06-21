@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
     X, Save, Settings, Users, User, Plus, Minus,
     CreditCard, UploadCloud, ChevronRight, FileText, Calendar,
-    Flag, Search, Trash2
+    Flag, Search, Trash2, Pencil
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
@@ -61,7 +61,7 @@ const CustomDateInput = ({ value, onChange, min, max }: CustomDateInputProps) =>
     const inputRef = useRef<HTMLInputElement>(null);
 
     return (
-        <div 
+        <div
             onClick={() => {
                 try {
                     inputRef.current?.showPicker?.();
@@ -97,6 +97,11 @@ interface HoldButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> 
 const HoldButton = ({ onAction, children, className, ...props }: HoldButtonProps) => {
     const timerRef = useRef<NodeJS.Timeout | null>(null);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
+    const actionRef = useRef(onAction);
+
+    useEffect(() => {
+        actionRef.current = onAction;
+    }, [onAction]);
 
     const stop = () => {
         if (timerRef.current) clearTimeout(timerRef.current);
@@ -106,14 +111,14 @@ const HoldButton = ({ onAction, children, className, ...props }: HoldButtonProps
     };
 
     const start = (e: React.MouseEvent | React.TouchEvent) => {
-        if ('touches' in e) {
+        if ('touches' in e && e.cancelable) {
             e.preventDefault();
         }
         stop();
-        onAction();
+        actionRef.current();
         timerRef.current = setTimeout(() => {
             intervalRef.current = setInterval(() => {
-                onAction();
+                actionRef.current();
             }, 80);
         }, 400);
     };
@@ -153,6 +158,7 @@ export default function OrganizerEditCompetitionPage() {
     const [eventName, setEventName] = useState("");
     const [eventStartDate, setEventStartDate] = useState("");
     const [eventEndDate, setEventEndDate] = useState("");
+    const [isEventPublished, setIsEventPublished] = useState(false);
 
     // Competition Fields
     const [competitionName, setCompetitionName] = useState("");
@@ -340,6 +346,7 @@ export default function OrganizerEditCompetitionPage() {
                             event_name,
                             start_date,
                             end_date,
+                            is_published,
                             package_payments(packages(package_name, max_stages))
                         )
                     `)
@@ -378,6 +385,7 @@ export default function OrganizerEditCompetitionPage() {
                     setEventName(comp.events.event_name);
                     setEventStartDate(comp.events.start_date || "");
                     setEventEndDate(comp.events.end_date || "");
+                    setIsEventPublished(comp.events.is_published || false);
 
                     if (comp.events.packages) {
                         maxStagesVal = comp.events.packages.max_stages || 99;
@@ -545,7 +553,7 @@ export default function OrganizerEditCompetitionPage() {
                                 institution,
                                 prefix,
                                 suffix,
-                                profiles (
+                                public_profiles (
                                     username,
                                     profile_image
                                 )
@@ -568,7 +576,7 @@ export default function OrganizerEditCompetitionPage() {
                                 institution,
                                 prefix,
                                 suffix,
-                                profiles (
+                                public_profiles (
                                     username,
                                     profile_image
                                 )
@@ -597,32 +605,32 @@ export default function OrganizerEditCompetitionPage() {
     useEffect(() => {
         const fetchAllJudges = async () => {
             const { data, error } = await supabase
-                .from("profiles")
+                .from("judges")
                 .select(`
-                    id,
-                    username,
-                    profile_image,
-                    role_id,
-                    judges (
-                        judge_id,
-                        institution,
-                        prefix,
-                        suffix
+                    judge_id,
+                    institution,
+                    prefix,
+                    suffix,
+                    profile_id,
+                    public_profiles (
+                        id,
+                        username,
+                        profile_image,
+                        role_id
                     )
-                `)
-                .eq("role_id", 3);
+                `);
             if (!error && data) {
                 const mappedJudges = data.map((j: any) => {
-                    const judgeObj = Array.isArray(j.judges) ? j.judges[0] : j.judges;
+                    const profileObj = Array.isArray(j.public_profiles) ? j.public_profiles[0] : j.public_profiles;
                     return {
-                        judge_id: judgeObj ? judgeObj.judge_id : null,
-                        institution: judgeObj ? (judgeObj.institution || "-") : "-",
-                        prefix: judgeObj ? (judgeObj.prefix || "") : "",
-                        suffix: judgeObj ? (judgeObj.suffix || "") : "",
-                        profile_id: j.id,
-                        profiles: {
-                            username: j.username,
-                            profile_image: j.profile_image
+                        judge_id: j.judge_id,
+                        institution: j.institution || "-",
+                        prefix: j.prefix || "",
+                        suffix: j.suffix || "",
+                        profile_id: j.profile_id,
+                        public_profiles: {
+                            username: profileObj ? profileObj.username : "",
+                            profile_image: profileObj ? profileObj.profile_image : null
                         }
                     };
                 });
@@ -639,12 +647,30 @@ export default function OrganizerEditCompetitionPage() {
             return;
         }
         const filtered = allJudges.filter(j => {
-            const username = j.profiles?.username?.toLowerCase() || "";
+            const username = j.public_profiles?.username?.toLowerCase() || "";
             const isAlreadyInvited = invitations.some(inv => inv.judge_id === j.judge_id);
             return username.includes(searchQuery.toLowerCase()) && !isAlreadyInvited;
         });
         setSearchResults(filtered);
     }, [searchQuery, allJudges, invitations]);
+
+    const updateStageName = (stageId: any, newName: string) => {
+        setStages(prev => prev.map(s => s.stage_id === stageId ? { ...s, stage_name: newName } : s));
+    };
+
+    const toggleTimelineMethod = (stageId: any, newMethod: 'submission' | 'presentation') => {
+        setStages(prev => prev.map(s => {
+            if (s.stage_id === stageId) {
+                const oldMethod = newMethod === 'submission' ? 'presentation' : 'submission';
+                const existingData = s.timelines[oldMethod] || { start_date: "", end_date: "", location: "", meeting_link: "" };
+                const newTimelines = { ...s.timelines };
+                delete newTimelines[oldMethod];
+                newTimelines[newMethod] = existingData;
+                return { ...s, timelines: newTimelines };
+            }
+            return s;
+        }));
+    };
 
     const updateTimelineDate = (stageId: any, timelineType: string, dateField: 'start_date' | 'end_date', value: string) => {
         if (value && eventStartDate && eventEndDate) {
@@ -669,6 +695,22 @@ export default function OrganizerEditCompetitionPage() {
                             ...currentTimeline,
                             [dateField]: value
                         }
+                    }
+                };
+            }
+            return s;
+        }));
+    };
+
+    const updateTimelineExtra = (stageId: any, timelineType: string, field: 'location' | 'meeting_link' | 'location_type', value: string) => {
+        setStages(prev => prev.map(s => {
+            if (s.stage_id === stageId) {
+                const currentTimeline = s.timelines[timelineType] || {};
+                return {
+                    ...s,
+                    timelines: {
+                        ...s.timelines,
+                        [timelineType]: { ...currentTimeline, [field]: value }
                     }
                 };
             }
@@ -777,6 +819,17 @@ export default function OrganizerEditCompetitionPage() {
             return s;
         }));
     };
+
+    // Versi delta untuk HoldButton — selalu baca nilai terbaru dari state
+    const incrementStageMaxQualified = (stageId: any, delta: number) => {
+        setStages(prev => prev.map(s => {
+            if (s.stage_id === stageId) {
+                return { ...s, max_qualified: Math.max(0, (s.max_qualified || 0) + delta) };
+            }
+            return s;
+        }));
+    };
+
 
     // --- CRITERIA ACTIONS ---
     const handleDeleteCriterion = (stageId: any, critToDelete: any) => {
@@ -913,16 +966,29 @@ export default function OrganizerEditCompetitionPage() {
                     institution: institution,
                     prefix: prefix,
                     suffix: suffix,
-                    profiles: {
-                        username: judge.profiles.username,
-                        profile_image: judge.profiles.profile_image
+                    public_profiles: {
+                        username: judge.public_profiles.username,
+                        profile_image: judge.public_profiles.profile_image
                     }
                 }
             };
             return [...prev, newInv];
         });
+
+        // =====================================================================
+        // AUTO-ASSIGN: Langsung beri tugas juri ke semua babak yang ada (Poin 9)
+        // =====================================================================
+        const babakStageIds = stages.filter(s => s.stage_type !== 'registration').map(s => s.stage_id);
+        setAssignments(prev => {
+            // Filter agar tidak duplicate assignment
+            const newAssignments = babakStageIds
+                .filter(stageId => !prev.some(a => a.judge_id === judgeId && String(a.stage_id) === String(stageId)))
+                .map(stageId => ({ judge_id: judgeId, stage_id: stageId }));
+            return [...prev, ...newAssignments];
+        });
+
         setSearchQuery("");
-        showToast(`Undangan terkirim (pending) untuk ${judge.profiles.username}`, "success");
+        showToast(`Undangan terkirim (pending) untuk ${judge.public_profiles.username}`, "success");
     };
 
     const handleRemoveJudgeInvitation = (judgeId: number) => {
@@ -931,20 +997,19 @@ export default function OrganizerEditCompetitionPage() {
         showToast("Undangan/Penugasan Juri dihapus", "success");
     };
 
-    const handleJudgeAssignmentChange = (judgeId: number, stageIdStr: string) => {
-        if (!stageIdStr) {
-            setAssignments(prev => prev.filter(a => a.judge_id !== judgeId));
-        } else {
-            const stageId = stageIdStr.startsWith("temp_") ? stageIdStr : Number(stageIdStr);
-            setAssignments(prev => {
-                const exists = prev.some(a => a.judge_id === judgeId);
-                if (exists) {
-                    return prev.map(a => a.judge_id === judgeId ? { ...a, stage_id: stageId } : a);
-                } else {
-                    return [...prev, { judge_id: judgeId, stage_id: stageId }];
-                }
-            });
-        }
+    const handleJudgeAssignmentToggle = (judgeId: number, stageIdStr: string) => {
+        const stageId = stageIdStr.startsWith("temp_") ? stageIdStr : Number(stageIdStr);
+        setAssignments(prev => {
+            // Check if this judge-stage combo already exists
+            const exists = prev.some(a => a.judge_id === judgeId && String(a.stage_id) === String(stageId));
+            if (exists) {
+                // Remove it (uncheck)
+                return prev.filter(a => !(a.judge_id === judgeId && String(a.stage_id) === String(stageId)));
+            } else {
+                // Add it (check)
+                return [...prev, { judge_id: judgeId, stage_id: stageId }];
+            }
+        });
     };
 
     // --- FILE UPLOAD (GUIDEBOOK) ---
@@ -1082,16 +1147,16 @@ export default function OrganizerEditCompetitionPage() {
 
             // Calculate if all inputs are provided to determine status
             const isBasicInfoFilled = !!(competitionName && competitionName.trim() && description && description.trim() && guidebookUrl && guidebookUrl.trim());
-            
-            const isParticipantSettingsFilled = tipeLomba === "tim" 
+
+            const isParticipantSettingsFilled = tipeLomba === "tim"
                 ? (Number(minMember) > 0 && Number(maxMember) > 0 && Number(maxTeams) > 0)
                 : (Number(maxParticipants) > 0);
-                
+
             const isPaymentSettingsFilled = isPaid === "gratis" || (Number(price) > 0 && bankAccountNumber && bankAccountNumber.trim());
-            
+
             const regStage = stages.find(s => s.stage_type === 'registration');
             const isRegistrationTimelineFilled = !!(regStage && regStage.timelines?.registration?.start_date && regStage.timelines?.registration?.end_date);
-            
+
             const babakStagesList = stages.filter(s => s.stage_type !== 'registration');
             const areBabakTimelinesAndCriteriaFilled = babakStagesList.length > 0 && babakStagesList.every((s: any) => {
                 const hasSubmission = !!(s.timelines?.submission?.start_date && s.timelines?.submission?.end_date);
@@ -1100,20 +1165,22 @@ export default function OrganizerEditCompetitionPage() {
                 const hasAward = s.stage_type !== 'final' || !!(s.timelines?.award?.start_date);
                 const hasCriteria = s.criteria && s.criteria.length > 0;
                 const totalWeight = s.criteria ? s.criteria.reduce((sum: number, c: any) => sum + Number(c.weight), 0) : 0;
-                
+
                 return hasSubmission && hasJudging && hasAnnouncement && hasAward && hasCriteria && totalWeight === 100;
             });
-            
-            const isJudgesFilled = invitations.length > 0;
-            
-            const isAllInputted = isBasicInfoFilled && 
-                                  isParticipantSettingsFilled && 
-                                  isPaymentSettingsFilled && 
-                                  isRegistrationTimelineFilled && 
-                                  areBabakTimelinesAndCriteriaFilled && 
-                                  isJudgesFilled;
 
-            const computedStatus = isAllInputted ? "ready" : "draft";
+            const isJudgesFilled = invitations.length > 0;
+
+            const isAllInputted = isBasicInfoFilled &&
+                isParticipantSettingsFilled &&
+                isPaymentSettingsFilled &&
+                isRegistrationTimelineFilled &&
+                areBabakTimelinesAndCriteriaFilled &&
+                isJudgesFilled;
+
+            const computedStatus = isAllInputted
+                ? (isEventPublished ? "active" : "ready")
+                : "draft";
 
             // 2. Update competition details
             const priceVal = isPaid === "gratis" ? 0 : Number(price);
@@ -1224,7 +1291,9 @@ export default function OrganizerEditCompetitionPage() {
                             stage_id: realStageId,
                             timeline_type: timelineType,
                             start_date: t.start_date || null,
-                            end_date: t.end_date || t.start_date || null
+                            end_date: t.end_date || t.start_date || null,
+                            location: t.location || null,
+                            meeting_link: t.meeting_link || null
                         };
 
                         if (t.timeline_id && !stage.stage_id.toString().startsWith("temp_")) {
@@ -1312,40 +1381,33 @@ export default function OrganizerEditCompetitionPage() {
                 if (insInvErr) throw insInvErr;
             }
 
-            // 7. Save judge assignments
-            const initialAssignIds = initialAssignments.map(a => a.assignment_id);
-            const activeAssignIds = assignments.filter(a => a.assignment_id).map(a => a.assignment_id);
-            const assignsToDelete = initialAssignIds.filter(id => !activeAssignIds.includes(id));
+            // 7. Save judge assignments (multi-stage per judge)
+            // Delete all existing assignments for this competition's stages first
+            const allStageIds = stages.map((s: any) => {
+                const realId = stageIdMap[s.stage_id?.toString()] || s.stage_id;
+                return realId;
+            }).filter(Boolean);
 
-            if (assignsToDelete.length > 0) {
-                const { error: delAssignErr } = await supabase
+            if (allStageIds.length > 0) {
+                const { error: delAllAssignErr } = await supabase
                     .from("judge_assignments")
                     .delete()
-                    .in("assignment_id", assignsToDelete);
-                if (delAssignErr) throw delAssignErr;
+                    .in("stage_id", allStageIds);
+                if (delAllAssignErr) throw delAllAssignErr;
             }
 
+            // Re-insert current assignments
             for (const assign of assignments) {
-                const realStageId = stageIdMap[assign.stage_id.toString()] || assign.stage_id;
+                const realStageId = stageIdMap[assign.stage_id?.toString()] || assign.stage_id;
                 if (!realStageId) continue;
 
-                if (assign.assignment_id) {
-                    const { error: updAssignErr } = await supabase
-                        .from("judge_assignments")
-                        .update({
-                            stage_id: realStageId
-                        })
-                        .eq("assignment_id", assign.assignment_id);
-                    if (updAssignErr) throw updAssignErr;
-                } else {
-                    const { error: insAssignErr } = await supabase
-                        .from("judge_assignments")
-                        .insert({
-                            judge_id: assign.judge_id,
-                            stage_id: realStageId
-                        });
-                    if (insAssignErr) throw insAssignErr;
-                }
+                const { error: insAssignErr } = await supabase
+                    .from("judge_assignments")
+                    .insert({
+                        judge_id: assign.judge_id,
+                        stage_id: realStageId
+                    });
+                if (insAssignErr) throw insAssignErr;
             }
 
             showToast("Perubahan berhasil disimpan!", "success");
@@ -1817,125 +1879,180 @@ export default function OrganizerEditCompetitionPage() {
                                     )}
                                 </div>
 
-                                {babakStages.map((stage, idx) => (
-                                    <div key={stage.stage_id} className="space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <h3 className="text-[15px] font-bold text-gray-900">{stage.stage_name}</h3>
-                                            {babakStages.length > 1 && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleDeleteStage(stage.stage_id)}
-                                                    className="text-xs text-red-500 hover:text-red-700 font-bold flex items-center gap-1 transition-colors"
-                                                >
-                                                    <Trash2 size={14} />
-                                                    Hapus Babak
-                                                </button>
-                                            )}
+                                {babakStages.map((stage, idx) => {
+                                    const method = stage.timelines.presentation ? 'presentation' : 'submission';
+                                    const methodData = stage.timelines[method] || {};
+                                    // Default radio state, baca dari ada tidaknya meeting_link
+                                    const locMode = methodData.location_type || (methodData.meeting_link ? 'online' : 'offline');
+
+                                    return (
+                                        <div key={stage.stage_id} className="space-y-3 mt-4">
+                                            {/* Header Babak & Tombol Hapus */}
+                                            <div className="flex items-end justify-between gap-4">
+                                                <div className="space-y-1.5 w-full max-w-sm">
+                                                    <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+                                                        Nama Babak <span className="text-gray-400 font-normal">(Klik kotak untuk ganti)</span>
+                                                    </label>
+                                                    <div className="relative group">
+                                                        <input
+                                                            type="text"
+                                                            value={stage.stage_name}
+                                                            onChange={(e) => updateStageName(stage.stage_id, e.target.value)}
+                                                            className="w-full text-sm font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2.5 pr-10 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-gray-50/50 hover:bg-white"
+                                                            placeholder="Contoh: Babak Penyisihan"
+                                                        />
+                                                        <Pencil size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-primary transition-colors pointer-events-none" />
+                                                    </div>
+                                                </div>
+                                                {babakStages.length > 1 && (
+                                                    <button type="button" onClick={() => handleDeleteStage(stage.stage_id)} className="text-xs text-red-500 hover:text-red-700 font-bold flex items-center gap-1.5 transition-colors pb-3">
+                                                        <Trash2 size={14} /> Hapus Babak
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            {/* Kotak Konten Babak */}
+                                            <div className="border border-gray-200 rounded-xl p-5 space-y-6 bg-white shadow-sm">
+
+                                                {/* Metode Pelaksanaan */}
+                                                <div className="space-y-3">
+                                                    <h4 className="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Metode Pelaksanaan</h4>
+                                                    <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 pt-1">
+                                                        <div className="flex bg-gray-100 p-1 rounded-lg border border-gray-200 w-fit">
+                                                            <button
+                                                                onClick={() => toggleTimelineMethod(stage.stage_id, 'submission')}
+                                                                className={`px-4 py-1.5 text-xs font-bold rounded-md transition-colors ${method === 'submission' ? 'bg-white shadow-sm text-primary' : 'text-gray-500 hover:text-gray-700'}`}
+                                                            >
+                                                                Pengumpulan Karya
+                                                            </button>
+                                                            <button
+                                                                onClick={() => toggleTimelineMethod(stage.stage_id, 'presentation')}
+                                                                className={`px-4 py-1.5 text-xs font-bold rounded-md transition-colors ${method === 'presentation' ? 'bg-white shadow-sm text-primary' : 'text-gray-500 hover:text-gray-700'}`}
+                                                            >
+                                                                Presentasi (Live)
+                                                            </button>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Tanggal Mulai & Sampai Pelaksanaan */}
+                                                    <div className="flex items-center gap-4 flex-wrap pt-2">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <span className="text-sm font-medium text-gray-600">Mulai:</span>
+                                                            <CustomDateInput value={methodData.start_date || ""} onChange={(val) => updateTimelineDate(stage.stage_id, method, 'start_date', val)} min={eventStartDate} max={eventEndDate} />
+                                                        </div>
+                                                        <div className="flex items-center gap-2.5">
+                                                            <span className="text-sm font-medium text-gray-600">Sampai:</span>
+                                                            <CustomDateInput value={methodData.end_date || ""} onChange={(val) => updateTimelineDate(stage.stage_id, method, 'end_date', val)} min={eventStartDate} max={eventEndDate} />
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Opsi Lokasi Radio Button (Hanya Presentasi) */}
+                                                    {method === 'presentation' && (
+                                                        <div className="bg-blue-50/50 border border-blue-100 rounded-lg p-4 mt-4 space-y-4">
+                                                            <div className="flex gap-6">
+                                                                <label className="flex items-center gap-2 cursor-pointer">
+                                                                    <input
+                                                                        type="radio" name={`loc_${stage.stage_id}`}
+                                                                        checked={locMode === 'offline'}
+                                                                        onChange={() => {
+                                                                            updateTimelineExtra(stage.stage_id, method, 'location_type', 'offline');
+                                                                            updateTimelineExtra(stage.stage_id, method, 'meeting_link', '');
+                                                                        }}
+                                                                        className="w-4 h-4 text-primary focus:ring-primary border-gray-300"
+                                                                    />
+                                                                    <span className="text-sm font-semibold text-gray-800">Offline (Lokasi Fisik)</span>
+                                                                </label>
+                                                                <label className="flex items-center gap-2 cursor-pointer">
+                                                                    <input
+                                                                        type="radio" name={`loc_${stage.stage_id}`}
+                                                                        checked={locMode === 'online'}
+                                                                        onChange={() => {
+                                                                            updateTimelineExtra(stage.stage_id, method, 'location_type', 'online');
+                                                                            updateTimelineExtra(stage.stage_id, method, 'location', '');
+                                                                        }}
+                                                                        className="w-4 h-4 text-primary focus:ring-primary border-gray-300"
+                                                                    />
+                                                                    <span className="text-sm font-semibold text-gray-800">Online (Link Meeting)</span>
+                                                                </label>
+                                                            </div>
+
+                                                            {/* Input Berubah Sesuai Radio yang Dipilih */}
+                                                            {locMode === 'offline' ? (
+                                                                <div className="space-y-1.5 max-w-md">
+                                                                    <label className="text-xs font-bold text-gray-700">Detail Lokasi</label>
+                                                                    <input
+                                                                        type="text" placeholder="Contoh: Gedung A, Lantai 2, Ruang 101"
+                                                                        value={methodData.location || ""} onChange={(e) => updateTimelineExtra(stage.stage_id, method, 'location', e.target.value)}
+                                                                        className="w-full text-sm font-medium border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+                                                                    />
+                                                                </div>
+                                                            ) : (
+                                                                <div className="space-y-1.5 max-w-md">
+                                                                    <label className="text-xs font-bold text-gray-700">Link Video Conference</label>
+                                                                    <input
+                                                                        type="text" placeholder="https://zoom.us/j/..."
+                                                                        value={methodData.meeting_link || ""} onChange={(e) => updateTimelineExtra(stage.stage_id, method, 'meeting_link', e.target.value)}
+                                                                        className="w-full text-sm font-medium border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {/* Masa Penjurian */}
+                                                <div className="space-y-3 pt-2">
+                                                    <h4 className="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Masa Penjurian</h4>
+                                                    <div className="flex items-center gap-4 flex-wrap pt-1">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <span className="text-sm font-medium text-gray-600">Mulai:</span>
+                                                            <CustomDateInput value={stage.timelines.judging?.start_date || ""} onChange={(val) => updateTimelineDate(stage.stage_id, 'judging', 'start_date', val)} min={eventStartDate} max={eventEndDate} />
+                                                        </div>
+                                                        <div className="flex items-center gap-2.5">
+                                                            <span className="text-sm font-medium text-gray-600">Sampai:</span>
+                                                            <CustomDateInput value={stage.timelines.judging?.end_date || ""} onChange={(val) => updateTimelineDate(stage.stage_id, 'judging', 'end_date', val)} min={eventStartDate} max={eventEndDate} />
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Pengumuman */}
+                                                <div className="space-y-3 pt-2">
+                                                    <h4 className="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">
+                                                        {stage.stage_type === 'final' ? 'Pengumuman Juara' : 'Pengumuman Kelolosan'}
+                                                    </h4>
+                                                    <div className="flex items-center gap-2.5 pt-1">
+                                                        <span className="text-sm font-medium text-gray-600">Tanggal:</span>
+                                                        <CustomDateInput value={stage.timelines.announcement?.start_date || ""} onChange={(val) => updateTimelineDate(stage.stage_id, 'announcement', 'start_date', val)} min={eventStartDate} max={eventEndDate} />
+                                                    </div>
+                                                </div>
+
+                                                {/* Sertifikat (Khusus Final) */}
+                                                {stage.stage_type === 'final' && (
+                                                    <div className="space-y-3 pt-2">
+                                                        <h4 className="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Pemberian Sertifikat</h4>
+                                                        <div className="flex items-center gap-2.5 pt-1">
+                                                            <span className="text-sm font-medium text-gray-600">Tanggal:</span>
+                                                            <CustomDateInput value={stage.timelines.award?.start_date || ""} onChange={(val) => updateTimelineDate(stage.stage_id, 'award', 'start_date', val)} min={eventStartDate} max={eventEndDate} />
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
-                                        <div className="border border-gray-300 rounded-lg p-5 space-y-6 bg-white">
-
-                                            {/* Pengumpulan Karya */}
-                                            <div className="space-y-3">
-                                                <h4 className="text-sm font-bold text-gray-900">Pengumpulan Karya</h4>
-                                                <div className="flex items-center gap-4 flex-wrap">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-sm font-medium text-gray-700">Mulai :</span>
-                                                        <CustomDateInput
-                                                            value={stage.timelines.submission?.start_date || ""}
-                                                            onChange={(val) => updateTimelineDate(stage.stage_id, 'submission', 'start_date', val)}
-                                                            min={eventStartDate}
-                                                            max={eventEndDate}
-                                                        />
-                                                    </div>
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-sm font-medium text-gray-700">Sampai :</span>
-                                                        <CustomDateInput
-                                                            value={stage.timelines.submission?.end_date || ""}
-                                                            onChange={(val) => updateTimelineDate(stage.stage_id, 'submission', 'end_date', val)}
-                                                            min={eventStartDate}
-                                                            max={eventEndDate}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            {/* Masa Penjurian */}
-                                            <div className="space-y-3">
-                                                <h4 className="text-sm font-bold text-gray-900">Masa Penjurian</h4>
-                                                <div className="flex items-center gap-4 flex-wrap">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-sm font-medium text-gray-700">Mulai :</span>
-                                                        <CustomDateInput
-                                                            value={stage.timelines.judging?.start_date || ""}
-                                                            onChange={(val) => updateTimelineDate(stage.stage_id, 'judging', 'start_date', val)}
-                                                            min={eventStartDate}
-                                                            max={eventEndDate}
-                                                        />
-                                                    </div>
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-sm font-medium text-gray-700">Sampai :</span>
-                                                        <CustomDateInput
-                                                            value={stage.timelines.judging?.end_date || ""}
-                                                            onChange={(val) => updateTimelineDate(stage.stage_id, 'judging', 'end_date', val)}
-                                                            min={eventStartDate}
-                                                            max={eventEndDate}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            {/* Pengumuman Juara */}
-                                            <div className="space-y-3">
-                                                <h4 className="text-sm font-bold text-gray-900">Pengumuman Juara</h4>
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-sm font-medium text-gray-700">Mulai :</span>
-                                                    <CustomDateInput
-                                                        value={stage.timelines.announcement?.start_date || ""}
-                                                        onChange={(val) => updateTimelineDate(stage.stage_id, 'announcement', 'start_date', val)}
-                                                        min={eventStartDate}
-                                                        max={eventEndDate}
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            {/* Pemberian Sertifikat (khusus babak final) */}
-                                            {stage.stage_type === 'final' && (
-                                                <div className="pt-2 border-t border-gray-100 space-y-3 mt-4">
-                                                    <h4 className="text-sm font-bold text-gray-900">Pemberian Sertifikat</h4>
-                                                    <div className="flex items-center gap-3">
-                                                        <span className="text-sm font-medium text-gray-700">Tanggal :</span>
-                                                        <CustomDateInput
-                                                            value={stage.timelines.award?.start_date || ""}
-                                                            onChange={(val) => updateTimelineDate(stage.stage_id, 'award', 'start_date', val)}
-                                                            min={eventStartDate}
-                                                            max={eventEndDate}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                        </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
 
                                 {babakStages.length < maxStages ? (
-                                    <button
-                                        type="button"
-                                        onClick={handleAddStage}
-                                        className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-primary/40 hover:border-primary text-primary hover:bg-blue-50/50 py-3 rounded-lg font-semibold text-sm transition-all mt-4"
-                                    >
-                                        <Plus size={16} />
-                                        Tambah Babak (Sisa Kuota: {maxStages - babakStages.length})
+                                    <button type="button" onClick={handleAddStage} className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-primary/40 hover:border-primary text-primary hover:bg-blue-50/50 py-3 rounded-lg font-semibold text-sm transition-all mt-4">
+                                        <Plus size={16} /> Tambah Babak (Sisa Kuota: {maxStages - babakStages.length})
                                     </button>
                                 ) : (
                                     <div className="w-full text-center text-xs text-gray-500 font-semibold mt-4 bg-gray-50 border border-gray-200 py-3 rounded-lg">
                                         Kuota Babak Penuh (Maksimal {maxStages} Babak untuk Paket Anda)
                                     </div>
                                 )}
-
                             </div>
-
                         </div>
+
                         {/* Card 3: Juri */}
                         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-6">
                             <div>
@@ -1950,7 +2067,7 @@ export default function OrganizerEditCompetitionPage() {
                                 {/* Panel Undang Juri */}
                                 <div className="space-y-2 relative">
                                     <h3 className="text-sm font-bold text-gray-900">Undang Juri</h3>
-                                    <div className="relative border border-gray-300 rounded-lg h-11 overflow-hidden bg-white">
+                                    <div className="relative border border-gray-300 rounded-lg h-11 bg-white">
                                         <input
                                             type="text"
                                             placeholder="Telusuri Username Juri"
@@ -1968,15 +2085,15 @@ export default function OrganizerEditCompetitionPage() {
                                                 <div key={j.judge_id || j.profile_id} className="flex items-center justify-between p-3 hover:bg-gray-50 border-b border-gray-100 last:border-0">
                                                     <div className="flex items-center gap-3">
                                                         <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center font-bold text-gray-600 text-xs">
-                                                            {j.profiles.profile_image ? (
-                                                                <img src={j.profiles.profile_image} alt="" className="w-full h-full object-cover" />
+                                                            {j.public_profiles?.profile_image ? (
+                                                                <img src={j.public_profiles.profile_image} alt="" className="w-full h-full object-cover" />
                                                             ) : (
-                                                                j.profiles.username[0]?.toUpperCase()
+                                                                j.public_profiles?.username?.[0]?.toUpperCase()
                                                             )}
                                                         </div>
                                                         <div className="flex flex-col">
                                                             <span className="text-sm font-semibold text-gray-900">
-                                                                {j.prefix ? `${j.prefix} ` : ""}{j.profiles.username}{j.suffix ? `, ${j.suffix}` : ""}
+                                                                {j.prefix ? `${j.prefix} ` : ""}{j.public_profiles?.username}{j.suffix ? `, ${j.suffix}` : ""}
                                                             </span>
                                                             <span className="text-xs text-gray-500">{j.institution}</span>
                                                         </div>
@@ -2004,50 +2121,83 @@ export default function OrganizerEditCompetitionPage() {
                                             invitations.map((inv) => {
                                                 const judge = inv.judges;
                                                 if (!judge) return null;
-                                                const judgeAssign = assignments.find(a => a.judge_id === inv.judge_id);
+                                                const judgeStageIds = assignments
+                                                    .filter(a => a.judge_id === inv.judge_id)
+                                                    .map(a => String(a.stage_id));
+                                                const assignedStageNames = babakStages
+                                                    .filter(s => judgeStageIds.includes(String(s.stage_id)))
+                                                    .map(s => s.stage_name);
 
                                                 return (
                                                     <div key={inv.judge_id} className="flex items-center gap-4">
                                                         <div className="flex-1 flex items-center justify-between border border-gray-300 rounded-xl p-3">
                                                             <div className="flex items-center gap-4">
                                                                 <div className="w-12 h-12 bg-gray-200 rounded-full shrink-0 overflow-hidden flex items-center justify-center font-bold text-gray-600">
-                                                                    {judge.profiles.profile_image ? (
-                                                                        <img src={judge.profiles.profile_image} alt="" className="w-full h-full object-cover" />
+                                                                    {judge.public_profiles?.profile_image ? (
+                                                                        <img src={judge.public_profiles.profile_image} alt="" className="w-full h-full object-cover" />
                                                                     ) : (
-                                                                        judge.profiles.username[0]?.toUpperCase()
+                                                                        judge.public_profiles?.username?.[0]?.toUpperCase()
                                                                     )}
                                                                 </div>
                                                                 <div className="flex flex-col">
                                                                     <span className="text-sm font-bold text-gray-900">
-                                                                        {judge.prefix ? `${judge.prefix} ` : ""}{judge.profiles.username}{judge.suffix ? `, ${judge.suffix}` : ""}
+                                                                        {judge.prefix ? `${judge.prefix} ` : ""}{judge.public_profiles?.username}{judge.suffix ? `, ${judge.suffix}` : ""}
                                                                     </span>
                                                                     <span className="text-[11px] font-medium text-gray-500">{judge.institution}</span>
-                                                                    {inv.status === 'accepted' && judgeAssign && (
+                                                                    {assignedStageNames.length > 0 && (
                                                                         <span className="text-xs font-bold text-primary mt-0.5">
-                                                                            {babakStages.find(s => s.stage_id === judgeAssign.stage_id)?.stage_name || "Ditugaskan"}
+                                                                            {assignedStageNames.join(", ")}
                                                                         </span>
                                                                     )}
                                                                 </div>
                                                             </div>
 
-                                                            {inv.status === 'accepted' ? (
-                                                                <FilterDropdown
-                                                                    value={judgeAssign?.stage_id ? String(judgeAssign.stage_id) : ""}
-                                                                    options={[
-                                                                        { label: "Beri Tugas", value: "" },
-                                                                        ...babakStages.map(s => ({
-                                                                            label: s.stage_name,
-                                                                            value: String(s.stage_id)
-                                                                        }))
-                                                                    ]}
-                                                                    onChange={(val) => handleJudgeAssignmentChange(inv.judge_id, val)}
-                                                                />
-                                                            ) : (
-                                                                <button className={`text-white text-xs font-semibold px-4 py-1.5 rounded-lg cursor-default ${inv.status === 'rejected' ? 'bg-red-500' : 'bg-[#f4b400]'
-                                                                    }`}>
-                                                                    {inv.status === 'rejected' ? 'Rejected' : 'Pending'}
-                                                                </button>
-                                                            )}
+                                                            <div className="flex items-center gap-2">
+                                                                {inv.status !== 'accepted' && (
+                                                                    <span className={`text-white text-[10px] font-bold px-2 py-1 rounded-md cursor-default ${inv.status === 'rejected' ? 'bg-red-500' : 'bg-[#f4b400]'}`}>
+                                                                        {inv.status === 'rejected' ? 'REJECTED' : 'PENDING'}
+                                                                    </span>
+                                                                )}
+                                                                <div className="relative group">
+                                                                    <button className="flex items-center gap-1.5 border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-primary hover:text-primary transition-colors bg-white">
+                                                                        {judgeStageIds.length === 0
+                                                                            ? "Pilih Babak"
+                                                                            : `${judgeStageIds.length} Babak`
+                                                                        }
+                                                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                                                                    </button>
+                                                                    <div className="absolute right-0 top-full mt-1 w-52 bg-white border border-gray-200 rounded-xl shadow-lg z-20 py-1 hidden group-hover:block">
+                                                                        <p className="text-[10px] text-gray-400 font-semibold px-3 pt-2 pb-1 uppercase tracking-wider">Pilih babak yang dijuri</p>
+                                                                        {babakStages.length === 0 ? (
+                                                                            <p className="text-xs text-gray-400 italic px-3 py-2">Belum ada babak</p>
+                                                                        ) : (
+                                                                            babakStages.map(s => {
+                                                                                const checked = judgeStageIds.includes(String(s.stage_id));
+                                                                                return (
+                                                                                    <label
+                                                                                        key={s.stage_id}
+                                                                                        className="flex items-center gap-2.5 px-3 py-2 hover:bg-blue-50 cursor-pointer transition-colors"
+                                                                                        onClick={(e) => {
+                                                                                            e.stopPropagation();
+                                                                                            handleJudgeAssignmentToggle(inv.judge_id, String(s.stage_id));
+                                                                                        }}
+                                                                                    >
+                                                                                        <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${checked
+                                                                                            ? 'bg-primary border-primary'
+                                                                                            : 'border-gray-300'
+                                                                                            }`}>
+                                                                                            {checked && (
+                                                                                                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                                                                                            )}
+                                                                                        </div>
+                                                                                        <span className="text-xs font-semibold text-gray-800">{s.stage_name}</span>
+                                                                                    </label>
+                                                                                );
+                                                                            })
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
                                                         </div>
                                                         <button
                                                             onClick={() => handleRemoveJudgeInvitation(inv.judge_id)}
@@ -2060,9 +2210,14 @@ export default function OrganizerEditCompetitionPage() {
                                             })
                                         )}
 
-                                        <p className="text-xs font-semibold text-gray-500 text-right pt-2">
-                                            {invitations.filter(i => i.status === 'accepted').length} dari {invitations.length} juri menerima undangan
-                                        </p>
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-2 border-t border-gray-100">
+                                            <p className="text-[11px] text-gray-400 italic">
+                                                Satu juri dapat menjuri di beberapa babak sekaligus
+                                            </p>
+                                            <p className="text-xs font-semibold text-gray-500">
+                                                {invitations.filter(i => i.status === 'accepted').length} dari {invitations.length} juri menerima undangan
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -2092,14 +2247,32 @@ export default function OrganizerEditCompetitionPage() {
                                         <div key={stage.stage_id} className="space-y-2">
                                             <h3 className="text-sm font-bold text-gray-900">{stage.stage_name}</h3>
                                             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                                                <span className="text-sm font-medium text-gray-700">Maksimal Tim/Peserta Lolos ke Babak Selanjutnya:</span>
+                                                {/* Poin 4: Teks Kualifikasi Dinamis */}
+                                                <span className="text-sm font-medium text-gray-700">
+                                                    {stage.stage_type === 'final' ? 'Maksimal Pemenang Lomba:' : 'Maksimal Tim/Peserta Lolos ke Babak Selanjutnya:'}
+                                                </span>
                                                 <div className="flex items-center gap-2">
                                                     <div className="flex items-center justify-between border border-gray-300 rounded-lg px-3 w-20 h-10 bg-white">
-                                                        <span className="text-sm font-semibold">{stage.max_qualified || 0}</span>
-                                                        <User size={16} className="text-gray-400" />
+                                                        <input
+                                                            type="number"
+                                                            min={0}
+                                                            value={stage.max_qualified || 0}
+                                                            onChange={(e) => {
+                                                                const val = parseInt(e.target.value, 10);
+                                                                updateStageMaxQualified(stage.stage_id, isNaN(val) ? 0 : Math.max(0, val));
+                                                            }}
+                                                            className="w-full text-sm font-semibold text-gray-900 bg-transparent outline-none border-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                        />
+                                                        <User size={16} className="text-gray-400 shrink-0" />
                                                     </div>
-                                                    <button onClick={() => updateStageMaxQualified(stage.stage_id, (stage.max_qualified || 0) + 1)} className="w-10 h-10 border border-gray-300 rounded-lg flex items-center justify-center bg-white hover:bg-gray-50 text-xl font-medium">+</button>
-                                                    <button onClick={() => updateStageMaxQualified(stage.stage_id, Math.max(0, (stage.max_qualified || 0) - 1))} className="w-10 h-10 border border-gray-300 rounded-lg flex items-center justify-center bg-white hover:bg-gray-50 text-xl font-medium">-</button>
+                                                    <HoldButton
+                                                        onAction={() => incrementStageMaxQualified(stage.stage_id, 1)}
+                                                        className="w-10 h-10 border border-gray-300 rounded-lg flex items-center justify-center bg-white hover:bg-gray-50 active:bg-gray-100 text-xl font-medium"
+                                                    >+</HoldButton>
+                                                    <HoldButton
+                                                        onAction={() => incrementStageMaxQualified(stage.stage_id, -1)}
+                                                        className="w-10 h-10 border border-gray-300 rounded-lg flex items-center justify-center bg-white hover:bg-gray-50 active:bg-gray-100 text-xl font-medium"
+                                                    >-</HoldButton>
                                                 </div>
                                             </div>
                                         </div>
@@ -2127,8 +2300,8 @@ export default function OrganizerEditCompetitionPage() {
                                                 key={s.stage_id}
                                                 onClick={() => setSelectedStageForCriteria(s.stage_id)}
                                                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${selectedStageForCriteria === s.stage_id
-                                                        ? "bg-primary text-white"
-                                                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                                                    ? "bg-primary text-white"
+                                                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                                                     }`}
                                             >
                                                 {s.stage_name}

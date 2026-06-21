@@ -39,7 +39,7 @@ export default function FilterDropdown({ icon, label, value, options, onChange }
       {/* Tombol Trigger */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center bg-white rounded-md px-3 py-2 shadow-sm border border-padded-white hover:bg-gray-50 transition-colors h-full min-w-[170px]"
+        className="flex items-center w-full bg-white rounded-md px-3 py-2 shadow-sm border border-padded-white hover:bg-gray-50 transition-colors h-full"
       >
         {icon && <span className="mr-2 shrink-0">{icon}</span>}
         <span className="text-sm text-foreground flex-1 text-left truncate">{displayLabel}</span>

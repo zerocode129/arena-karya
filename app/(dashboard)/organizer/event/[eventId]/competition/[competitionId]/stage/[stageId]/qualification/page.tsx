@@ -111,7 +111,7 @@ export default function QualificationPage() {
         // --- MENGOLAH DATA MATEMATIKA ---
         let processedRows: any[] = [];
 
-        participants?.forEach(p => {
+        participants?.forEach((p: any) => {
           // Cari submission milik stage ini
           const submission = p.entries?.submissions?.[0];
           const evals = submission?.evaluations || [];

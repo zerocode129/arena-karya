@@ -27,6 +27,7 @@ export default function OrganizerEventDetailPage() {
         peserta: 0,
         tim: 0,
         lomba_aktif: 0,
+        lomba_lengkap: 0,
         lomba_nonaktif: 0
     });
 
@@ -39,11 +40,12 @@ export default function OrganizerEventDetailPage() {
     const [isInputModalOpen, setIsInputModalOpen] = useState(false);
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [namaLombaBaru, setNamaLombaBaru] = useState("");
-    
+
     // --- STATE MODAL HAPUS LOMBA ---
     const [isDeleteConfirmModalOpen, setIsDeleteConfirmModalOpen] = useState(false);
     const [competitionToDelete, setCompetitionToDelete] = useState<any>(null);
     const [isPublishConfirmModalOpen, setIsPublishConfirmModalOpen] = useState(false);
+    const [isDraftsListModalOpen, setIsDraftsListModalOpen] = useState(false);
 
     // --- STATE POSTER ---
     const posterSrc = usePoster(event?.poster);
@@ -155,7 +157,8 @@ export default function OrganizerEventDetailPage() {
                 setStats({
                     peserta: totalPeserta,
                     tim: totalTim,
-                    lomba_aktif: (data || []).filter((c: any) => c.status === "active" || c.status === "ready").length,
+                    lomba_aktif: (data || []).filter((c: any) => c.status === "active").length,
+                    lomba_lengkap: (data || []).filter((c: any) => c.status === "ready").length,
                     lomba_nonaktif: (data || []).filter((c: any) => c.status === "draft" || c.status === "cancelled").length
                 });
             }
@@ -172,104 +175,29 @@ export default function OrganizerEventDetailPage() {
     }, [eventId]);
 
     const initDefaultStages = async (supabase: any, competitionId: number, packageName: string, startDate: string, endDate: string) => {
-        let stageConfigs: any[] = [];
-        if (pkgName === "KARSA") {
-            stageConfigs = [
-                {
-                    stage_name: "Pendaftaran",
-                    stage_type: "registration",
-                    stage_order: 1,
-                    timelines: [
-                        { timeline_type: "registration", timeline_order: 1 }
-                    ]
-                },
-                {
-                    stage_name: "Final",
-                    stage_type: "final",
-                    stage_order: 2,
-                    timelines: [
-                        { timeline_type: "submission", timeline_order: 1 },
-                        { timeline_type: "judging", timeline_order: 2 },
-                        { timeline_type: "announcement", timeline_order: 3 },
-                        { timeline_type: "award", timeline_order: 4 }
-                    ]
-                }
-            ];
-        } else if (pkgName === "KARYA") {
-            stageConfigs = [
-                {
-                    stage_name: "Pendaftaran",
-                    stage_type: "registration",
-                    stage_order: 1,
-                    timelines: [
-                        { timeline_type: "registration", timeline_order: 1 }
-                    ]
-                },
-                {
-                    stage_name: "Penyisihan",
-                    stage_type: "submission",
-                    stage_order: 2,
-                    timelines: [
-                        { timeline_type: "submission", timeline_order: 1 },
-                        { timeline_type: "judging", timeline_order: 2 },
-                        { timeline_type: "announcement", timeline_order: 3 }
-                    ]
-                },
-                {
-                    stage_name: "Final",
-                    stage_type: "final",
-                    stage_order: 3,
-                    timelines: [
-                        { timeline_type: "submission", timeline_order: 1 },
-                        { timeline_type: "judging", timeline_order: 2 },
-                        { timeline_type: "announcement", timeline_order: 3 },
-                        { timeline_type: "award", timeline_order: 4 }
-                    ]
-                }
-            ];
-        } else {
-            stageConfigs = [
-                {
-                    stage_name: "Pendaftaran",
-                    stage_type: "registration",
-                    stage_order: 1,
-                    timelines: [
-                        { timeline_type: "registration", timeline_order: 1 }
-                    ]
-                },
-                {
-                    stage_name: "Penyisihan",
-                    stage_type: "submission",
-                    stage_order: 2,
-                    timelines: [
-                        { timeline_type: "submission", timeline_order: 1 },
-                        { timeline_type: "judging", timeline_order: 2 },
-                        { timeline_type: "announcement", timeline_order: 3 }
-                    ]
-                },
-                {
-                    stage_name: "Semifinal",
-                    stage_type: "submission",
-                    stage_order: 3,
-                    timelines: [
-                        { timeline_type: "submission", timeline_order: 1 },
-                        { timeline_type: "judging", timeline_order: 2 },
-                        { timeline_type: "announcement", timeline_order: 3 }
-                    ]
-                },
-                {
-                    stage_name: "Final",
-                    stage_type: "final",
-                    stage_order: 4,
-                    timelines: [
-                        { timeline_type: "submission", timeline_order: 1 },
-                        { timeline_type: "judging", timeline_order: 2 },
-                        { timeline_type: "announcement", timeline_order: 3 },
-                        { timeline_type: "award", timeline_order: 4 }
-                    ]
-                }
-            ];
-        }
+        // Default: 1 babak saja untuk semua paket.
+        // Organizer bisa menambah babak sendiri melalui tombol "Tambah Babak".
+        const stageConfigs = [
+            {
+                stage_name: "Pendaftaran",
+                stage_type: "registration",
+                stage_order: 1,
+                timelines: [
+                    { timeline_type: "registration", timeline_order: 1 }
+                ]
+            },
+            {
+                stage_name: "Babak I",
+                stage_type: "final",
+                stage_order: 2,
+                timelines: [
+                    { timeline_type: "submission", timeline_order: 1 },
+                    { timeline_type: "judging", timeline_order: 2 },
+                    { timeline_type: "announcement", timeline_order: 3 },
+                    { timeline_type: "award", timeline_order: 4 }
+                ]
+            }
+        ];
 
         for (const config of stageConfigs) {
             const { data: stageData, error: stageErr } = await supabase
@@ -379,7 +307,22 @@ export default function OrganizerEventDetailPage() {
             .eq("status", "draft");
 
         if (deleteDraftsErr) {
-            alert("Gagal menghapus lomba draft: " + deleteDraftsErr.message);
+            alert("Gagal menghapus lomba draf: " + deleteDraftsErr.message);
+            return;
+        }
+
+        // Update ready competitions to active
+        const { error: updateCompetitionsErr } = await supabase
+            .from("competitions")
+            .update({
+                status: "active",
+                updated_at: new Date().toISOString()
+            })
+            .eq("event_id", Number(eventId))
+            .eq("status", "ready");
+
+        if (updateCompetitionsErr) {
+            alert("Gagal mengaktifkan lomba: " + updateCompetitionsErr.message);
             return;
         }
 
@@ -415,19 +358,17 @@ export default function OrganizerEventDetailPage() {
     const filteredCompetitions = competitions.filter((comp) => {
         const matchesSearch = comp.competition_name.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesType = typeFilter === "all" || comp.type === typeFilter;
-        const matchesStatus = statusFilter === "all" 
-            ? true 
-            : (statusFilter === "ready" 
-                ? (comp.status === "ready" || comp.status === "active") 
-                : comp.status === statusFilter);
+        const matchesStatus = statusFilter === "all"
+            ? true
+            : comp.status === statusFilter;
         return matchesSearch && matchesType && matchesStatus;
     });
 
     if (loading) {
         return (
-        <div className="flex h-64 items-center justify-center">
-            <div className="h-10 w-10 animate-spin rounded-full border- border-primary border-t-transparent"></div>
-        </div>
+            <div className="flex h-64 items-center justify-center">
+                <div className="h-10 w-10 animate-spin rounded-full border- border-primary border-t-transparent"></div>
+            </div>
         );
     }
 
@@ -445,6 +386,9 @@ export default function OrganizerEventDetailPage() {
             </div>
         );
     }
+
+    const draftCompetitionsList = competitions.filter(comp => comp.status === "draft");
+    const hasDrafts = draftCompetitionsList.length > 0;
 
     return (
         <div className="flex flex-col gap-6 pb-10">
@@ -503,12 +447,22 @@ export default function OrganizerEventDetailPage() {
                             <>
                                 {/* Status badge */}
                                 <div className="bg-[#FEF7E0] text-[#B06000] px-4 py-2 rounded-lg font-bold text-xs sm:text-sm">
-                                    {event.status ? (event.status.charAt(0).toUpperCase() + event.status.slice(1).toLowerCase()) : "Draft"}
+                                    {event.status === "draft" ? "Draf" : (event.status ? (event.status.charAt(0).toUpperCase() + event.status.slice(1).toLowerCase()) : "Draf")}
                                 </div>
 
                                 <button
-                                    onClick={() => setIsPublishConfirmModalOpen(true)}
-                                    className="flex items-center gap-2 bg-primary hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors"
+                                    onClick={() => {
+                                        if (hasDrafts) {
+                                            setIsDraftsListModalOpen(true);
+                                        } else {
+                                            setIsPublishConfirmModalOpen(true);
+                                        }
+                                    }}
+                                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors text-white ${
+                                        hasDrafts
+                                            ? "bg-gray-400 hover:bg-gray-500"
+                                            : "bg-primary hover:bg-blue-700"
+                                    }`}
                                 >
                                     <Globe size={16} />
                                     Publikasi Event
@@ -555,26 +509,33 @@ export default function OrganizerEventDetailPage() {
 
                 {/* Kanan: Dokumen */}
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col h-full">
-                    <h2 className="text-xl font-semibold mb-4 text-black">Dokumen</h2>
-                    {event.event_guidebook ? (
-                        <a
-                            href={getDocumentUrl(event?.event_guidebook, 'events')}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="border border-gray-200 rounded-lg p-4 flex flex-col gap-2 bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
-                        >
-                            <div className="w-16 h-16 bg-white border border-gray-300 rounded-md flex items-center justify-center mb-2 shadow-sm">
-                                <FileText size={32} className="text-gray-400" />
+                    <div className="flex items-center gap-2 mb-4">
+                        <FileText className="text-xl text-gray-800" />
+                        <h2 className="text-lg font-bold text-gray-900">Dokumen</h2>
+                    </div>
+                    <div className="border-t border-gray-100 pt-4 flex-grow flex flex-col">
+                        {event.event_guidebook ? (
+                            <a
+                                href={getDocumentUrl(event?.event_guidebook, 'events')}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center justify-between rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition-colors"
+                            >
+                                <div>
+                                    <p className="text-sm font-semibold text-gray-900 underline decoration-gray-400 underline-offset-4">
+                                        Guidebook {event.event_name}
+                                    </p>
+                                    <p className="text-xs text-gray-500 mt-1">PDF</p>
+                                </div>
+                                <div className="h-12 w-12 rounded bg-gray-800 bg-cover bg-center shrink-0" style={{ backgroundImage: "url('/placeholder-pdf.png')" }}></div>
+                            </a>
+                        ) : (
+                            <div className="border border-gray-200 border-dashed rounded-lg p-6 flex flex-col items-center justify-center gap-2 bg-gray-50 text-gray-500 flex-grow">
+                                <FileText size={32} className="text-gray-300" />
+                                <p className="text-xs font-semibold text-center">Belum ada guidebook yang diunggah</p>
                             </div>
-                            <p className="text-sm font-bold text-gray-800 line-clamp-1 underline">Guidebook Event</p>
-                            <p className="text-sm font-bold text-gray-500">PDF / Buka Dokumen</p>
-                        </a>
-                    ) : (
-                        <div className="border border-gray-200 border-dashed rounded-lg p-6 flex flex-col items-center justify-center gap-2 bg-gray-50 text-gray-500 h-full">
-                            <FileText size={32} className="text-gray-300" />
-                            <p className="text-xs font-semibold text-center">Belum ada guidebook yang diunggah</p>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -587,7 +548,7 @@ export default function OrganizerEventDetailPage() {
 
                 <div className="flex flex-col lg:flex-row gap-4 items-stretch">
                     {/* Kiri: Statistik Mini */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 lg:w-[60%] flex-shrink-0">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 lg:w-[55%] xl:w-[65%] flex-shrink-0">
                         {/* Card Jumlah Peserta */}
                         <div className="bg-primary p-4 rounded-lg shadow-sm flex flex-col justify-between h-[100px] w-full">
                             <p className="text-white/80 text-[10px] font-bold uppercase tracking-wider">Jumlah Peserta</p>
@@ -603,6 +564,11 @@ export default function OrganizerEventDetailPage() {
                             <p className="text-gray-400 text-[10px] font-bold uppercase tracking-wider">Jumlah Lomba Aktif</p>
                             <p className="text-[#00ac0b] text-3xl font-bold">{stats.lomba_aktif}</p>
                         </div>
+                        {/* Card Lomba Lengkap */}
+                        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 flex flex-col justify-between h-[100px] w-full">
+                            <p className="text-gray-400 text-[10px] font-bold uppercase tracking-wider">Jumlah Lomba Lengkap</p>
+                            <p className="text-[#1a73e8] text-3xl font-bold">{stats.lomba_lengkap}</p>
+                        </div>
                         {/* Card Lomba Nonaktif */}
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 flex flex-col justify-between h-[100px] w-full">
                             <p className="text-gray-400 text-[10px] font-bold uppercase tracking-wider">Jumlah Lomba Nonaktif</p>
@@ -611,46 +577,51 @@ export default function OrganizerEventDetailPage() {
                     </div>
 
                     {/* Kanan: Search & Filter & Action Button */}
-                    <div className="flex flex-col gap-3 lg:w-[40%] flex-grow justify-between">
+                    <div className="flex flex-col gap-3 lg:w-[45%] xl:w-[35%] flex-grow justify-between min-w-0">
                         {/* Search Bar */}
                         <div className="flex items-center gap-2 bg-white border border-gray-300 px-4 py-2.5 rounded-lg w-full shadow-sm">
-                            <Search size={18} className="text-gray-500" />
+                            <Search size={18} className="text-gray-500 shrink-0" />
                             <input
                                 type="text"
                                 placeholder="Telusuri Lomba"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="outline-none w-full text-sm font-semibold text-gray-750 bg-transparent"
+                                className="outline-none w-full text-sm font-semibold text-gray-750 bg-transparent min-w-0"
                             />
                         </div>
 
                         {/* Dropdowns & Add Button */}
-                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full">
-                            <FilterDropdown
-                                icon={<Filter size={16} className="text-gray-500" />}
-                                value={typeFilter}
-                                onChange={setTypeFilter}
-                                options={[
-                                    { label: "Semua Tipe", value: "all" },
-                                    { label: "Pribadi", value: "individual" },
-                                    { label: "Tim", value: "team" }
-                                ]}
-                            />
-                            <FilterDropdown
-                                icon={<Filter size={16} className="text-gray-500" />}
-                                value={statusFilter}
-                                onChange={setStatusFilter}
-                                options={[
-                                    { label: "Semua Status", value: "all" },
-                                    { label: "Draft", value: "draft" },
-                                    { label: "Ready", value: "ready" },
-                                    { label: "Berakhir", value: "end" }
-                                ]}
-                            />
+                        <div className="flex flex-wrap items-stretch gap-2 w-full">
+                            <div className="flex-1 min-w-0">
+                                <FilterDropdown
+                                    icon={<Filter size={16} className="text-gray-500 shrink-0" />}
+                                    value={typeFilter}
+                                    onChange={setTypeFilter}
+                                    options={[
+                                        { label: "Semua Tipe", value: "all" },
+                                        { label: "Pribadi", value: "individual" },
+                                        { label: "Tim", value: "team" }
+                                    ]}
+                                />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <FilterDropdown
+                                    icon={<Filter size={16} className="text-gray-500 shrink-0" />}
+                                    value={statusFilter}
+                                    onChange={setStatusFilter}
+                                    options={[
+                                        { label: "Semua Status", value: "all" },
+                                        { label: "Draf", value: "draft" },
+                                        { label: "Aktif", value: "active" },
+                                        { label: "Lengkap", value: "ready" },
+                                        { label: "Berakhir", value: "end" }
+                                    ]}
+                                />
+                            </div>
                             {!event.is_published && (
                                 <button
                                     onClick={() => setIsInputModalOpen(true)}
-                                    className="bg-[#f4b400] hover:bg-yellow-500 text-white px-5 py-2.5 rounded-lg font-bold text-[13px] transition-colors shrink-0 shadow-sm w-full sm:w-auto text-center h-[38px] flex items-center justify-center"
+                                    className="bg-[#f4b400] hover:bg-yellow-500 text-white px-4 py-2 rounded-md font-bold text-[13px] transition-colors shrink-0 shadow-sm flex-1 sm:flex-none flex items-center justify-center whitespace-nowrap"
                                 >
                                     Tambah Lomba
                                 </button>
@@ -690,13 +661,17 @@ export default function OrganizerEventDetailPage() {
                                             )}
                                         </td>
                                         <td className="p-4">
-                                            {comp.status === "active" || comp.status === "ready" ? (
+                                            {comp.status === "active" ? (
                                                 <span className="inline-flex items-center gap-1.5 bg-green-50 text-[#00ac0b] px-3 py-1 rounded-md font-bold">
-                                                    <CheckCircle2 size={16} /> READY
+                                                    <CheckCircle2 size={16} /> AKTIF
+                                                </span>
+                                            ) : comp.status === "ready" ? (
+                                                <span className="inline-flex items-center gap-1.5 bg-blue-50 text-[#1a73e8] px-3 py-1 rounded-md font-bold">
+                                                    <CheckCircle2 size={16} /> LENGKAP
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1.5 bg-[rgba(244,180,0,0.2)] text-[#f4b400] px-3 py-1 rounded-md font-bold">
-                                                    {comp.status.toUpperCase()}
+                                                    {comp.status === "draft" ? "DRAF" : comp.status.toUpperCase()}
                                                 </span>
                                             )}
                                         </td>
@@ -916,7 +891,7 @@ export default function OrganizerEventDetailPage() {
                             Apakah Anda Yakin Ingin Mempublikasi Event <br /> <span className="font-extrabold">{event?.event_name}</span> ?
                         </h3>
                         <p className="text-[14px] text-gray-500 mb-8 leading-relaxed">
-                            Event yang sudah dipublikasikan tidak dapat diedit kembali. Semua lomba yang statusnya draft akan terhapus. Pastikan data sudah benar sebelum publikasi
+                            Event yang sudah dipublikasikan tidak dapat diedit kembali. Pastikan data sudah benar sebelum publikasi.
                         </p>
 
                         <div className="flex w-full gap-4">
@@ -931,6 +906,50 @@ export default function OrganizerEventDetailPage() {
                                 className="flex-1 py-2.5 bg-[#1a73e8] text-white rounded-lg font-semibold hover:bg-blue-700"
                             >
                                 Ya, Publikasikan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ========================================= */}
+            {/* MODAL 5: DRAFTS LIST POPUP                */}
+            {/* ========================================= */}
+            {isDraftsListModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-xl w-full max-w-[480px] p-8 relative shadow-xl flex flex-col items-center text-center">
+                        <button
+                            onClick={() => setIsDraftsListModalOpen(false)}
+                            className="absolute top-4 right-4 text-gray-500 hover:text-gray-800"
+                        >
+                            <X size={20} />
+                        </button>
+
+                        <div className="bg-[#fce8e6] text-[#c5221f] border-[3px] border-[#fad2cf] w-[60px] h-[60px] rounded-full flex items-center justify-center mb-6 mt-2 p-3">
+                            <CircleAlert size={32} />
+                        </div>
+
+                        <h3 className="text-[18px] font-bold text-gray-900 mb-4 leading-snug">
+                            Publikasi Gagal
+                        </h3>
+                        <p className="text-[14px] text-gray-500 mb-4 leading-relaxed">
+                            Event belum bisa dipublikasikan karena masih terdapat lomba dengan status draf. Harap lengkapi lomba berikut:
+                        </p>
+                        
+                        <div className="w-full bg-gray-50 rounded-lg p-4 mb-6 max-h-[150px] overflow-y-auto text-left border border-gray-200">
+                            <ul className="list-disc pl-5 space-y-1 text-sm text-gray-700 font-medium">
+                                {draftCompetitionsList.map((comp) => (
+                                    <li key={comp.competition_id}>{comp.competition_name}</li>
+                                ))}
+                            </ul>
+                        </div>
+
+                        <div className="flex w-full gap-4">
+                            <button
+                                onClick={() => setIsDraftsListModalOpen(false)}
+                                className="w-full py-2.5 bg-gray-200 text-gray-800 rounded-lg font-semibold hover:bg-gray-300"
+                            >
+                                Mengerti
                             </button>
                         </div>
                     </div>
