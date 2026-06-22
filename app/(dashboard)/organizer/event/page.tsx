@@ -27,7 +27,7 @@ export default function OrganizerEventPage() {
 
   // State Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   // State Toast
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });

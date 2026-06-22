@@ -68,3 +68,82 @@ export async function getJudgesByStageIds(stageIds: number[]) {
     throw error;
   }
 }
+
+export async function getAllSystemJudges() {
+    const { data, error } = await supabase
+        .from("judges")
+        .select(`
+            judge_id,
+            institution,
+            prefix,
+            suffix,
+            profile_id,
+            public_profiles (
+                id,
+                username,
+                profile_image,
+                role_id
+            )
+        `);
+    if (error) throw error;
+    
+    return data.map((j: any) => {
+        const profileObj = Array.isArray(j.public_profiles) ? j.public_profiles[0] : j.public_profiles;
+        return {
+            judge_id: j.judge_id,
+            institution: j.institution || "-",
+            prefix: j.prefix || "",
+            suffix: j.suffix || "",
+            profile_id: j.profile_id,
+            public_profiles: {
+                username: profileObj ? profileObj.username : "",
+                profile_image: profileObj ? profileObj.profile_image : null
+            }
+        };
+    });
+}
+
+export async function getJudgeInvitationsByCompetition(competitionId: number) {
+    const { data, error } = await supabase
+        .from("judge_invitations")
+        .select(`
+            *,
+            judges (
+                judge_id,
+                institution,
+                prefix,
+                suffix,
+                public_profiles (
+                    username,
+                    profile_image
+                )
+            )
+        `)
+        .eq("competition_id", competitionId);
+
+    if (error) throw error;
+    return data;
+}
+
+export async function getJudgeAssignmentsByStages(stageIds: number[]) {
+    if (!stageIds || stageIds.length === 0) return [];
+    const { data, error } = await supabase
+        .from("judge_assignments")
+        .select(`
+            *,
+            judges (
+                judge_id,
+                institution,
+                prefix,
+                suffix,
+                public_profiles (
+                    username,
+                    profile_image
+                )
+            )
+        `)
+        .in("stage_id", stageIds);
+
+    if (error) throw error;
+    return data;
+}

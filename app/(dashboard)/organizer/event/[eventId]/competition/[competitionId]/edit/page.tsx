@@ -12,6 +12,8 @@ import Toast from "@/components/ui/Toast";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import { getDocumentUrl } from "@/services/url/getDocumentUrl";
+import { getAllSystemJudges, getJudgeInvitationsByCompetition, getJudgeAssignmentsByStages } from "@/services/profile/getJudges";
+import { getProfileImageUrl } from "@/services/profile/getProfileImage";
 
 const defaultTimelines = (stageType: string) => {
     if (stageType === 'registration') {
@@ -260,7 +262,7 @@ export default function OrganizerEditCompetitionPage() {
                     ]
                 },
                 {
-                    stage_name: "Babak I",
+                    stage_name: "Final",
                     stage_type: "final",
                     stage_order: 2,
                     timelines: [
@@ -511,9 +513,16 @@ export default function OrganizerEditCompetitionPage() {
                             timelinesObj[tl.timeline_type] = {
                                 timeline_id: tl.timeline_id,
                                 start_date: tl.start_date ? tl.start_date.split('T')[0] : "",
-                                end_date: tl.end_date ? tl.end_date.split('T')[0] : ""
+                                end_date: tl.end_date ? tl.end_date.split('T')[0] : "",
+                                location: tl.location || "",
+                                meeting_link: tl.meeting_link || ""
                             };
                         });
+
+                        // If presentation is present, remove the default submission to avoid ghost inserts
+                        if (timelinesObj.presentation) {
+                            delete timelinesObj.submission;
+                        }
 
                         const sCriteria = criteriaData?.filter(c => c.stage_id === s.stage_id) || [];
                         const mappedCrit = sCriteria.map(c => ({
@@ -526,7 +535,6 @@ export default function OrganizerEditCompetitionPage() {
                         let formattedName = s.stage_name;
                         if (s.stage_type !== 'registration') {
                             babakCount++;
-                            formattedName = `Babak ${toRoman(babakCount)}`;
                         }
 
                         return {
@@ -544,47 +552,15 @@ export default function OrganizerEditCompetitionPage() {
                     setInitialCriteria(criteriaData || []);
 
                     // Fetch invitations
-                    const { data: invitationsData, error: invErr } = await supabase
-                        .from("judge_invitations")
-                        .select(`
-                            *,
-                            judges (
-                                judge_id,
-                                institution,
-                                prefix,
-                                suffix,
-                                public_profiles (
-                                    username,
-                                    profile_image
-                                )
-                            )
-                        `)
-                        .eq("competition_id", Number(competitionId));
-
-                    if (!invErr && invitationsData) {
+                    const invitationsData = await getJudgeInvitationsByCompetition(Number(competitionId));
+                    if (invitationsData) {
                         setInvitations(invitationsData);
                         setInitialInvitations(invitationsData);
                     }
 
                     // Fetch judge assignments
-                    const { data: assignmentsData, error: assignErr } = await supabase
-                        .from("judge_assignments")
-                        .select(`
-                            *,
-                            judges (
-                                judge_id,
-                                institution,
-                                prefix,
-                                suffix,
-                                public_profiles (
-                                    username,
-                                    profile_image
-                                )
-                            )
-                        `)
-                        .in("stage_id", stageIds);
-
-                    if (!assignErr && assignmentsData) {
+                    const assignmentsData = await getJudgeAssignmentsByStages(stageIds);
+                    if (assignmentsData) {
                         setAssignments(assignmentsData);
                         setInitialAssignments(assignmentsData);
                     }
@@ -604,49 +580,15 @@ export default function OrganizerEditCompetitionPage() {
     // Fetch all judges in system (for search/undangan)
     useEffect(() => {
         const fetchAllJudges = async () => {
-            const { data, error } = await supabase
-                .from("judges")
-                .select(`
-                    judge_id,
-                    institution,
-                    prefix,
-                    suffix,
-                    profile_id,
-                    public_profiles (
-                        id,
-                        username,
-                        profile_image,
-                        role_id
-                    )
-                `);
-            if (!error && data) {
-                const mappedJudges = data.map((j: any) => {
-                    const profileObj = Array.isArray(j.public_profiles) ? j.public_profiles[0] : j.public_profiles;
-                    return {
-                        judge_id: j.judge_id,
-                        institution: j.institution || "-",
-                        prefix: j.prefix || "",
-                        suffix: j.suffix || "",
-                        profile_id: j.profile_id,
-                        public_profiles: {
-                            username: profileObj ? profileObj.username : "",
-                            profile_image: profileObj ? profileObj.profile_image : null
-                        }
-                    };
-                });
+            try {
+                const mappedJudges = await getAllSystemJudges();
                 setAllJudges(mappedJudges);
+            } catch (error) {
+                console.error("Error fetching judges:", error);
             }
         };
         fetchAllJudges();
     }, []);
-
-    const getImageUrl = (fileName: string | null) => {
-        if (!fileName) return "/images/default-avatar.png";
-        if (fileName.startsWith("http")) return fileName;
-        
-        const { data } = supabase.storage.from("profiles").getPublicUrl(`judges/${fileName}`);
-        return data.publicUrl;
-    };
 
     // Filter judges as search query changes
     useEffect(() => {
@@ -737,10 +679,12 @@ export default function OrganizerEditCompetitionPage() {
         const newTempId = `temp_${Date.now()}`;
         const newOrder = stages.length + 1;
 
+        const lastStageName = babakStages[babakStages.length - 1]?.stage_name || "Final";
+
         // Create the new stage with type 'final' (since it will be the last one)
         const newStage = {
             stage_id: newTempId,
-            stage_name: `Babak ${toRoman(babakStages.length + 1)}`,
+            stage_name: lastStageName,
             stage_order: newOrder,
             stage_type: 'final',
             max_qualified: null,
@@ -756,8 +700,21 @@ export default function OrganizerEditCompetitionPage() {
             const updatedBabaks = babaks.map((s, idx) => {
                 const newTimelines = { ...s.timelines };
                 delete newTimelines.award;
+                
+                let newName = s.stage_name;
+                if (idx === babaks.length - 1) {
+                    if (idx === 0) {
+                        newName = "Penyisihan";
+                    } else if (idx === 1) {
+                        newName = "Semifinal";
+                    } else {
+                        newName = `Babak ${idx + 1}`;
+                    }
+                }
+
                 return {
                     ...s,
+                    stage_name: newName,
                     stage_type: 'submission',
                     timelines: newTimelines
                 };
@@ -795,7 +752,7 @@ export default function OrganizerEditCompetitionPage() {
 
                 return {
                     ...s,
-                    stage_name: `Babak ${toRoman(count)}`,
+                    stage_name: s.stage_name,
                     stage_order: count + 1,
                     stage_type: stageType,
                     timelines: newTimelines
@@ -1061,7 +1018,16 @@ export default function OrganizerEditCompetitionPage() {
     const handleSave = async () => {
         setIsSaving(true);
         try {
-            // 1. Validate total weight of criteria for each babak stage is 100%
+            // Validate stage names are not empty
+            for (const stage of stages) {
+                if (!stage.stage_name || stage.stage_name.trim() === "") {
+                    showToast("Nama babak tidak boleh kosong", "error");
+                    setIsSaving(false);
+                    return;
+                }
+            }
+
+            // 1. Validate total weight of criteria and max_qualified for each babak stage
             const babakStages = stages.filter(s => s.stage_type !== 'registration');
             for (const stage of babakStages) {
                 const totalWeight = stage.criteria.reduce((sum: number, c: any) => sum + Number(c.weight), 0);
@@ -1070,9 +1036,56 @@ export default function OrganizerEditCompetitionPage() {
                     setIsSaving(false);
                     return;
                 }
+
+                if (!stage.max_qualified || Number(stage.max_qualified) < 1) {
+                    showToast(`Jumlah kualifikasi/pemenang untuk ${stage.stage_name} minimal 1`, "error");
+                    setIsSaving(false);
+                    return;
+                }
             }
 
-            // Validate that all timeline dates are within the event's start_date and end_date
+            // 2. Validate that all timelines are filled
+            for (const s of babakStages) {
+                const method = s.timelines?.presentation ? 'presentation' : 'submission';
+                const methodName = method === 'presentation' ? 'Presentasi (Live)' : 'Pengumpulan Karya';
+                const methodStart = s.timelines?.[method]?.start_date;
+                const methodEnd = s.timelines?.[method]?.end_date;
+
+                const judgingStart = s.timelines?.judging?.start_date;
+                const judgingEnd = s.timelines?.judging?.end_date;
+                const announcementStart = s.timelines?.announcement?.start_date;
+                const awardStart = s.timelines?.award?.start_date;
+
+                // Validate method dates
+                if (!methodStart || !methodEnd) {
+                    showToast(`Tanggal ${methodName} untuk ${s.stage_name} belum lengkap`, "error");
+                    setIsSaving(false);
+                    return;
+                }
+                
+                // Validate judging dates
+                if (!judgingStart || !judgingEnd) {
+                    showToast(`Tanggal Penjurian untuk ${s.stage_name} belum lengkap`, "error");
+                    setIsSaving(false);
+                    return;
+                }
+
+                // Validate announcement dates
+                if (!announcementStart) {
+                    showToast(`Tanggal Pengumuman untuk ${s.stage_name} belum diisi`, "error");
+                    setIsSaving(false);
+                    return;
+                }
+
+                // Validate award dates (only for final)
+                if (s.stage_type === 'final' && !awardStart) {
+                    showToast(`Tanggal Pemberian Sertifikat untuk ${s.stage_name} belum diisi`, "error");
+                    setIsSaving(false);
+                    return;
+                }
+            }
+
+            // 3. Validate that all timeline dates are within the event's start_date and end_date
             if (eventStartDate && eventEndDate) {
                 const evStart = new Date(eventStartDate);
                 const evEnd = new Date(eventEndDate);
@@ -1110,43 +1123,38 @@ export default function OrganizerEditCompetitionPage() {
                     }
                 }
 
-                // Check other stages
-                const babakStagesList = stages.filter(s => s.stage_type !== 'registration');
-                for (const s of babakStagesList) {
-                    const submissionStart = s.timelines?.submission?.start_date;
-                    const submissionEnd = s.timelines?.submission?.end_date;
+                // Check other stages date boundaries
+                for (const s of babakStages) {
+                    const method = s.timelines?.presentation ? 'presentation' : 'submission';
+                    const methodName = method === 'presentation' ? 'Presentasi (Live)' : 'Pengumpulan Karya';
+                    const methodStart = s.timelines?.[method]?.start_date;
+                    const methodEnd = s.timelines?.[method]?.end_date;
+
                     const judgingStart = s.timelines?.judging?.start_date;
                     const judgingEnd = s.timelines?.judging?.end_date;
                     const announcementStart = s.timelines?.announcement?.start_date;
                     const awardStart = s.timelines?.award?.start_date;
 
-                    if (submissionStart && !isDateValid(submissionStart)) {
-                        showToast(`Tanggal Mulai Pengumpulan Karya ${s.stage_name} (${formatDateForError(submissionStart)}) tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
+                    if (!isDateValid(methodStart) || !isDateValid(methodEnd)) {
+                        showToast(`Tanggal ${methodName} ${s.stage_name} tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
                         setIsSaving(false);
                         return;
                     }
-                    if (submissionEnd && !isDateValid(submissionEnd)) {
-                        showToast(`Tanggal Selesai Pengumpulan Karya ${s.stage_name} (${formatDateForError(submissionEnd)}) tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
+
+                    if (!isDateValid(judgingStart) || !isDateValid(judgingEnd)) {
+                        showToast(`Tanggal Penjurian ${s.stage_name} tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
                         setIsSaving(false);
                         return;
                     }
-                    if (judgingStart && !isDateValid(judgingStart)) {
-                        showToast(`Tanggal Mulai Penjurian ${s.stage_name} (${formatDateForError(judgingStart)}) tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
+
+                    if (!isDateValid(announcementStart)) {
+                        showToast(`Tanggal Pengumuman ${s.stage_name} tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
                         setIsSaving(false);
                         return;
                     }
-                    if (judgingEnd && !isDateValid(judgingEnd)) {
-                        showToast(`Tanggal Selesai Penjurian ${s.stage_name} (${formatDateForError(judgingEnd)}) tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
-                        setIsSaving(false);
-                        return;
-                    }
-                    if (announcementStart && !isDateValid(announcementStart)) {
-                        showToast(`Tanggal Pengumuman ${s.stage_name} (${formatDateForError(announcementStart)}) tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
-                        setIsSaving(false);
-                        return;
-                    }
-                    if (awardStart && !isDateValid(awardStart)) {
-                        showToast(`Tanggal Pemberian Sertifikat ${s.stage_name} (${formatDateForError(awardStart)}) tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
+
+                    if (s.stage_type === 'final' && awardStart && !isDateValid(awardStart)) {
+                        showToast(`Tanggal Pemberian Sertifikat ${s.stage_name} tidak boleh di luar periode event (${formattedEvStart} - ${formattedEvEnd})`, "error");
                         setIsSaving(false);
                         return;
                     }
@@ -1165,16 +1173,16 @@ export default function OrganizerEditCompetitionPage() {
             const regStage = stages.find(s => s.stage_type === 'registration');
             const isRegistrationTimelineFilled = !!(regStage && regStage.timelines?.registration?.start_date && regStage.timelines?.registration?.end_date);
 
-            const babakStagesList = stages.filter(s => s.stage_type !== 'registration');
-            const areBabakTimelinesAndCriteriaFilled = babakStagesList.length > 0 && babakStagesList.every((s: any) => {
-                const hasSubmission = !!(s.timelines?.submission?.start_date && s.timelines?.submission?.end_date);
+            const areBabakTimelinesAndCriteriaFilled = babakStages.length > 0 && babakStages.every((s: any) => {
+                const method = s.timelines?.presentation ? 'presentation' : 'submission';
+                const hasMethod = !!(s.timelines?.[method]?.start_date && s.timelines?.[method]?.end_date);
                 const hasJudging = !!(s.timelines?.judging?.start_date && s.timelines?.judging?.end_date);
                 const hasAnnouncement = !!(s.timelines?.announcement?.start_date);
                 const hasAward = s.stage_type !== 'final' || !!(s.timelines?.award?.start_date);
                 const hasCriteria = s.criteria && s.criteria.length > 0;
                 const totalWeight = s.criteria ? s.criteria.reduce((sum: number, c: any) => sum + Number(c.weight), 0) : 0;
 
-                return hasSubmission && hasJudging && hasAnnouncement && hasAward && hasCriteria && totalWeight === 100;
+                return hasMethod && hasJudging && hasAnnouncement && hasAward && hasCriteria && totalWeight === 100;
             });
 
             const isJudgesFilled = invitations.length > 0;
@@ -1281,27 +1289,38 @@ export default function OrganizerEditCompetitionPage() {
 
                 // Delete obsolete timelines of this stage
                 const activeTimelineTypes = Object.keys(stage.timelines);
-                const allTypes = ["registration", "submission", "judging", "announcement", "award"];
-                const typesToDelete = allTypes.filter(t => !activeTimelineTypes.includes(t));
-                if (typesToDelete.length > 0) {
-                    await supabase
+                const activeTimelineIds = Object.values(stage.timelines)
+                    .filter((t: any) => t && t.timeline_id)
+                    .map((t: any) => t.timeline_id);
+
+                if (activeTimelineIds.length > 0) {
+                    const { error: delErr } = await supabase
                         .from("stage_timelines")
                         .delete()
                         .eq("stage_id", realStageId)
-                        .in("timeline_type", typesToDelete);
+                        .not("timeline_id", "in", `(${activeTimelineIds.join(',')})`);
+                    if (delErr) throw delErr;
+                } else {
+                    const { error: delErr } = await supabase
+                        .from("stage_timelines")
+                        .delete()
+                        .eq("stage_id", realStageId);
+                    if (delErr) throw delErr;
                 }
 
                 // Update or Insert timelines
                 for (const timelineType of activeTimelineTypes) {
                     const t = stage.timelines[timelineType];
                     if (t) {
+                        const isOnline = t.location_type === 'online' || (!t.location_type && !!t.meeting_link);
+
                         const timelineData: any = {
                             stage_id: realStageId,
                             timeline_type: timelineType,
                             start_date: t.start_date || null,
                             end_date: t.end_date || t.start_date || null,
-                            location: t.location || null,
-                            meeting_link: t.meeting_link || null
+                            location: isOnline ? null : (t.location || null),
+                            meeting_link: isOnline ? (t.meeting_link || null) : null
                         };
 
                         if (t.timeline_id && !stage.stage_id.toString().startsWith("temp_")) {
@@ -1907,7 +1926,7 @@ export default function OrganizerEditCompetitionPage() {
                                                             value={stage.stage_name}
                                                             onChange={(e) => updateStageName(stage.stage_id, e.target.value)}
                                                             className="w-full text-sm font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2.5 pr-10 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-gray-50/50 hover:bg-white"
-                                                            placeholder="Contoh: Babak Penyisihan"
+                                                            placeholder="Contoh: Penyisihan, Semifinal, Final"
                                                         />
                                                         <Pencil size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-primary transition-colors pointer-events-none" />
                                                     </div>
@@ -2094,7 +2113,7 @@ export default function OrganizerEditCompetitionPage() {
                                                     <div className="flex items-center gap-3">
                                                         <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center font-bold text-gray-600 text-xs">
                                                             {j.public_profiles?.profile_image ? (
-                                                                <img src={`${getImageUrl(j.public_profiles?.profile_image)}`} alt="" className="w-full h-full object-cover" />
+                                                                <img src={`${getProfileImageUrl(j.public_profiles?.profile_image, 'judges')}`} alt="" className="w-full h-full object-cover" />
                                                             ) : (
                                                                 j.public_profiles?.username?.[0]?.toUpperCase()
                                                             )}
@@ -2142,7 +2161,7 @@ export default function OrganizerEditCompetitionPage() {
                                                             <div className="flex items-center gap-4">
                                                                 <div className="w-12 h-12 bg-gray-200 rounded-full shrink-0 overflow-hidden flex items-center justify-center font-bold text-gray-600">
                                                                     {judge.public_profiles?.profile_image ? (
-                                                                        <img src={`${getImageUrl(judge.public_profiles?.profile_image)}`} alt="" className="w-full h-full object-cover" />
+                                                                        <img src={`${getProfileImageUrl(judge.public_profiles?.profile_image, 'judges')}`} alt="" className="w-full h-full object-cover" />
                                                                     ) : (
                                                                         judge.public_profiles?.username?.[0]?.toUpperCase()
                                                                     )}
@@ -2263,13 +2282,14 @@ export default function OrganizerEditCompetitionPage() {
                                                     <div className="flex items-center justify-between border border-gray-300 rounded-lg px-3 w-20 h-10 bg-white">
                                                         <input
                                                             type="number"
-                                                            min={0}
-                                                            value={stage.max_qualified || 0}
+                                                            min={1}
+                                                            value={stage.max_qualified || ''}
                                                             onChange={(e) => {
                                                                 const val = parseInt(e.target.value, 10);
-                                                                updateStageMaxQualified(stage.stage_id, isNaN(val) ? 0 : Math.max(0, val));
+                                                                updateStageMaxQualified(stage.stage_id, isNaN(val) ? '' : Math.max(1, val));
                                                             }}
                                                             className="w-full text-sm font-semibold text-gray-900 bg-transparent outline-none border-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                            placeholder="1"
                                                         />
                                                         <User size={16} className="text-gray-400 shrink-0" />
                                                     </div>

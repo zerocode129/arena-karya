@@ -509,33 +509,30 @@ export default function OrganizerEventDetailPage() {
 
                 {/* Kanan: Dokumen */}
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col h-full">
-                    <div className="flex items-center gap-2 mb-4">
-                        <FileText className="text-xl text-gray-800" />
-                        <h2 className="text-lg font-bold text-gray-900">Dokumen</h2>
-                    </div>
-                    <div className="border-t border-gray-100 pt-4 flex-grow flex flex-col">
-                        {event.event_guidebook ? (
-                            <a
-                                href={getDocumentUrl(event?.event_guidebook, 'events')}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center justify-between rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition-colors"
-                            >
-                                <div>
-                                    <p className="text-sm font-semibold text-gray-900 underline decoration-gray-400 underline-offset-4">
-                                        Guidebook {event.event_name}
-                                    </p>
-                                    <p className="text-xs text-gray-500 mt-1">PDF</p>
-                                </div>
-                                <div className="h-12 w-12 rounded bg-gray-800 bg-cover bg-center shrink-0" style={{ backgroundImage: "url('/placeholder-pdf.png')" }}></div>
-                            </a>
-                        ) : (
-                            <div className="border border-gray-200 border-dashed rounded-lg p-6 flex flex-col items-center justify-center gap-2 bg-gray-50 text-gray-500 flex-grow">
-                                <FileText size={32} className="text-gray-300" />
-                                <p className="text-xs font-semibold text-center">Belum ada guidebook yang diunggah</p>
+                    <h2 className="font-bold text-lg text-gray-900 mb-4 flex items-center gap-2">
+                        <FileText size={18} className="text-black" /> Dokumen Lomba
+                    </h2>
+                    {event?.event_guidebook ? (
+                        <div
+                            onClick={() => window.open(getDocumentUrl(event?.event_guidebook, 'events'))}
+                            className="border border-gray-200 rounded-xl flex justify-between items-stretch hover:shadow-md transition-shadow cursor-pointer overflow-hidden group"
+                        >
+                            <div className="p-4 flex-1 flex flex-col justify-center">
+                            <h3 className="text-sm font-bold text-gray-800 underline decoration-gray-400 underline-offset-4 group-hover:text-blue-600 transition-colors">Guidebook {event.event_name}</h3>
+                            <p className="text-sm font-semibold text-gray-400 mt-1.5">PDF</p>
                             </div>
-                        )}
-                    </div>
+                            <div className="w-24 bg-gray-900 relative shrink-0">
+                            <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
+                                <FileText className="text-white/40" size={24} />
+                            </div>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="border border-gray-200 border-dashed rounded-lg p-6 flex flex-col items-center justify-center gap-2 bg-gray-50 text-gray-500 flex-grow">
+                            <FileText size={32} className="text-gray-300" />
+                            <p className="text-xs font-semibold text-center">Belum ada guidebook yang diunggah</p>
+                        </div>
+                    )}
                 </div>
             </div>
 
