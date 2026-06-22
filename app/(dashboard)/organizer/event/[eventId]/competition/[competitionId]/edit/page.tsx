@@ -640,6 +640,14 @@ export default function OrganizerEditCompetitionPage() {
         fetchAllJudges();
     }, []);
 
+    const getImageUrl = (fileName: string | null) => {
+        if (!fileName) return "/images/default-avatar.png";
+        if (fileName.startsWith("http")) return fileName;
+        
+        const { data } = supabase.storage.from("profiles").getPublicUrl(`judges/${fileName}`);
+        return data.publicUrl;
+    };
+
     // Filter judges as search query changes
     useEffect(() => {
         if (!searchQuery.trim()) {
@@ -2086,7 +2094,7 @@ export default function OrganizerEditCompetitionPage() {
                                                     <div className="flex items-center gap-3">
                                                         <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center font-bold text-gray-600 text-xs">
                                                             {j.public_profiles?.profile_image ? (
-                                                                <img src={j.public_profiles.profile_image} alt="" className="w-full h-full object-cover" />
+                                                                <img src={`${getImageUrl(j.public_profiles?.profile_image)}`} alt="" className="w-full h-full object-cover" />
                                                             ) : (
                                                                 j.public_profiles?.username?.[0]?.toUpperCase()
                                                             )}
@@ -2134,7 +2142,7 @@ export default function OrganizerEditCompetitionPage() {
                                                             <div className="flex items-center gap-4">
                                                                 <div className="w-12 h-12 bg-gray-200 rounded-full shrink-0 overflow-hidden flex items-center justify-center font-bold text-gray-600">
                                                                     {judge.public_profiles?.profile_image ? (
-                                                                        <img src={judge.public_profiles.profile_image} alt="" className="w-full h-full object-cover" />
+                                                                        <img src={`${getImageUrl(judge.public_profiles?.profile_image)}`} alt="" className="w-full h-full object-cover" />
                                                                     ) : (
                                                                         judge.public_profiles?.username?.[0]?.toUpperCase()
                                                                     )}
