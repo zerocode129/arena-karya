@@ -1,14 +1,14 @@
-'use client'; 
+'use client';
 
 import React, { useEffect, useState } from 'react';
-import { 
+import {
   ArrowLeft,
-  Calendar, 
-  Users, 
-  Clock, 
-  Flag, 
-  FileText, 
-  Info, 
+  Calendar,
+  Users,
+  Clock,
+  Flag,
+  FileText,
+  Info,
   User,
   Phone,
   Search,
@@ -34,13 +34,13 @@ const formatTanggal = (dateString: string) => {
 export default function CompetitionRegistrationPage() {
   const params = useParams();
   const router = useRouter();
-  
+
   const eventId = params.eventId as string;
   const competitionId = params.competitionId as string;
 
   const [event, setEvent] = useState<any>(null);
   const [competition, setCompetition] = useState<any>(null);
-  
+
   const [leaderProfile, setLeaderProfile] = useState<any>(null);
   const [leaderParticipant, setLeaderParticipant] = useState<any>(null);
   const [leaderEducation, setLeaderEducation] = useState<any>(null);
@@ -66,7 +66,7 @@ export default function CompetitionRegistrationPage() {
     endDate: null as string | null,
     registrationDeadline: null as string | null
   });
-  
+
   // Toast
   const [toast, setToast] = useState({
     show: false,
@@ -86,7 +86,7 @@ export default function CompetitionRegistrationPage() {
     isOpen: false,
     title: "",
     message: "",
-    onConfirm: () => {}
+    onConfirm: () => { }
   });
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function CompetitionRegistrationPage() {
           const validStarts = stagesData
             .filter(s => s.start_date)
             .map(s => new Date(s.start_date).getTime());
-            
+
           const validEnds = stagesData
             .filter(s => s.end_date)
             .map(s => new Date(s.end_date).getTime());
@@ -277,8 +277,8 @@ export default function CompetitionRegistrationPage() {
       participant_id: participant.participant_id,
       username: participant.profiles?.username || 'Anggota',
       phone: participant.profiles?.phone || '-',
-      institution: participant.participant_education?.[0]?.institution_name || 
-                   participant.participant_education?.institution_name || '-'
+      institution: participant.participant_education?.[0]?.institution_name ||
+        participant.participant_education?.institution_name || '-'
     };
 
     setMembers([...members, newMember]);
@@ -329,7 +329,7 @@ export default function CompetitionRegistrationPage() {
         showToast('Nama Tim harus diisi.', 'error');
         return;
       }
-      const totalMembers = members.length + 1; 
+      const totalMembers = members.length + 1;
       if (competition.team_size_min && totalMembers < competition.team_size_min) {
         showToast(`Minimal jumlah tim adalah ${competition.team_size_min} orang.`, 'error');
         return;
@@ -338,7 +338,7 @@ export default function CompetitionRegistrationPage() {
 
     try {
       setIsSubmitting(true);
-      
+
       // Ambil tahapan pendaftaran dengan stage_order terkecil
       const { data: stagesData, error: stageError } = await supabase
         .from('stages')
@@ -375,7 +375,7 @@ export default function CompetitionRegistrationPage() {
       }
 
       // Memunculkan Popup Konfirmasi
-      setIsSubmitting(false); 
+      setIsSubmitting(false);
       setConfirmDialog({
         isOpen: true,
         title: "Konfirmasi Pendaftaran",
@@ -384,9 +384,9 @@ export default function CompetitionRegistrationPage() {
       });
 
     } catch (err: any) {
-       console.error('Submit check error:', err);
-       showToast('Terjadi kesalahan saat memverifikasi lomba.', 'error');
-       setIsSubmitting(false);
+      console.error('Submit check error:', err);
+      showToast('Terjadi kesalahan saat memverifikasi lomba.', 'error');
+      setIsSubmitting(false);
     }
   };
 
@@ -401,7 +401,7 @@ export default function CompetitionRegistrationPage() {
         .insert({
           competition_id: competition.competition_id,
           leader_id: leaderParticipant.participant_id,
-          entry_type: competition.type === 'team' ? 'Tim' : 'Individu',
+          entry_type: competition.type === 'team' ? 'team' : 'individual',
           entry_name: competition.type === 'team' ? teamName : leaderProfile.username,
         })
         .select()
@@ -501,15 +501,15 @@ export default function CompetitionRegistrationPage() {
 
         {/* GRID LAYOUT (Kiri: Form, Kanan: Sidebar) */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start">
-          
+
           {/* KOLOM KIRI: FORM PENDAFTARAN */}
           <div className="lg:col-span-2 space-y-8">
-            
+
             {/* Banner Image */}
             <div className="w-full h-48 md:h-64 rounded-xl overflow-hidden bg-gray-200">
-              <PosterModal 
-                src={bannerUrl} 
-                alt="Banner Lomba" 
+              <PosterModal
+                src={bannerUrl}
+                alt="Banner Lomba"
               />
             </div>
 
@@ -523,13 +523,13 @@ export default function CompetitionRegistrationPage() {
 
             {/* Main Form Elements */}
             <form onSubmit={handleSubmit} className="space-y-6">
-              
+
               {/* Input: Nama Tim */}
               {isTeam && (
                 <div className="space-y-2">
                   <label className="block text-sm font-sans font-medium text-foreground">Nama Tim</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     required
                     value={teamName}
                     onChange={(e) => setTeamName(e.target.value)}
@@ -541,14 +541,14 @@ export default function CompetitionRegistrationPage() {
 
               {/* Grid 2 Kolom untuk Input Baris ke-2 & ke-3 */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
+
                 {/* Input: Nama Ketua Tim */}
                 <div className="space-y-2">
                   <label className="block text-sm font-sans font-medium text-foreground">
                     {isTeam ? 'Nama Ketua Tim' : 'Nama Lengkap'}
                   </label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     readOnly
                     value={leaderProfile?.username || ''}
                     className="w-full border border-gray-200 rounded-md px-4 py-2.5 font-plex text-sm text-gray-500 bg-gray-50 focus:outline-none"
@@ -560,8 +560,8 @@ export default function CompetitionRegistrationPage() {
                   <label className="block text-sm font-sans font-medium text-foreground">
                     {isTeam ? 'Email Ketua Tim' : 'Email'}
                   </label>
-                  <input 
-                    type="email" 
+                  <input
+                    type="email"
                     readOnly
                     value={leaderEmail}
                     className="w-full border border-gray-200 rounded-md px-4 py-2.5 font-plex text-sm text-gray-500 bg-gray-50 focus:outline-none"
@@ -571,10 +571,10 @@ export default function CompetitionRegistrationPage() {
                 {/* Select: Institusi */}
                 <div className="space-y-2">
                   <label className="block text-sm font-sans font-medium text-foreground">Institusi/Sekolah/Universitas</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     readOnly
-                    value={leaderEducation?.institution_name || 'Belum diisi di profil'} 
+                    value={leaderEducation?.institution_name || 'Belum diisi di profil'}
                     className="w-full border border-gray-200 rounded-md px-4 py-2.5 font-plex text-sm text-gray-500 bg-gray-50 focus:outline-none"
                   />
                 </div>
@@ -582,8 +582,8 @@ export default function CompetitionRegistrationPage() {
                 {/* Input: Nomor Whatsapp */}
                 <div className="space-y-2">
                   <label className="block text-sm font-sans font-medium text-foreground">Nomor Telepon / Whatsapp</label>
-                  <input 
-                    type="tel" 
+                  <input
+                    type="tel"
                     required
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
@@ -598,12 +598,12 @@ export default function CompetitionRegistrationPage() {
               {isTeam && (
                 <div className="space-y-4 pt-4 border-t border-gray-100">
                   <h3 className="text-base font-bold font-sans text-foreground">Cari & Tambah Anggota Tim</h3>
-                  
+
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <Search className="w-4 h-4 text-default-gray absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input 
-                        type="text" 
+                      <input
+                        type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleSearchParticipants())}
@@ -611,8 +611,8 @@ export default function CompetitionRegistrationPage() {
                         className="w-full pl-9 pr-4 py-2.5 border border-padded-white rounded-md font-plex text-sm text-foreground focus:outline-none focus:border-primary bg-white"
                       />
                     </div>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={handleSearchParticipants}
                       disabled={isSearching}
                       className="px-5 py-2.5 bg-primary text-white font-sans font-medium text-sm rounded-md hover:bg-primary-hover transition-colors"
@@ -632,7 +632,7 @@ export default function CompetitionRegistrationPage() {
                               Instansi: {participant.participant_education?.[0]?.institution_name || participant.participant_education?.institution_name || '-'}
                             </p>
                           </div>
-                          <button 
+                          <button
                             type="button"
                             onClick={() => addMember(participant)}
                             className="bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200 px-3 py-1 rounded text-xs font-semibold"
@@ -656,9 +656,9 @@ export default function CompetitionRegistrationPage() {
                   <div className="flex items-center gap-2">
                     <div className="relative w-32 border border-padded-white rounded-md bg-white overflow-hidden flex items-center">
                       <User className="w-4 h-4 text-foreground absolute left-3" />
-                      <input 
-                        type="text" 
-                        value={members.length + 1} 
+                      <input
+                        type="text"
+                        value={members.length + 1}
                         readOnly
                         className="w-full pl-9 pr-3 py-2 font-plex text-sm text-foreground focus:outline-none bg-transparent"
                       />
@@ -675,7 +675,7 @@ export default function CompetitionRegistrationPage() {
                 <div className="space-y-2 pt-2">
                   <label className="block text-sm font-sans font-medium text-foreground">Daftar Anggota Tim</label>
                   <div className="border border-padded-white rounded-lg p-2 bg-white">
-                    
+
                     {/* Leader Row */}
                     <div className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-primary border-b border-padded-white/50 items-center">
                       <div className="col-span-1 font-sans font-semibold">1</div>
@@ -683,7 +683,7 @@ export default function CompetitionRegistrationPage() {
                       <div className="col-span-3">Ketua Tim (Anda)</div>
                       <div className="col-span-4 truncate text-right text-xs text-default-gray">{leaderEducation?.institution_name || '-'}</div>
                     </div>
-                    
+
                     {/* Members Rows */}
                     {members.map((member, idx) => (
                       <div key={member.participant_id} className="grid grid-cols-12 gap-2 p-3 text-sm font-plex text-foreground border-b border-padded-white/50 last:border-b-0 items-center">
@@ -692,8 +692,8 @@ export default function CompetitionRegistrationPage() {
                         <div className="col-span-3 text-default-gray">Anggota Tim</div>
                         <div className="col-span-3 truncate text-xs text-default-gray">{member.institution}</div>
                         <div className="col-span-1 text-right">
-                          <button 
-                            type="button" 
+                          <button
+                            type="button"
                             onClick={() => removeMember(idx)}
                             className="text-red-500 hover:text-red-700 p-1"
                           >
@@ -715,15 +715,15 @@ export default function CompetitionRegistrationPage() {
 
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-4 pt-6 border-t border-gray-100">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => router.back()}
                   className="px-6 py-2.5 rounded-md border border-primary text-primary font-sans font-medium text-sm hover:bg-blue-50 transition-colors"
                 >
                   Batal
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={isSubmitting}
                   className="px-6 py-2.5 rounded-md bg-primary text-white font-sans font-medium text-sm hover:bg-primary-hover transition-colors shadow-sm disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
@@ -736,26 +736,26 @@ export default function CompetitionRegistrationPage() {
 
           {/* KOLOM KANAN: SIDEBAR */}
           <div className="lg:col-span-1 space-y-6">
-            
+
             <div className="bg-white rounded-xl border border-padded-white p-6 shadow-sm">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-base font-bold font-sans text-foreground">Informasi Lomba</h2>
                 <Info className="w-5 h-5 text-foreground" />
               </div>
-              
+
               <div className="space-y-5">
                 <div className="flex items-start gap-3">
                   <Calendar className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Tanggal Pelaksanaan</p>
                     <p className="text-sm font-bold font-sans text-foreground">
-                      {stageDates.startDate && stageDates.endDate 
+                      {stageDates.startDate && stageDates.endDate
                         ? `${formatTanggal(stageDates.startDate)} - ${formatTanggal(stageDates.endDate)}`
                         : 'Belum ditentukan'}
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start gap-3">
                   <Users className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
@@ -765,19 +765,19 @@ export default function CompetitionRegistrationPage() {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start gap-3">
                   <Clock className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
                     <p className="text-xs text-default-gray font-plex mb-0.5">Batas waktu Pendaftaran</p>
                     <p className="text-sm font-bold font-sans text-foreground">
-                      {stageDates.registrationDeadline 
-                        ? formatTanggal(stageDates.registrationDeadline) 
+                      {stageDates.registrationDeadline
+                        ? formatTanggal(stageDates.registrationDeadline)
                         : 'Belum ditentukan'}
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start gap-3">
                   <Flag className="w-5 h-5 text-default-gray mt-0.5" />
                   <div>
@@ -792,9 +792,9 @@ export default function CompetitionRegistrationPage() {
               <h2 className="text-base font-bold font-sans flex items-center gap-2 border-b border-padded-white pb-4 mb-4">
                 <FileText className="w-5 h-5 text-foreground" /> Dokumen
               </h2>
-              
+
               {event.event_guidebook ? (
-                <a 
+                <a
                   href={juknisUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -817,7 +817,7 @@ export default function CompetitionRegistrationPage() {
               <p className="text-sm font-plex opacity-90 mb-5">
                 Hubungi kami jika ada Masalah mendaftar lomba
               </p>
-              
+
               <a
                 href="https://wa.me/6281328872526"
                 target="_blank"
@@ -837,14 +837,14 @@ export default function CompetitionRegistrationPage() {
       </main>
 
       {/* Toast Notification */}
-      <Toast 
+      <Toast
         show={toast.show}
         message={toast.message}
         type={toast.type}
       />
 
       {/* Confirm Pop Up */}
-      <ConfirmPopup 
+      <ConfirmPopup
         isOpen={confirmDialog.isOpen}
         title={confirmDialog.title}
         message={confirmDialog.message}

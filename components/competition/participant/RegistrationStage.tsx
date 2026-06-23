@@ -19,7 +19,9 @@ export default function RegistrationStage({
   competition, eventData, tahap, paymentData, uploadPreview, proofImageUrl,
   members, currentUserRole, currentUserId, fileInputRef,
   handleUploadBukti, handleKickMember, setIsInviteModalOpen, setIsPaymentModalOpen,
-  handleBatalLomba // Menerima prop batal lomba
+  handleBatalLomba, // Menerima prop batal lomba
+  handleBayarMidtrans,
+  isProcessingPay
 }: any) {
   
   // Dapatkan timeline tipe 'registration' untuk batas waktu pembayaran
@@ -44,6 +46,9 @@ export default function RegistrationStage({
   const hasProof = !!uploadPreview || !!paymentData?.proof_image;
   const isVerified = paymentData?.status === 'verified';
   const isEliminated = tahap.stage_participant?.qualification_status === 'eliminated';
+
+  // Pembayaran Midtrans dianggap selesai jika statusnya success atau verified
+  const isPaidViaMidtrans = paymentData?.status === 'success' || paymentData?.status === 'verified';
 
   // Aksi bayar & batal dinonaktifkan jika waktu bayar habis, tereliminasi, sudah diverifikasi, atau Stage Start Date belum dimulai
   const isActionDisabled = isPaymentExpired || isVerified || isEliminated || isStageNotStarted;
@@ -152,7 +157,7 @@ export default function RegistrationStage({
 
                     <div className="shrink-0 mt-1 flex items-center">
                       {isDone && <CheckCircle2 className="text-[#10B981]" size={22} strokeWidth={2.5} />}
-                      {isCurrent && !isError && <div className="w-5 h-5 rounded-full bg-[#F59E0B] flex items-center justify-center shadow-sm"><span className="text-sm text-white font-extrabold leading-none pb-1 tracking-widest">...</span></div>}
+                      {isCurrent && !isError && <div className="w-5 h-5 rounded-full bg-[#F59E0B] flex items-center justify-center shadow-sm"><span className="text-xs text-white font-extrabold leading-none pb-1 tracking-widest">...</span></div>}
                       {isUpcoming && !isError && <div className="w-5 h-5 rounded-full border-2 border-gray-200" />}
                       {isError && <X className="text-white bg-red-500 rounded-full p-0.5" size={20} />}
                     </div>
@@ -240,11 +245,27 @@ export default function RegistrationStage({
           <input type="file" className="hidden" ref={fileInputRef} onChange={handleUploadBukti} accept="image/*" disabled={isActionDisabled} />
 
           <div className="grid grid-cols-2 gap-3">
-            <button disabled={isActionDisabled} onClick={() => setIsPaymentModalOpen(true)} className={`text-sm font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${isActionDisabled ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}>
-              <CreditCard size={14} /> Bayar Pendaftaran
+            {/* Tombol Bayar Midtrans */}
+            <button 
+              disabled={isActionDisabled || isPaidViaMidtrans || isProcessingPay} 
+              onClick={handleBayarMidtrans} 
+              className={`text-sm font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${(isActionDisabled || isPaidViaMidtrans || isProcessingPay) ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}
+            >
+              <CreditCard size={14} /> 
+              {isPaidViaMidtrans ? "Tagihan Lunas" : (isProcessingPay ? "Memproses..." : "Bayar Pendaftaran")}
             </button>
-            <button onClick={() => !isActionDisabled && fileInputRef.current?.click()} disabled={isActionDisabled} className={`text-sm font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${isActionDisabled ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}>
-              {isVerified ? <><CheckCircle2 size={14} /> Bukti Diterima</> : <><UploadCloud size={14} /> {hasProof ? "Kirim Ulang Bukti" : "Kirim Bukti"}</>}
+
+            {/* Tombol Kirim Bukti */}
+            <button 
+              onClick={() => fileInputRef.current?.click()} 
+              disabled={paymentData?.status === 'verified' || (!isPaidViaMidtrans && paymentData?.status !== 'rejected')} 
+              className={`text-sm font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${(paymentData?.status === 'verified' || (!isPaidViaMidtrans && paymentData?.status !== 'rejected')) ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}
+            >
+              {paymentData?.status === 'verified' ? (
+                <><CheckCircle2 size={14} /> Bukti Diterima</>
+              ) : (
+                <><UploadCloud size={14} /> {hasProof ? "Kirim Ulang Bukti" : "Kirim Bukti"}</>
+              )}
             </button>
           </div>
         </div>

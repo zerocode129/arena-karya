@@ -38,6 +38,7 @@ export default function ParticipantCompetitionDetailPage() {
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isProcessingPay, setIsProcessingPay] = useState(false);
 
   // STATE UNTUK TOAST
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
@@ -76,7 +77,7 @@ export default function ParticipantCompetitionDetailPage() {
           *,
           competitions ( *, events (*), entries (count), stages (*) ),
           entry_members ( *, participants (*) ),
-          entry_payments (*),
+          entry_payments (payment_id, order_id, status, proof_image, amount),
           stage_participants ( qualification_status, stages ( stage_name, stage_order ) )
         `)
         .eq("entry_id", lombaId)
@@ -258,9 +259,85 @@ export default function ParticipantCompetitionDetailPage() {
     }
   };
 
+  const handleBayarMidtrans = async () => {
+    if (isProcessingPay) return; 
+    setIsProcessingPay(true);
+
+    try {
+      const orderId = `INV-${lombaId}-${Date.now()}`;
+      const amount = Math.round(competition.price || 0);
+
+      // Simpan/Update data awal sebagai 'pending'
+      if (paymentData?.payment_id) {
+        const { error: updateError } = await supabase
+          .from('entry_payments')
+          .update({ order_id: orderId, amount: amount, status: 'pending' })
+          .eq('payment_id', paymentData.payment_id);
+        if (updateError) throw updateError;
+      } else {
+        const { error: insertError } = await supabase
+          .from('entry_payments')
+          .insert({
+            order_id: orderId,
+            competition_id: competition.competition_id,
+            entry_id: parseInt(lombaId),
+            amount: amount,
+            status: 'pending'
+          });
+        if (insertError) throw insertError;
+      }
+
+      // Token Midtrans (Kirim username profil)
+      const myProfile = members.find((m: any) => m.participants?.profile_id === currentUserId);
+      const username = myProfile?.participants?.profiles?.username || "Peserta";
+
+      const res = await fetch("/api/midtrans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: orderId,
+          gross_amount: amount,
+          first_name: username
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.token) throw new Error("Gagal mendapatkan token");
+
+      // Panggil Popup Snap
+      // @ts-ignore
+      window.snap.pay(data.token, {
+        onSuccess: async function () {
+          await supabase
+            .from('entry_payments')
+            .update({ status: 'success' })
+            .eq('order_id', orderId);
+
+          showToast("Pembayaran berhasil! Silakan unggah bukti tangkapan layar.", "success");
+          fetchDetailLomba(); 
+        },
+        onPending: function () {
+          showToast("Menunggu pembayaran Anda.", "warning");
+        },
+        onError: function () {
+          showToast("Pembayaran gagal.", "error");
+        },
+        onClose: function () {
+          showToast("Popup ditutup sebelum pembayaran selesai.", "warning");
+        }
+      });
+
+    } catch (error: any) {
+      showToast(`Gagal: ${error.message}`, "error");
+    } finally {
+      setIsProcessingPay(false);
+    }
+  };
+
   const handleUploadBukti = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    
     try {
       const leaderRecord = members.find((m: any) => m.role === 'leader');
       const leaderProfileId = leaderRecord?.participants?.profiles?.id;
@@ -280,28 +357,25 @@ export default function ParticipantCompetitionDetailPage() {
 
       if (uploadError) throw uploadError;
 
+      // PASTIKAN DATA PEMBAYARAN SUDAH ADA
       if (paymentData?.payment_id) {
         const { error: updateError } = await supabase
           .from('entry_payments')
-          .update({ proof_image: fileName, status: 'pending' })
+          .update({ 
+            proof_image: fileName, 
+            status: 'success'
+          })
           .eq('payment_id', paymentData.payment_id);
+        
         if (updateError) throw updateError;
       } else {
-        const generateOrderId = `INV-${lombaId}-${Date.now()}`;
-        const { error: insertError } = await supabase
-          .from('entry_payments')
-          .insert({
-            order_id: generateOrderId,
-            competition_id: competition.competition_id,
-            entry_id: parseInt(lombaId),
-            amount: competition.price || 0,
-            proof_image: fileName,
-            status: 'pending'
-          });
-        if (insertError) throw insertError;
+        // Fallback keamanan jika user mencoba bypass UI
+        throw new Error("Silakan lakukan pembayaran sistem terlebih dahulu sebelum mengunggah bukti.");
       }
+      
       showToast("Bukti pembayaran berhasil diunggah!", "success");
-      fetchDetailLomba();
+      fetchDetailLomba(); 
+      
     } catch (error: any) {
       showToast(`Gagal mengunggah bukti: ${error.message}`, "error");
       setUploadPreview(null);
@@ -472,6 +546,8 @@ export default function ParticipantCompetitionDetailPage() {
                       setIsInviteModalOpen={setIsInviteModalOpen}
                       setIsPaymentModalOpen={setIsPaymentModalOpen}
                       handleBatalLomba={handleBatalLomba}
+                      handleBayarMidtrans={handleBayarMidtrans}
+                      isProcessingPay={isProcessingPay}
                     />
                   )}
 

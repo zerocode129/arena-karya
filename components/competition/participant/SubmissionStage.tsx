@@ -280,7 +280,7 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
                       {isDone && <CheckCircle2 className="text-[#10B981]" size={22} strokeWidth={2.5} />}
                       {isCurrent && !isError && (
                         <div className="w-5 h-5 rounded-full bg-[#F59E0B] flex items-center justify-center shadow-sm">
-                          <span className="text-sm text-white font-extrabold leading-none pb-1 tracking-widest">...</span>
+                          <span className="text-xs text-white font-extrabold leading-none pb-1 tracking-widest">...</span>
                         </div>
                       )}
                       {isUpcoming && !isError && <div className="w-5 h-5 rounded-full border-2 border-gray-200" />}
