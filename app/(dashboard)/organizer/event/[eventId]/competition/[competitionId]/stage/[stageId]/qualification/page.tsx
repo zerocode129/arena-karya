@@ -113,7 +113,9 @@ export default function QualificationPage() {
 
         participants?.forEach(p => {
           // Cari submission milik stage ini
-          const submission = p.entries?.submissions?.[0];
+          const entriesArr: any = p.entries;
+          const entry = Array.isArray(entriesArr) ? entriesArr[0] : entriesArr;
+          const submission = entry?.submissions?.[0];
           const evals = submission?.evaluations || [];
 
           // Kalkulasi rata-rata per juri
@@ -145,8 +147,8 @@ export default function QualificationPage() {
 
           processedRows.push({
             participantId: p.stage_participant_id,
-            entryId: p.entries?.entry_id,
-            entryName: p.entries?.entry_name || "Tanpa Nama",
+            entryId: entry?.entry_id,
+            entryName: entry?.entry_name || "Tanpa Nama",
             fileUrl: submission?.file_url,
             linkUrl: submission?.link_url,
             judgeScores,

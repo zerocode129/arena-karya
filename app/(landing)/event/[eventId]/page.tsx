@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { useParams, useRouter } from 'next/navigation';
 import PosterModal from '@/components/ui/PosterModal';
 
+import { getPosterUrl } from "@/services/url/getPosterUrl";
+
 // Helper Format Tanggal
 const formatTanggal = (dateString: string) => {
   if (!dateString) return '';
@@ -126,8 +128,7 @@ export default function EventDetailPage() {
             <div className="bg-white p-3 rounded-3xl shadow-md border border-gray-100 sticky top-24 min-h-[600px]">
               <div className="relative w-full h-full aspect-[3/4] bg-gray-100 rounded-2xl overflow-hidden">
                 {(() => {
-                  const { data: imgData } = supabase.storage.from('events').getPublicUrl(`posters/${event.poster}`);
-                  const imageUrl = event.poster ? imgData.publicUrl : '/hackathon.png';
+                  const imageUrl = getPosterUrl(event.poster, '/hackathon.png');
 
                   return (
                     <PosterModal src={imageUrl} alt={event.event_name} />
