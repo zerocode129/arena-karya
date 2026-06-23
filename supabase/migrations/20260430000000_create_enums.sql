@@ -4,7 +4,7 @@ CREATE TYPE upload_format_enum AS ENUM ('doc_img', 'doc_img_vid', 'all');
 
 CREATE TYPE organizer_status_enum AS ENUM ('pending', 'active', 'inactive', 'blocked');
 
-CREATE TYPE judge_last_education_enum AS ENUM ('diploma', 'bachelor', 'magister', 'doctor', 'professor');
+CREATE TYPE judge_last_education_enum AS ENUM ('diploma', 'bachelor', 'master', 'phd');
 
 CREATE TYPE event_status_enum AS ENUM ('draft', 'queue', 'active', 'end', 'cancelled');
 
