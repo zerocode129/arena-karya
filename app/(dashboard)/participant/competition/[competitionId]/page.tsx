@@ -362,7 +362,7 @@ export default function ParticipantCompetitionDetailPage() {
         const { error: updateError } = await supabase
           .from('entry_payments')
           .update({ 
-            proof_image: fileName, 
+            proof_image: filePath, 
             status: 'success'
           })
           .eq('payment_id', paymentData.payment_id);

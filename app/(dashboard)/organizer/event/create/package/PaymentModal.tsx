@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, ChangeEvent } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
 import { X, CreditCard, Upload, Loader2, Image as ImageIcon, ArrowLeft } from 'lucide-react';
 
 interface PaymentModalProps {
@@ -9,14 +9,10 @@ interface PaymentModalProps {
   onClose: () => void;
   packageData: { id: string; name: string; price: number } | null;
   onUploadSuccess: (filePath: string, amount: number) => void;
+  onError?: (message: string) => void;
 }
 
-// Inisialisasi Supabase menggunakan Client standar (Anti-Error versi)
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const supabase = createClient(supabaseUrl, supabaseKey);
-
-export default function PaymentModal({ isOpen, onClose, packageData, onUploadSuccess }: PaymentModalProps) {
+export default function PaymentModal({ isOpen, onClose, packageData, onUploadSuccess, onError }: PaymentModalProps) {
   // State 1 = Detail Rekening, State 2 = Upload Bukti Bayar (Tugas Poin 6)
   const [step, setStep] = useState<1 | 2>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -46,16 +42,31 @@ export default function PaymentModal({ isOpen, onClose, packageData, onUploadSuc
 
       // 1. Ambil data user/organizer yang sedang login
       const { data: { user }, error: userError } = await supabase.auth.getUser();
-      
-      // Jika belum login secara sistem, kita gunakan ID dummy sementara agar proses insert tidak gagal
-      const organizerId = user?.id || 'dummy-organizer-id-123';
+      if (!user) {
+        throw new Error("Sesi Anda telah berakhir. Silakan login kembali.");
+      }
+
+      // Ambil data organizer (untuk mendapatkan integer organizer_id)
+      const { data: orgData, error: orgError } = await supabase
+        .from('organizers')
+        .select('organizer_id')
+        .eq('profile_id', user.id)
+        .single();
+
+      if (orgError || !orgData) {
+        throw new Error("Data penyelenggara/organizer tidak ditemukan.");
+      }
+
+      const organizerIdInt = orgData.organizer_id;
 
       // 2. Siapkan format nama file sesuai Tugas Poin 7: {datenow()}.{ext}
       const fileExt = file.name.split('.').pop();
       const fileName = `${Date.now()}.${fileExt}`;
       
-      // Path lengkap di bucket: package_payments/{organizer_id}/{fileName}
-      const bucketPath = `package_payments/${organizerId}/${fileName}`;
+      // Path lengkap di bucket: package_payments/{profile_id}/{fileName}
+      // RLS policy: auth.uid()::text = (storage.foldername(name))[2]
+      // Jadi folder kedua harus profile_id (UUID user.id)
+      const bucketPath = `package_payments/${user.id}/${fileName}`;
 
       // 3. Upload file fisik ke Bucket Supabase: payment_proofs
       const { error: storageError } = await supabase.storage
@@ -67,22 +78,28 @@ export default function PaymentModal({ isOpen, onClose, packageData, onUploadSuc
 
       if (storageError) {
         console.error("Gagal upload gambar:", storageError);
-        throw new Error("Gagal mengunggah gambar ke bucket Supabase.");
+        throw new Error(`Gagal mengunggah gambar ke bucket Supabase: ${storageError.message}`);
       }
+
+      // Generate order_id unik karena required NOT NULL di DB
+      const orderId = `PKG-${user.id.substring(0, 8).toUpperCase()}-${Date.now()}`;
 
       // 4. Insert data transaksi ke tabel package_payments (Tugas Poin 8)
       const { error: insertError } = await supabase
         .from('package_payments')
         .insert({
-          organizer_id: organizerId,
-          package_id: packageData.id,
+          order_id: orderId,
+          organizer_id: organizerIdInt,
+          package_id: parseInt(packageData.id),
           amount: packageData.price,
           proof_image: bucketPath,
+          profile_id: user.id,
+          status: 'pending'
         });
 
       if (insertError) {
         console.error("Gagal insert database:", insertError);
-        throw new Error("Gagal menyimpan data transaksi ke database.");
+        throw new Error(`Gagal menyimpan data transaksi ke database: ${insertError.message}`);
       }
 
       // 5. Jika sukses, picu callback sukses untuk memunculkan ConfirmPopup di halaman utama
@@ -95,7 +112,12 @@ export default function PaymentModal({ isOpen, onClose, packageData, onUploadSuc
 
     } catch (error: any) {
       console.error("Error Transaksi:", error);
-      alert(`Terjadi kesalahan: ${error.message || "Gagal memproses pembayaran."}`);
+      const errorMessage = error.message || "Gagal memproses pembayaran.";
+      if (onError) {
+        onError(`Terjadi kesalahan: ${errorMessage}`);
+      } else {
+        alert(`Terjadi kesalahan: ${errorMessage}`);
+      }
     } finally {
       setUploading(false);
     }

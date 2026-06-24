@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import ConfirmPopup from '@/components/ui/ConfirmPopup';
 import PaymentModal from './PaymentModal';
+import Toast from '@/components/ui/Toast';
 import { Trophy, Flag, FileUp, Headphones, ArrowLeft } from 'lucide-react';
 
 export default function OrganizerSelectPackagePage() {
@@ -18,6 +19,16 @@ export default function OrganizerSelectPackagePage() {
   const [packagesList, setPackagesList] = useState<any[]>([]);
   const [ownedCount, setOwnedCount] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
+
+  // State untuk Toast
+  const [toast, setToast] = useState({ show: false, message: "", type: "success" });
+
+  const showToastMsg = (message: string, type: "success" | "error" | "warning" = "success") => {
+    setToast({ show: true, message, type });
+    setTimeout(() => {
+      setToast({ show: false, message: "", type: "success" });
+    }, 4000);
+  };
 
   useEffect(() => {
     const fetchDatabase = async () => {
@@ -112,8 +123,7 @@ export default function OrganizerSelectPackagePage() {
 
   const handlePaymentUploaded = () => {
     setIsModalOpen(false);
-    setIsConfirmOpen(true);
-    window.location.reload(); 
+    showToastMsg("Bukti pembayaran berhasil diunggah! Mohon tunggu verifikasi admin.", "success");
   };
 
   if (isLoading) {
@@ -229,7 +239,10 @@ export default function OrganizerSelectPackagePage() {
           onClose={() => setIsModalOpen(false)}
           packageData={selectedPackage}
           onUploadSuccess={handlePaymentUploaded}
+          onError={(msg) => showToastMsg(msg, "error")}
         />
+
+        <Toast show={toast.show} message={toast.message} type={toast.type} />
 
         {isConfirmOpen && (
           <ConfirmPopup

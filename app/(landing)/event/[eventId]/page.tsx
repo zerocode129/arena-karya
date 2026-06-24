@@ -56,7 +56,10 @@ export default function EventDetailPage() {
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
           setIsLoggedIn(true);
-          setIsPeserta(session.user?.user_metadata?.role === 'peserta');
+          setIsPeserta(
+            session.user?.user_metadata?.role === 'participant' || 
+            session.user?.user_metadata?.role === 'peserta'
+          );
         }
       } catch (error) {
         console.error('Error fetching event details:', error);

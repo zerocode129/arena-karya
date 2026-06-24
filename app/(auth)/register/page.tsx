@@ -618,11 +618,6 @@ export default function RegisterPage() {
 
     /* PROSES PEMBUATAN AKUN */
     try {
-      // Map role to Indonesian name for database trigger mapping
-      const dbRole = role === "organizer" ? "penyelenggara" :
-                     role === "judge" ? "juri" :
-                     role === "participant" ? "peserta" :
-                     role;
 
       // Buat User di Auth Supabase
       const { data, error: authError } = await supabase.auth.signUp({
@@ -630,7 +625,7 @@ export default function RegisterPage() {
         password,
         options: {
           data: {
-            role: dbRole,
+            role: role,
             username: username.trim(),
             phone: phone,
           }

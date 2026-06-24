@@ -24,12 +24,18 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const pathname = request.nextUrl.pathname
 
-  const roleToPath: Record<string, string> = {
+    const roleToPath: Record<string, string> = {
+    participant: 'participant',
+    organizer: 'organizer',
+    judge: 'judge',
+    admin: 'admin',
+    
+    // Compatibility
     peserta: 'participant',
     penyelenggara: 'organizer',
-    juri: 'judge',
-    admin: 'admin'
+    juri: 'judge'
   }
+
 
   const validPaths = Object.values(roleToPath)
   const isProtectedRoute = validPaths.some(path => pathname.startsWith(`/${path}`))
