@@ -7,6 +7,8 @@ import { Search, Filter, User, MapPin, Calendar, List, Banknote } from 'lucide-r
 import { supabase } from '@/lib/supabase';
 import PosterModal from '@/components/ui/PosterModal';
 
+import { getPosterUrl } from "@/services/url/getPosterUrl";
+
 // Helper untuk format tanggal
 const formatTanggal = (dateString: string) => {
   if (!dateString) return '';
@@ -195,14 +197,7 @@ export default function EventPage() {
 
               const jumlahLomba = event.competitions?.filter((comp: any) => comp.status === 'active').length || 0;
 
-              // Dapatkan public URL dari bucket 'events' dan folder 'posters'
-              const { data: imgData } = supabase
-                .storage
-                .from('events')
-                .getPublicUrl(`posters/${event.poster}`);
-
-              // Jika nama poster ada di DB, gunakan URL dari Supabase. Jika kosong, gunakan gambar default.
-              const imageUrl = event.poster ? imgData.publicUrl : '/hackathon.png';
+              const imageUrl = getPosterUrl(event.poster, '/hackathon.png');
               
               return (
                 <div key={event.event_id} className="bg-white border border-[#bed3f3] rounded-2xl overflow-hidden shadow-sm flex flex-col transition-all hover:shadow-md">

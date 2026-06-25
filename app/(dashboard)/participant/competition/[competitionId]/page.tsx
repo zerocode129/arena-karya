@@ -12,6 +12,8 @@ import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import PosterModal from '@/components/ui/PosterModal';
 import { getProofImageUrl } from "@/services/url/getProofImage";
 
+import { getPosterUrl } from "@/services/url/getPosterUrl";
+
 export default function ParticipantCompetitionDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -492,14 +494,10 @@ export default function ParticipantCompetitionDetailPage() {
 
         {/* BANNER */}
         <div className="relative h-[240px] rounded-2xl overflow-hidden shadow-sm mb-6 bg-gray-100 border border-gray-200">
-          {eventData?.poster ? (
-            <PosterModal
-              src={supabase.storage.from("events").getPublicUrl(`posters/${eventData.poster}`).data.publicUrl}
-              alt="Banner Lomba"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-gray-400 font-bold">Tidak ada banner</div>
-          )}
+          <PosterModal
+            src={getPosterUrl(eventData?.poster)}
+            alt="Banner Lomba"
+          />
         </div>
 
         {/* ACCORDION TAHAPAN */}

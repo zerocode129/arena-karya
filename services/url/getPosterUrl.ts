@@ -2,8 +2,11 @@ import { supabase } from "@/lib/supabase";
 
 export const DEFAULT_POSTER = "/images/alea_ecta_est.png";
 
-export const getPosterUrl = (poster: string | null | undefined): string => {
-  if (!poster) return DEFAULT_POSTER;
+export const getPosterUrl = (
+  poster: string | null | undefined,
+  fallback: string = DEFAULT_POSTER
+): string => {
+  if (!poster) return fallback;
   
   if (poster.startsWith("/") || poster.startsWith("http")) return poster;
   

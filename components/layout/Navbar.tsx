@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { User } from "lucide-react";
+import { User, Phone, Search, HelpCircle } from "lucide-react";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -78,59 +78,82 @@ export default function Navbar() {
 
     return isActive
       ? "border-b-2 border-[#1A73E8] pb-2 font-semibold text-[#1A73E8]"
-      : "text-gray-500 hover:text-[#1A73E8]";
+      : "text-gray-500 hover:text-[#1A73E8] transition-colors";
   };
 
   return (
-    <header className="fixed top-0 z-50 w-full bg-[#F2F6FF] shadow-sm">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+    <header className="fixed top-0 z-50 w-full bg-[#F2F6FF]/95 backdrop-blur-md shadow-sm transition-all duration-300">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
         
         {/* Logo */}
         <Link href="/">
           <Image
             src="/logo/arka_blue.png"
             alt="logo"
-            width={80}
-            height={40}
-            className="cursor-pointer"
+            width={85}
+            height={42}
+            style={{ height: 'auto' }}
+            className="cursor-pointer hover:opacity-85 transition-opacity"
           />
         </Link>
 
         {/* Menu */}
-        <div className="flex items-center gap-8">
+        <div className="hidden md:flex items-center gap-8 font-medium">
           <Link href="/" className={navClass("/")}>Beranda</Link>
           <Link href="/package" className={navClass("/package")}>Paket</Link>
           <Link href="/event" className={navClass("/event")}>Event</Link>
           <Link href="/contact" className={navClass("/contact")}>Kontak</Link>
         </div>
 
-        {/* Auth / Profile Area */}
+        {/* Right side capsule design aligned to template */}
         <div className="flex items-center gap-4">
-          {sessionUser ? (
-            // JIKA SUDAH LOGIN
-            <Link href={`/${userRole}/home`}>
-              <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-transparent hover:border-primary transition-all shadow-sm flex items-center justify-center bg-gray-200">
+          {!sessionUser && (
+            <Link 
+              href="/login" 
+              className="text-[#1A73E8] font-semibold text-sm hover:text-blue-700 px-3 py-2 transition-colors"
+            >
+              Login
+            </Link>
+          )}
+
+          {/* Capsule Container */}
+          <div className="flex items-center bg-[#1A73E8] text-white pl-4 pr-1.5 py-1.5 rounded-full shadow-md gap-3 md:gap-4">
+            {/* Phone Info */}
+            <div className="flex items-center gap-1.5 text-xs md:text-sm font-semibold hover:text-blue-100 transition-colors">
+              <Phone className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">(024) 76922629</span>
+            </div>
+
+            {/* Separator */}
+            <div className="w-[1px] h-5 bg-blue-300/40"></div>
+
+            {/* Help/Search Icon */}
+            <Link href="/contact" className="hover:text-blue-100 transition-colors" title="Bantuan">
+              <HelpCircle className="w-4 h-4" />
+            </Link>
+
+            {/* CTA Button Inside Capsule */}
+            {sessionUser ? (
+              <Link 
+                href={`/${userRole}/home`}
+                className="flex items-center gap-2 bg-white text-[#1A73E8] hover:bg-blue-50 font-bold pl-3 pr-1.5 py-1 rounded-full text-xs md:text-sm transition-all shadow-sm"
+              >
+                <span>Dashboard</span>
                 <img 
                   src={profileImage || "/images/default-avatar.png"} 
                   alt="Profile" 
-                  className="w-full h-full object-cover" 
+                  className="w-6 h-6 rounded-full object-cover border border-blue-200" 
                 />
-              </div>
-            </Link>
-          ) : (
-            // JIKA BELUM LOGIN
-            <>
-              <Link href="/login" className="text-[#1A73E8] font-medium px-4 py-2 hover:bg-blue-50 rounded-lg transition-colors">
-                Login
               </Link>
+            ) : (
               <Link
                 href="/register"
-                className="bg-[#1A73E8] hover:bg-blue-700 transition-colors text-white px-5 py-2 rounded-lg flex items-center justify-center shadow-sm"
+                className="bg-white text-[#1A73E8] hover:bg-blue-50 font-bold px-4 py-1.5 rounded-full text-xs md:text-sm transition-all shadow-sm"
               >
-                Register
+                Mulai
               </Link>
-            </>
-          )}
+            )}
+          </div>
         </div>
 
       </nav>

@@ -20,6 +20,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import PosterModal from '@/components/ui/PosterModal';
 
+import { getPosterUrl } from "@/services/url/getPosterUrl";
+
 // Helper Format Tanggal
 const formatTanggal = (dateString: string) => {
   if (!dateString) return '';
@@ -228,20 +230,12 @@ export default function EventDetailPage() {
         {/* HERO HEADER */}
         <section className="bg-white rounded-xl border border-padded-white shadow-sm overflow-hidden flex flex-col mb-6">
           <div className="w-full h-48 md:h-64 bg-primary relative">
-            {event.poster &&
-              (() => {
-                const { data: imgData } = supabase
-                  .storage
-                  .from('events')
-                  .getPublicUrl(`posters/${event.poster}`);
-                return (
-                  <PosterModal
-                    src={imgData.publicUrl}
-                    alt={event.event_name}
-                  />
-                );
-              })()
-            }
+            {event.poster && (
+              <PosterModal
+                src={getPosterUrl(event.poster)}
+                alt={event.event_name}
+              />
+            )}
           </div>
 
           <div className="p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">

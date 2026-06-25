@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -14,6 +14,7 @@
   --color-padded-white: #D8D7D7;
   --color-arka-green: #00AC0B;
   --color-arka-red: #FF2700;
+  --font-playfair: 'Playfair Display', serif;
 }
 
 @theme inline {
@@ -31,6 +32,7 @@
   --color-arka-red: var(--color-arka-red);
 
   --font-sans: var(--font-inter);
+  --font-serif: var(--font-playfair);
   --font-plex: var(--font-plex);
 }
 

@@ -31,6 +31,8 @@ const formatTanggal = (dateString: string) => {
   });
 };
 
+import { getPosterUrl } from "@/services/url/getPosterUrl";
+
 export default function CompetitionRegistrationPage() {
   const params = useParams();
   const router = useRouter();
@@ -472,11 +474,7 @@ export default function CompetitionRegistrationPage() {
   }
 
   // Banner image poster or default
-  let bannerUrl = "https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?q=80&w=1000&auto=format&fit=crop";
-  if (event.poster) {
-    const { data: imgData } = supabase.storage.from('events').getPublicUrl(`posters/${event.poster}`);
-    bannerUrl = imgData?.publicUrl || bannerUrl;
-  }
+  const bannerUrl = getPosterUrl(event.poster, "https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?q=80&w=1000&auto=format&fit=crop");
 
   // Event guidebook URL
   let juknisUrl = '#';

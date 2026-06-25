@@ -19,6 +19,7 @@ export default function PosterModal({ src, alt }: { src: string, alt: string }) 
           src={src} 
           alt={alt} 
           fill 
+          priority
           unoptimized={src.startsWith('blob:')}
           className="object-cover object-[center_5%] group-hover:scale-105 transition-transform duration-500"
           sizes="(max-width: 768px) 100vw, 50vw"
