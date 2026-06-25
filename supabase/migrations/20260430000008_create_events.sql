@@ -1,7 +1,7 @@
 CREATE TABLE events (
   event_id                SERIAL PRIMARY KEY,
   organizer_id            INT NOT NULL REFERENCES organizers(organizer_id),
-  package_id              INT NOT NULL REFERENCES packages(package_id),
+  package_payment_id      INT NOT NULL REFERENCES package_payments(package_payment_id),
   event_name              VARCHAR(50) NOT NULL,
   year                    INT NOT NULL,
   description             TEXT,

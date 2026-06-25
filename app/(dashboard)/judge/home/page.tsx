@@ -1,21 +1,21 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import DashboardBannerHeader from '@/components/ui/DashboardBannerHeader'; 
+import DashboardBannerHeader from '@/components/ui/DashboardBannerHeader';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import Toast from '@/components/ui/Toast';
 import Pagination from '@/components/ui/Pagination';
-import { 
-  Trophy, 
-  Award, 
-  PlayCircle, 
-  Clock, 
-  Home, 
-  CalendarDays, 
+import {
+  Trophy,
+  Award,
+  PlayCircle,
+  Clock,
+  Home,
+  CalendarDays,
   Filter,
   Loader2
-} from 'lucide-react'; 
-import TaskCard, { TaskType } from '@/components/ui/JudgeTaskCard';
+} from 'lucide-react';
+import TaskCard, { TaskType } from '@/components/judge/JudgeTaskCard';
 import { fetchJudgeData } from '@/services/judge/judgeAssignments';
 
 // --- TYPES ---
@@ -30,7 +30,7 @@ interface TaskCardProps {
   endDate: Date;
   type: 'Tim' | 'Individu' | string;
   location: string;
-  statusAssignment?: string; 
+  statusAssignment?: string;
 }
 
 export default function JudgeHomePage() {
@@ -57,7 +57,7 @@ export default function JudgeHomePage() {
   // --- PAGINATION STATES ---
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(6); // Default menampilkan 6 card
-  
+
   // --- DATA STATES ---
   const [tasks, setTasks] = useState<TaskCardProps[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -97,7 +97,7 @@ export default function JudgeHomePage() {
       setStats(assignmentsStats);
       setTasks(parsedTasks);
     } catch (error: any) {
-      showToast(`Gagal memuat data: ${error.message}`, 'error'); 
+      showToast(`Gagal memuat data: ${error.message}`, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -106,16 +106,16 @@ export default function JudgeHomePage() {
   // --- LOGIKA FILTERING ---
   const filteredTasks = tasks.filter((task) => {
     // 1. Pencarian (Search)
-    const matchesSearch = 
-      task.eventName.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    const matchesSearch =
+      task.eventName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.competitionName.toLowerCase().includes(searchQuery.toLowerCase());
 
     const now = new Date();
-    const today = new Date(); today.setHours(0,0,0,0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const taskStart = new Date(task.startDate); taskStart.setHours(0,0,0,0);
-    const taskEnd = new Date(task.endDate); taskEnd.setHours(23,59,59,999);
+    const taskStart = new Date(task.startDate); taskStart.setHours(0, 0, 0, 0);
+    const taskEnd = new Date(task.endDate); taskEnd.setHours(23, 59, 59, 999);
 
     // 2. Filter Waktu
     let matchesTime = true;
@@ -127,7 +127,7 @@ export default function JudgeHomePage() {
       // Menghindari timezone shift
       const [year, month, day] = specificDate.split('-');
       const selected = new Date(Number(year), Number(month) - 1, Number(day));
-      selected.setHours(0,0,0,0);
+      selected.setHours(0, 0, 0, 0);
       matchesTime = selected >= taskStart && selected <= taskEnd;
     }
 
@@ -147,16 +147,16 @@ export default function JudgeHomePage() {
   const totalPages = Math.ceil(totalItems / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  
+
   // Data yang akan dirender untuk halaman saat ini
   const currentTasks = filteredTasks.slice(startIndex, endIndex);
 
   return (
     <div className="w-full bg-white text-foreground pb-10">
-      
+
       {/* HEADER & FILTER SECTION */}
       <div className="flex flex-col gap-4">
-        <DashboardBannerHeader 
+        <DashboardBannerHeader
           icon={<Home className="h-6 w-6 text-white" />}
           title="Beranda"
           subtitle="Pantau ringkasan aktivitas dan tugas penilaian Anda di sini"
@@ -165,16 +165,16 @@ export default function JudgeHomePage() {
           customFilters={
             <div className="flex items-center gap-2">
               {/* Dropdown Filter Status */}
-              <FilterDropdown 
-                icon={<Filter className="w-4 h-4 text-gray-500" />} 
+              <FilterDropdown
+                icon={<Filter className="w-4 h-4 text-gray-500" />}
                 value={filterStatus}
                 options={statusFilterOptions}
                 onChange={(val: string) => setFilterStatus(val)}
               />
 
               {/* Dropdown Filter Urutan Waktu */}
-              <FilterDropdown 
-                icon={<CalendarDays className="w-4 h-4 text-gray-500" />} 
+              <FilterDropdown
+                icon={<CalendarDays className="w-4 h-4 text-gray-500" />}
                 value={filterTime}
                 options={timeFilterOptions}
                 onChange={(val: string) => setFilterTime(val)}
@@ -196,33 +196,33 @@ export default function JudgeHomePage() {
 
       {/* STATISTIC CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-        <StatCard 
-          icon={<Trophy className="text-blue-500" size={24} />} 
+        <StatCard
+          icon={<Trophy className="text-blue-500" size={24} />}
           bgIcon="bg-blue-100"
-          title="Total Event" 
-          value={isLoading ? "..." : stats.totalEvent.toString()} 
-          desc="Total event yang Anda ikuti" 
+          title="Total Event"
+          value={isLoading ? "..." : stats.totalEvent.toString()}
+          desc="Total event yang Anda ikuti"
         />
-        <StatCard 
-          icon={<Award className="text-purple-500" size={24} />} 
+        <StatCard
+          icon={<Award className="text-purple-500" size={24} />}
           bgIcon="bg-purple-100"
-          title="Karya Telah Dinilai" 
-          value={isLoading ? "..." : stats.karyaDinilai.toString()} 
-          desc="Lomba dinilai" 
+          title="Karya Telah Dinilai"
+          value={isLoading ? "..." : stats.karyaDinilai.toString()}
+          desc="Lomba dinilai"
         />
-        <StatCard 
-          icon={<PlayCircle className="text-green-500" size={24} />} 
+        <StatCard
+          icon={<PlayCircle className="text-green-500" size={24} />}
           bgIcon="bg-green-100"
-          title="Penilaian Aktif" 
-          value={isLoading ? "..." : stats.tugasAktif.toString()} 
-          desc="Menunggu proses penilaian" 
+          title="Penilaian Aktif"
+          value={isLoading ? "..." : stats.tugasAktif.toString()}
+          desc="Menunggu proses penilaian"
         />
-        <StatCard 
-          icon={<Clock className="text-orange-500" size={24} />} 
+        <StatCard
+          icon={<Clock className="text-orange-500" size={24} />}
           bgIcon="bg-orange-100"
-          title="Undangan Baru" 
-          value={isLoading ? "..." : stats.undanganBaru.toString()} 
-          desc="Belum direspons" 
+          title="Undangan Baru"
+          value={isLoading ? "..." : stats.undanganBaru.toString()}
+          desc="Belum direspons"
         />
       </div>
 
@@ -270,10 +270,10 @@ export default function JudgeHomePage() {
       </div>
 
       {/* RENDER TOAST COMPONENT DI SINI */}
-      <Toast 
-        show={toastConfig.show} 
-        message={toastConfig.message} 
-        type={toastConfig.type} 
+      <Toast
+        show={toastConfig.show}
+        message={toastConfig.message}
+        type={toastConfig.type}
       />
     </div>
   );

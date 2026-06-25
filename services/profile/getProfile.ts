@@ -13,3 +13,17 @@ export async function getProfile(userId: string) {
 
   return data
 }
+
+export async function getPublicProfile(userId: string) {
+  const { data, error } = await supabase
+    .from('public_profiles')
+    .select('*')
+    .eq('id', userId)
+    .single()
+
+  if (error) {
+    throw error
+  }
+
+  return data
+}

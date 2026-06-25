@@ -5,7 +5,7 @@ import { Gavel } from "lucide-react";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
-import UserListTable, { ColumnDef } from "@/components/ui/UserListTable";
+import UserListTable, { ColumnDef } from "@/components/admin/UserListTable";
 import { supabase } from "@/lib/supabase";
 
 // Enums
@@ -48,7 +48,7 @@ export default function JudgePage() {
 
   const fetchJudges = async () => {
     setLoading(true);
-    
+
     // Fetch judges with specific columns only
     const { data: judgeData, error: judgeError } = await supabase
       .from('judges')
@@ -84,7 +84,7 @@ export default function JudgePage() {
         return;
       }
     }
-    
+
     setJudges(judgeData || []);
     setLoading(false);
   };
@@ -118,10 +118,10 @@ export default function JudgePage() {
   const filteredJudges = judges.filter(judge => {
     const fullName = formatJudgeName(judge).toLowerCase();
     const searchLower = searchQuery.toLowerCase();
-    
+
     return fullName.includes(searchLower) ||
-           judge.institution.toLowerCase().includes(searchLower) ||
-           judge.speciality.toLowerCase().includes(searchLower);
+      judge.institution.toLowerCase().includes(searchLower) ||
+      judge.speciality.toLowerCase().includes(searchLower);
   });
 
   const totalItems = filteredJudges.length;
@@ -166,7 +166,7 @@ export default function JudgePage() {
   return (
     <div>
       <Toast show={toast.show} message={toast.message} type={toast.type} />
-      
+
       <DashboardBannerHeader
         icon={<Gavel className="h-8 w-8" />}
         title="Juri"
@@ -184,6 +184,7 @@ export default function JudgePage() {
         emptyMessage="Tidak ada juri yang ditemukan."
         titleIcon={<Gavel className="w-5 h-5" />}
         titleText="Juri"
+        totalItems={totalItems}
       />
 
       {totalPages > 1 && (

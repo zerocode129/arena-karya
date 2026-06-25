@@ -4,10 +4,10 @@ import React, { useState, useEffect } from 'react';
 import DashboardBannerHeader from '@/components/ui/DashboardBannerHeader';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import Pagination from '@/components/ui/Pagination';
-import Toast from '@/components/ui/Toast'; 
+import Toast from '@/components/ui/Toast';
 import { fetchJudgeData } from '@/services/judge/judgeAssignments';
 import { History, CalendarDays, Filter, Loader2 } from 'lucide-react';
-import TaskCard, { TaskType } from '@/components/ui/JudgeTaskCard';
+import TaskCard, { TaskType } from '@/components/judge/JudgeTaskCard';
 
 // --- TYPES ---
 interface TaskCardProps {
@@ -48,7 +48,7 @@ export default function JudgeHistoryPage() {
   // --- PAGINATION STATES ---
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(6);
-  
+
   // --- DATA STATES ---
   const [historyTasks, setHistoryTasks] = useState<TaskCardProps[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -89,22 +89,22 @@ export default function JudgeHistoryPage() {
   // --- LOGIKA FILTERING ---
   const filteredHistory = historyTasks.filter((task) => {
     // 1. Pencarian (Search)
-    const matchesSearch = 
-      task.eventName.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    const matchesSearch =
+      task.eventName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.competitionName.toLowerCase().includes(searchQuery.toLowerCase());
 
-    const today = new Date(); today.setHours(0,0,0,0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const taskStart = new Date(task.startDate); taskStart.setHours(0,0,0,0);
-    const taskEnd = new Date(task.endDate); taskEnd.setHours(23,59,59,999);
+    const taskStart = new Date(task.startDate); taskStart.setHours(0, 0, 0, 0);
+    const taskEnd = new Date(task.endDate); taskEnd.setHours(23, 59, 59, 999);
 
     // 2. Filter Waktu
     let matchesTime = true;
     if (filterTime === 'tanggal_spesifik' && specificDate) {
       const [year, month, day] = specificDate.split('-');
       const selected = new Date(Number(year), Number(month) - 1, Number(day));
-      selected.setHours(0,0,0,0);
+      selected.setHours(0, 0, 0, 0);
       matchesTime = selected >= taskStart && selected <= taskEnd;
     }
 
@@ -124,15 +124,15 @@ export default function JudgeHistoryPage() {
   const totalPages = Math.ceil(totalItems / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  
+
   // Data yang akan dirender untuk halaman saat ini
   const currentTasks = filteredHistory.slice(startIndex, endIndex);
 
   return (
     <div className="flex flex-col gap-6 w-full pb-10 relative">
-      
+
       {/* HEADER & FILTER SECTION */}
-      <DashboardBannerHeader 
+      <DashboardBannerHeader
         icon={<History className="h-6 w-6 text-white" />}
         title="Riwayat"
         subtitle="Pantau riwayat tugas penilaian Anda yang telah selesai atau dibatalkan"
@@ -141,16 +141,16 @@ export default function JudgeHistoryPage() {
         customFilters={
           <div className="flex items-center gap-2">
             {/* Dropdown Filter Status */}
-            <FilterDropdown 
-              icon={<Filter className="w-4 h-4 text-gray-500" />} 
+            <FilterDropdown
+              icon={<Filter className="w-4 h-4 text-gray-500" />}
               value={filterStatus}
               options={statusFilterOptions}
               onChange={(val: string) => setFilterStatus(val)}
             />
 
             {/* Dropdown Filter Waktu */}
-            <FilterDropdown 
-              icon={<CalendarDays className="w-4 h-4 text-gray-500" />} 
+            <FilterDropdown
+              icon={<CalendarDays className="w-4 h-4 text-gray-500" />}
               value={filterTime}
               options={timeFilterOptions}
               onChange={(val: string) => setFilterTime(val)}
@@ -172,7 +172,7 @@ export default function JudgeHistoryPage() {
       {/* TUGAS SECTION */}
       <div className="mt-2">
         <h2 className="text-lg font-bold text-gray-800">Daftar Riwayat Penugasan</h2>
-        
+
         {isLoading ? (
           <div className="flex justify-center items-center py-10 mt-4">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
@@ -212,10 +212,10 @@ export default function JudgeHistoryPage() {
       </div>
 
       {/* TOAST COMPONENT */}
-      <Toast 
-        show={toastConfig.show} 
-        message={toastConfig.message} 
-        type={toastConfig.type} 
+      <Toast
+        show={toastConfig.show}
+        message={toastConfig.message}
+        type={toastConfig.type}
       />
     </div>
   );

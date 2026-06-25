@@ -1,15 +1,15 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
-import { CalendarDays, PlayCircle, FileText, CheckCircle, Filter, XCircle } from "lucide-react";
-import EventCard from "@/components/competition/organizer/OrganizerEventCard";
+import { CalendarDays, PlayCircle, CheckCircle, Filter, XCircle } from "lucide-react";
 import Pagination from '@/components/ui/Pagination';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import Toast from '@/components/ui/Toast';
+import EventListTable from "@/components/admin/EventListTable";
+import ConfirmPopup from "@/components/ui/ConfirmPopup";
 
 export default function AdminEventPage() {
   const router = useRouter();
@@ -27,10 +27,18 @@ export default function AdminEventPage() {
 
   // State Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(5);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // State Toast
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
+
+  // State Confirm Popup
+  const [confirmConfig, setConfirmConfig] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    onConfirm: () => { },
+  });
 
   // Helper Toast
   const showToast = (message: string, type: "success" | "error" | "warning" = "success") => {
@@ -47,9 +55,22 @@ export default function AdminEventPage() {
         const { data: events, error: eventError } = await supabase
           .from("events")
           .select(`
-            *,
+            event_id,
+            event_name,
+            start_date,
+            end_date,
+            status,
+            created_at,
+            organizers(organization_name),
             package_payments(packages(package_name)),
-            competitions(competition_id, status)
+            competitions(
+              competition_id, 
+              competition_name, 
+              status, 
+              type, 
+              price, 
+              stages(stage_name, status)
+            )
           `)
           .order("created_at", { ascending: false });
 
@@ -83,6 +104,69 @@ export default function AdminEventPage() {
     fetchAllEvents();
   }, []);
 
+  const handleStatusChange = (eventId: number, newStatus: string) => {
+    const event = allEvents.find(e => e.event_id === eventId);
+    if (!event) return;
+
+    const statusMap: Record<string, string> = {
+      draft: "Draft",
+      active: "Aktif",
+      end: "Selesai",
+      cancelled: "Dibatalkan",
+    };
+
+    setConfirmConfig({
+      isOpen: true,
+      title: "Ubah Status Event",
+      message: `Apakah Anda yakin ingin mengubah status event "${event.event_name}" dari ${statusMap[event.status] || event.status} menjadi ${statusMap[newStatus]}?`,
+      onConfirm: async () => {
+        try {
+          const { error } = await supabase
+            .from('events')
+            .update({ status: newStatus as any })
+            .eq('event_id', eventId);
+
+          if (error) throw error;
+
+          // Update local state
+          setAllEvents(prev => prev.map(e =>
+            e.event_id === eventId ? { ...e, status: newStatus } : e
+          ));
+
+          showToast(`Status event berhasil diubah menjadi ${statusMap[newStatus] || newStatus}`);
+        } catch (error) {
+          console.error("Error updating status:", error);
+          showToast("Gagal mengubah status event", "error");
+        }
+        setConfirmConfig(prev => ({ ...prev, isOpen: false }));
+      }
+    });
+  };
+
+  const handleCompetitionStatusChange = async (competitionId: number, newStatus: string) => {
+    try {
+      const { error } = await supabase
+        .from('competitions')
+        .update({ status: newStatus as any })
+        .eq('competition_id', competitionId);
+
+      if (error) throw error;
+
+      // Update local state deeply
+      setAllEvents(prev => prev.map(event => ({
+        ...event,
+        competitions: event.competitions?.map((comp: any) =>
+          comp.competition_id === competitionId ? { ...comp, status: newStatus } : comp
+        )
+      })));
+
+      showToast(`Status lomba berhasil diubah menjadi ${newStatus}`);
+    } catch (error) {
+      console.error("Error updating competition status:", error);
+      showToast("Gagal mengubah status lomba", "error");
+    }
+  };
+
   // Reset ke halaman 1 jika filter berubah
   useEffect(() => {
     setCurrentPage(1);
@@ -96,7 +180,7 @@ export default function AdminEventPage() {
         const matchSearch = event.event_name.toLowerCase().includes(searchQuery.toLowerCase());
 
         // Filter Paket
-        const pkgName = event.package_payments?.packages?.package_name || "MAHAKARYA";
+        const pkgName = event.package_payments?.packages?.package_name || "-";
         const matchPackage = packageFilter === "all" || pkgName.toUpperCase() === packageFilter.toUpperCase();
 
         // Filter Status
@@ -137,6 +221,15 @@ export default function AdminEventPage() {
 
   return (
     <div className="min-h-screen bg-white">
+      {/* Confirm Popup */}
+      <ConfirmPopup
+        isOpen={confirmConfig.isOpen}
+        title={confirmConfig.title}
+        message={confirmConfig.message}
+        onCancel={() => setConfirmConfig(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmConfig.onConfirm}
+      />
+
       {/* --- BANNER HEADER --- */}
       <div className="mb-6">
         <DashboardBannerHeader
@@ -194,27 +287,27 @@ export default function AdminEventPage() {
         <div className="flex flex-wrap items-center gap-3">
 
           {/* Card Total Event */}
-          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm">
+          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200">
             <span className="text-lg font-bold text-blue-600">{stats.totalEvent}</span>
-            <span className="text-xs font-medium text-gray-500">Total Event (Non-Draft)</span>
+            <span className="text-xs font-medium text-gray-500">Total Event</span>
           </div>
 
           {/* Card Event Berjalan */}
-          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm">
+          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200">
             <PlayCircle className="h-4 w-4 text-green-500" />
             <span className="text-lg font-bold text-gray-800">{stats.activeEvent}</span>
             <span className="text-xs font-medium text-gray-500">Event Berjalan</span>
           </div>
 
           {/* Card Event Selesai */}
-          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm">
+          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200">
             <CheckCircle className="h-4 w-4 text-purple-500" />
             <span className="text-lg font-bold text-gray-800">{stats.endEvent}</span>
             <span className="text-xs font-medium text-gray-500">Event Selesai</span>
           </div>
 
           {/* Card Event Dibatalkan */}
-          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm">
+          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-gray-200 ">
             <XCircle className="h-4 w-4 text-red-500" />
             <span className="text-lg font-bold text-gray-800">{stats.cancelledEvent}</span>
             <span className="text-xs font-medium text-gray-500">Event Dibatalkan</span>
@@ -223,21 +316,15 @@ export default function AdminEventPage() {
         </div>
       </div>
 
-      {/* --- DAFTAR EVENT (GRID) --- */}
+      {/* --- DAFTAR EVENT (TABLE) --- */}
       <div className="bg-transparent mb-6">
-        {currentEvents.length === 0 ? (
-          <div className="bg-white text-center py-16 text-sm text-gray-400 border border-dashed border-gray-300 rounded-2xl">
-            {allEvents.length === 0
-              ? "Belum ada event yang kamu buat."
-              : "Tidak ada event yang sesuai dengan filter pencarian."}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {currentEvents.map((event: any) => (
-              <EventCard key={event.event_id} event={event} />
-            ))}
-          </div>
-        )}
+        <EventListTable
+          data={currentEvents}
+          loading={isLoading}
+          onStatusChange={handleStatusChange}
+          onCompetitionStatusChange={handleCompetitionStatusChange}
+          emptyMessage={allEvents.length === 0 ? "Belum ada event yang dibuat." : "Tidak ada event yang sesuai dengan filter pencarian."}
+        />
       </div>
 
       {/* --- PAGINATION --- */}

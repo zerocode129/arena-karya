@@ -6,7 +6,7 @@ import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
-import UserListTable, { ColumnDef } from "@/components/ui/UserListTable";
+import UserListTable, { ColumnDef } from "@/components/admin/UserListTable";
 import { supabase } from "@/lib/supabase";
 
 // Enums
@@ -20,7 +20,7 @@ interface OrganizerData {
   pic_phone: string;
   status: OrganizerStatus;
   created_at: string;
-  username?: string; // from public_profiles
+  username?: string;
 }
 
 export default function OrganizerPage() {
@@ -42,7 +42,7 @@ export default function OrganizerPage() {
     isOpen: false,
     title: "",
     message: "",
-    onConfirm: () => {},
+    onConfirm: () => { },
   });
 
   // Toast states
@@ -61,7 +61,7 @@ export default function OrganizerPage() {
 
   const fetchOrganizers = async () => {
     setLoading(true);
-    
+
     // Fetch organizers
     const { data: orgData, error: orgError } = await supabase
       .from('organizers')
@@ -97,7 +97,7 @@ export default function OrganizerPage() {
         return;
       }
     }
-    
+
     setOrganizers(orgData || []);
     setLoading(false);
   };
@@ -116,16 +116,16 @@ export default function OrganizerPage() {
       .from('organizers')
       .update({ status: newStatus })
       .eq('organizer_id', organizerId);
-    
+
     if (error) {
       console.error("Error updating status:", error);
       showToast("Gagal mengubah status penyelenggara.", "error");
       setConfirmConfig(prev => ({ ...prev, isOpen: false }));
       return;
     }
-    
+
     // Update local state
-    setOrganizers(organizers.map(org => 
+    setOrganizers(organizers.map(org =>
       org.organizer_id === organizerId ? { ...org, status: newStatus } : org
     ));
     setConfirmConfig(prev => ({ ...prev, isOpen: false }));
@@ -134,7 +134,7 @@ export default function OrganizerPage() {
 
   const handleStatusChangeClick = (org: OrganizerData, newStatus: string) => {
     if (org.status === newStatus) return;
-    
+
     const statusMap: Record<string, string> = {
       pending: "Menunggu",
       active: "Aktif",
@@ -166,7 +166,7 @@ export default function OrganizerPage() {
   };
 
   // Filter and Pagination
-  const filteredOrganizers = organizers.filter(org => 
+  const filteredOrganizers = organizers.filter(org =>
     org.organization_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     org.pic_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (org.username || "").toLowerCase().includes(searchQuery.toLowerCase())
@@ -181,7 +181,7 @@ export default function OrganizerPage() {
   return (
     <div>
       <Toast show={toast.show} message={toast.message} type={toast.type} />
-      
+
       <ConfirmPopup
         isOpen={confirmConfig.isOpen}
         title={confirmConfig.title}
@@ -237,14 +237,14 @@ export default function OrganizerPage() {
             header: "Status",
             render: (org) => (
               <div className="relative inline-block w-[130px]">
-                <select 
+                <select
                   value={org.status}
                   onChange={(e) => handleStatusChangeClick(org, e.target.value)}
                   className={`w-full text-xs font-semibold rounded-lg pl-3 pr-8 py-2 border outline-none cursor-pointer appearance-none transition-colors
-                    ${org.status === 'active' ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' : 
+                    ${org.status === 'active' ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' :
                       org.status === 'pending' ? 'bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100' :
-                      org.status === 'inactive' ? 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100' :
-                      'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                        org.status === 'inactive' ? 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100' :
+                          'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
                     }
                   `}
                 >
@@ -263,6 +263,7 @@ export default function OrganizerPage() {
         emptyMessage="Tidak ada penyelenggara yang ditemukan."
         titleIcon={<Briefcase className="w-5 h-5" />}
         titleText="Penyelenggara"
+        totalItems={totalItems}
       />
 
 

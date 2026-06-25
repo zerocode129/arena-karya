@@ -5,7 +5,7 @@ import { User } from "lucide-react";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
-import UserListTable, { ColumnDef } from "@/components/ui/UserListTable";
+import UserListTable, { ColumnDef } from "@/components/admin/UserListTable";
 import { supabase } from "@/lib/supabase";
 
 // Enums
@@ -53,7 +53,7 @@ export default function ParticipantPage() {
 
   const fetchParticipants = async () => {
     setLoading(true);
-    
+
     // Fetch participants with joined education data
     const { data: partData, error: partError } = await supabase
       .from('participants')
@@ -92,18 +92,18 @@ export default function ParticipantPage() {
         const mergedData = partData.map(participant => {
           let instName = "-";
           let eduLevel: EducationLevel | undefined = undefined;
-          
+
           if (participant.participant_education) {
-            const eduData = Array.isArray(participant.participant_education) 
-              ? participant.participant_education[0] 
+            const eduData = Array.isArray(participant.participant_education)
+              ? participant.participant_education[0]
               : participant.participant_education;
-              
+
             if (eduData) {
               instName = eduData.institution_name;
               eduLevel = eduData.education_level;
             }
           }
-          
+
           return {
             ...participant,
             username: profileMap.get(participant.profile_id) || "Tidak diketahui",
@@ -116,7 +116,7 @@ export default function ParticipantPage() {
         return;
       }
     }
-    
+
     setParticipants((partData || []) as ParticipantData[]);
     setLoading(false);
   };
@@ -147,9 +147,9 @@ export default function ParticipantPage() {
   // Filter and Pagination
   const filteredParticipants = participants.filter(part => {
     const searchLower = searchQuery.toLowerCase();
-    
+
     return (part.username || "").toLowerCase().includes(searchLower) ||
-           (part.institution_name || "").toLowerCase().includes(searchLower);
+      (part.institution_name || "").toLowerCase().includes(searchLower);
   });
 
   const totalItems = filteredParticipants.length;
@@ -193,7 +193,7 @@ export default function ParticipantPage() {
   return (
     <div>
       <Toast show={toast.show} message={toast.message} type={toast.type} />
-      
+
       <DashboardBannerHeader
         icon={<User className="h-8 w-8" />}
         title="Peserta"
@@ -211,6 +211,7 @@ export default function ParticipantPage() {
         emptyMessage="Tidak ada peserta yang ditemukan."
         titleIcon={<User className="w-5 h-5" />}
         titleText="Peserta"
+        totalItems={totalItems}
       />
 
       {totalPages > 1 && (

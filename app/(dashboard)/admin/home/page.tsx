@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
 import { Home, Trophy, Users, User, Package, Briefcase } from "lucide-react";
-import AdminDashboardCard from "@/components/ui/AdminDashboardCard";
+import AdminDashboardCard from "@/components/admin/AdminDashboardCard";
 
 export default function AdminHomePage() {
   const router = useRouter();
@@ -31,14 +31,14 @@ export default function AdminHomePage() {
         }
 
         // Fetch counts
-        const { count: eventsCount } = await supabase.from("events").select("event_id", { count: "exact", head: true });
+        const { count: eventsCount } = await supabase.from("events").select("event_id", { count: "exact", head: true }).neq("status", "draft");
         const { count: organizersCount } = await supabase.from("organizers").select("organizer_id", { count: "exact", head: true });
         const { count: judgesCount } = await supabase.from("judges").select("judge_id", { count: "exact", head: true });
         const { count: participantsCount } = await supabase.from("participants").select("participant_id", { count: "exact", head: true });
 
         // Fetch overviews (3 terbaru)
         const { data: recentPackages } = await supabase.from("packages").select("package_id, package_name, price").order("created_at", { ascending: false }).limit(3);
-        const { data: recentEvents } = await supabase.from("events").select("event_id, organizer_id, event_name, status, organizers(organization_name)").order("created_at", { ascending: false }).limit(3);
+        const { data: recentEvents } = await supabase.from("events").select("event_id, organizer_id, event_name, status, organizers(organization_name)").neq("status", "draft").order("created_at", { ascending: false }).limit(3);
         const { data: recentOrganizers } = await supabase.from("organizers").select("organizer_id, organization_name, pic_name").order("created_at", { ascending: false }).limit(3);
 
         setDashboardData({
@@ -83,7 +83,7 @@ export default function AdminHomePage() {
           icon={<Home className="h-6 w-6 text-white" />}
           title="Dashboard"
           subtitle="Lihat Keseluruhan Perlombaan"
-          showSearchFilter={true}
+          showSearchFilter={false}
         />
       </div>
 
@@ -123,7 +123,7 @@ export default function AdminHomePage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Package Overview */}
-        <div className="bg-white border border-padded-white rounded-2xl p-6 flex flex-col shadow-sm">
+        <div className="bg-white border border-padded-white rounded-2xl p-6 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 font-plex">
               <Package className="h-5 w-5 text-primary" /> Paket Event
@@ -149,7 +149,7 @@ export default function AdminHomePage() {
         </div>
 
         {/* Events Overview */}
-        <div className="bg-white border border-padded-white rounded-2xl p-6 flex flex-col shadow-sm">
+        <div className="bg-white border border-padded-white rounded-2xl p-6 flex flex-col ">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 font-plex">
               <Trophy className="h-5 w-5 text-primary" /> Event Terbaru
@@ -173,11 +173,12 @@ export default function AdminHomePage() {
                     </p>
                   </div>
                   <span className={`shrink-0 text-[10px] px-2.5 py-1 rounded-full font-semibold ${
+                    evt.status === 'queue' ? 'bg-blue-100 text-blue-700' : 
                     evt.status === 'active' ? 'bg-green-100 text-green-700' : 
                     evt.status === 'cancelled' ? 'bg-red-100 text-red-700' : 
                     'bg-gray-100 text-gray-700'
                   }`}>
-                    {evt.status === 'active' ? 'Aktif' : evt.status === 'cancelled' ? 'Batal' : 'Draft'}
+                    {evt.status === 'queue' ? 'Antrian' : evt.status === 'active' ? 'Aktif' : evt.status === 'end' ? 'Selesai' : evt.status === 'cancelled' ? 'Batal' : 'Draft'}
                   </span>
                 </div>
               ))
@@ -186,7 +187,7 @@ export default function AdminHomePage() {
         </div>
 
         {/* Organizers Overview */}
-        <div className="bg-white border border-padded-white rounded-2xl p-6 flex flex-col shadow-sm">
+        <div className="bg-white border border-padded-white rounded-2xl p-6 flex flex-col ">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 font-plex">
               <Briefcase className="h-5 w-5 text-primary" /> Penyelenggara

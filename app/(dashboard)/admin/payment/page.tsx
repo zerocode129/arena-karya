@@ -10,6 +10,7 @@ import Toast from "@/components/ui/Toast";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Pagination from "@/components/ui/Pagination";
 import { getProofImageUrl } from "@/services/url/getProofImage";
+import { getPublicProfile } from "@/services/profile/getProfile";
 
 type PaymentStatus = "success" | "verified" | "rejected" | "used";
 
@@ -95,10 +96,8 @@ function PaymentContent() {
             created_at,
             profile_id,
             organizers (
-              organization_name
-            ),
-            profiles (
-              username
+              organization_name,
+              profile_id
             ),
             packages (
               package_name
@@ -108,19 +107,34 @@ function PaymentContent() {
 
         if (error) throw error;
 
-        const formattedData: PaymentItem[] = data.map((item: any) => ({
-          paymentId: item.payment_id,
-          username: item.profiles?.username || "Unknown",
-          organizationName: item.organizers?.organization_name || "Tanpa Organisasi",
-          pkgName: item.packages?.package_name || "Unknown Package",
-          amount: item.amount,
-          paymentMethod: "Bank Transfer",
-          status: item.status,
-          proofImage: item.proof_image,
-          profileId: item.profile_id,
-          notes: item.notes,
-          verifiedAt: item.verified_at ? new Date(item.verified_at).toLocaleDateString("id-ID") : null,
-          createdAt: item.created_at,
+        const formattedData: PaymentItem[] = await Promise.all(data.map(async (item: any) => {
+          let username = "-";
+          try {
+            const targetProfileId = item.profile_id || item.organizers?.profile_id;
+            if (targetProfileId) {
+              const profile = await getPublicProfile(targetProfileId);
+              if (profile && profile.username) {
+                username = profile.username;
+              }
+            }
+          } catch (e) {
+            console.error("Error fetching profile", e);
+          }
+
+          return {
+            paymentId: item.payment_id,
+            username: username,
+            organizationName: item.organizers?.organization_name || "-",
+            pkgName: item.packages?.package_name || "-",
+            amount: item.amount,
+            paymentMethod: "Bank Transfer",
+            status: item.status,
+            proofImage: item.proof_image,
+            profileId: item.profile_id,
+            notes: item.notes,
+            verifiedAt: item.verified_at ? new Date(item.verified_at).toLocaleDateString("id-ID") : null,
+            createdAt: item.created_at,
+          };
         }));
 
         setPayments(formattedData);
@@ -318,8 +332,8 @@ function PaymentContent() {
                   >
                     <div className="flex items-center text-sm text-[#777777]">{nomorUrut}</div>
                     <div>
-                      <p className="font-medium text-[#2A2A2A] truncate pr-2">{payment.organizationName}</p>
-                      <p className="text-xs text-[#777777] mt-1 truncate pr-2">@{payment.username}</p>
+                      <p className="text-s font-medium truncate pr-2">{payment.username}</p>
+                      <p className="text-sm text-[#777777] mt-1 truncate pr-2">{payment.organizationName}</p>
                     </div>
                     <div className="flex items-center">
                       <p className="font-medium text-[#2A2A2A] truncate pr-2">{payment.pkgName}</p>

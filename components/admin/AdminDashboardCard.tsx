@@ -10,7 +10,7 @@ interface AdminDashboardCardProps {
 
 export default function AdminDashboardCard({ title, count, subtitle, icon, bgColor }: AdminDashboardCardProps) {
   return (
-    <div className="bg-white p-4 rounded-xl border border-padded-white flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
+    <div className="bg-white p-4 rounded-xl border border-padded-white flex items-center gap-4 hover:shadow-md transition-shadow">
       <div className={`w-12 h-12 rounded-lg flex items-center justify-center text-xl font-bold ${bgColor}`}>
         {icon}
       </div>

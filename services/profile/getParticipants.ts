@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 
-export async function getParticipant(userId: string) {
+export async function getParticipants(userId: string) {
   const { data, error } = await supabase
     .from('participants')
     .select('*')

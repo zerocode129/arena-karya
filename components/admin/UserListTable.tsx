@@ -17,6 +17,7 @@ interface UserListTableProps<T> {
   emptyMessage?: string;
   titleIcon?: React.ReactNode;
   titleText?: string;
+  totalItems?: number;
 }
 
 export default function UserListTable<T>({
@@ -26,7 +27,8 @@ export default function UserListTable<T>({
   loading = false,
   emptyMessage = "Tidak ada data yang ditemukan.",
   titleIcon,
-  titleText
+  titleText,
+  totalItems
 }: UserListTableProps<T>) {
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -35,6 +37,11 @@ export default function UserListTable<T>({
         <div className="flex items-center gap-2 text-gray-900 font-bold">
           {titleIcon && <div className="text-primary flex items-center">{titleIcon}</div>}
           <span>List Akun</span>
+          {totalItems !== undefined && (
+            <span className="ml-2 inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold text-blue-700 bg-blue-100 rounded-full">
+              {totalItems}
+            </span>
+          )}
         </div>
         {titleText && (
           <>
