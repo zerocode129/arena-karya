@@ -1,6 +1,7 @@
 "use client";
 
 import ProfilePopup from "@/components/ui/ProfilePopup";
+import InboxPopup from "@/components/ui/InboxPopup";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -125,11 +126,13 @@ export default function JudgeLayout({
                         .single();
 
                     if (data && !error) {
+                        const stage = Array.isArray(data.stages) ? data.stages[0] : data.stages;
+                        const comp = Array.isArray(stage?.competitions) ? stage?.competitions[0] : stage?.competitions;
                         setAssignmentContexts((prev) => ({
                             ...prev,
                             [assignmentId]: {
-                                compName: data.stages?.competitions?.competition_name || "Lomba",
-                                stageName: data.stages?.stage_name || "Tahap"
+                                compName: comp?.competition_name || "Lomba",
+                                stageName: stage?.stage_name || "Tahap"
                             }
                         }));
                     }
@@ -267,7 +270,8 @@ export default function JudgeLayout({
                         )}
                     </div>
 
-                    <div className="shrink-0 flex items-center">
+                    <div className="shrink-0 flex items-center gap-4">
+                        <InboxPopup role="judge" />
                         <ProfilePopup
                             username={userData.username}
                             email={userData.email}
