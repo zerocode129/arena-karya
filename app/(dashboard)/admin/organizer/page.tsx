@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Briefcase, Search, ShieldAlert, CheckCircle, Clock, XCircle, AlertTriangle, ChevronDown } from "lucide-react";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
+import FilterDropdown from "@/components/ui/FilterDropdown";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
@@ -27,6 +28,8 @@ export default function OrganizerPage() {
   const [organizers, setOrganizers] = useState<OrganizerData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [statusFilter, setStatusFilter] = useState("");
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -166,11 +169,31 @@ export default function OrganizerPage() {
   };
 
   // Filter and Pagination
-  const filteredOrganizers = organizers.filter(org =>
-    org.organization_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    org.pic_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (org.username || "").toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredOrganizers = organizers.filter(org => {
+    const matchSearch = org.organization_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      org.pic_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (org.username || "").toLowerCase().includes(searchQuery.toLowerCase());
+    const matchStatus = !statusFilter || org.status === statusFilter;
+    
+    return matchSearch && matchStatus;
+  }).sort((a, b) => {
+    const timeA = new Date(a.created_at).getTime();
+    const timeB = new Date(b.created_at).getTime();
+    return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
+  });
+
+  const sortOptions = [
+    { label: "Terbaru", value: "desc" },
+    { label: "Terlama", value: "asc" },
+  ];
+
+  const statusOptions = [
+    { label: "Semua Status", value: "" },
+    { label: "Aktif", value: "active" },
+    { label: "Menunggu", value: "pending" },
+    { label: "Tidak Aktif", value: "inactive" },
+    { label: "Diblokir", value: "blocked" },
+  ];
 
   const totalItems = filteredOrganizers.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
@@ -197,6 +220,22 @@ export default function OrganizerPage() {
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         searchPlaceholder="Telusuri Organisasi, PIC, atau Username..."
+        customFilters={
+          <>
+            <FilterDropdown
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={statusOptions}
+              label={statusOptions.find(o => o.value === statusFilter)?.label || "Semua Status"}
+            />
+            <FilterDropdown 
+              value={sortOrder} 
+              onChange={(val) => setSortOrder(val as any)} 
+              options={sortOptions} 
+              label={sortOrder === "desc" ? "Terbaru" : "Terlama"} 
+            />
+          </>
+        }
       />
 
       <UserListTable

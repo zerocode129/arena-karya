@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Gavel } from "lucide-react";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
+import FilterDropdown from "@/components/ui/FilterDropdown";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
 import UserListTable, { ColumnDef } from "@/components/admin/UserListTable";
@@ -27,6 +28,8 @@ export default function JudgePage() {
   const [judges, setJudges] = useState<JudgeData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [educationFilter, setEducationFilter] = useState("");
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -119,10 +122,31 @@ export default function JudgePage() {
     const fullName = formatJudgeName(judge).toLowerCase();
     const searchLower = searchQuery.toLowerCase();
 
-    return fullName.includes(searchLower) ||
+    const matchSearch = fullName.includes(searchLower) ||
       judge.institution.toLowerCase().includes(searchLower) ||
       judge.speciality.toLowerCase().includes(searchLower);
+
+    const matchEducation = !educationFilter || judge.last_education === educationFilter;
+
+    return matchSearch && matchEducation;
+  }).sort((a, b) => {
+    const timeA = new Date(a.created_at).getTime();
+    const timeB = new Date(b.created_at).getTime();
+    return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
   });
+
+  const sortOptions = [
+    { label: "Terbaru", value: "desc" },
+    { label: "Terlama", value: "asc" },
+  ];
+
+  const educationOptions = [
+    { label: "Semua Pendidikan", value: "" },
+    { label: "Diploma (D3/D4)", value: "diploma" },
+    { label: "Sarjana (S1)", value: "bachelor" },
+    { label: "Magister (S2)", value: "master" },
+    { label: "Doktoral (S3)", value: "phd" },
+  ];
 
   const totalItems = filteredJudges.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
@@ -174,6 +198,22 @@ export default function JudgePage() {
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         searchPlaceholder="Telusuri Juri, Instansi, atau Spesialis..."
+        customFilters={
+          <>
+            <FilterDropdown
+              value={educationFilter}
+              onChange={setEducationFilter}
+              options={educationOptions}
+              label={educationOptions.find(o => o.value === educationFilter)?.label || "Semua Pendidikan"}
+            />
+            <FilterDropdown 
+              value={sortOrder} 
+              onChange={(val) => setSortOrder(val as any)} 
+              options={sortOptions} 
+              label={sortOrder === "desc" ? "Terbaru" : "Terlama"} 
+            />
+          </>
+        }
       />
 
       <UserListTable

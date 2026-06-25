@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { User } from "lucide-react";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
+import FilterDropdown from "@/components/ui/FilterDropdown";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
 import UserListTable, { ColumnDef } from "@/components/admin/UserListTable";
@@ -32,6 +33,9 @@ export default function ParticipantPage() {
   const [participants, setParticipants] = useState<ParticipantData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [countryFilter, setCountryFilter] = useState("");
+  const [educationFilter, setEducationFilter] = useState("");
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -148,9 +152,37 @@ export default function ParticipantPage() {
   const filteredParticipants = participants.filter(part => {
     const searchLower = searchQuery.toLowerCase();
 
-    return (part.username || "").toLowerCase().includes(searchLower) ||
+    const matchSearch = (part.username || "").toLowerCase().includes(searchLower) ||
       (part.institution_name || "").toLowerCase().includes(searchLower);
+
+    const matchCountry = !countryFilter || part.country === countryFilter;
+    const matchEducation = !educationFilter || part.education_level === educationFilter;
+
+    return matchSearch && matchCountry && matchEducation;
+  }).sort((a, b) => {
+    const timeA = new Date(a.created_at).getTime();
+    const timeB = new Date(b.created_at).getTime();
+    return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
   });
+
+  const sortOptions = [
+    { label: "Terbaru", value: "desc" },
+    { label: "Terlama", value: "asc" },
+  ];
+
+  const countryOptions = [
+    { label: "Semua Negara", value: "" },
+    { label: "Indonesia", value: "indonesia" },
+    { label: "Luar Negeri", value: "overseas" },
+  ];
+
+  const educationOptions = [
+    { label: "Semua Jenjang", value: "" },
+    { label: "SD/Sederajat", value: "elementary_school" },
+    { label: "SMP/Sederajat", value: "middle_school" },
+    { label: "SMA/Sederajat", value: "high_school" },
+    { label: "Perguruan Tinggi", value: "college" },
+  ];
 
   const totalItems = filteredParticipants.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
@@ -201,6 +233,28 @@ export default function ParticipantPage() {
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         searchPlaceholder="Telusuri Nama Peserta atau Instansi..."
+        customFilters={
+          <>
+            <FilterDropdown
+              value={countryFilter}
+              onChange={setCountryFilter}
+              options={countryOptions}
+              label={countryOptions.find(o => o.value === countryFilter)?.label || "Semua Negara"}
+            />
+            <FilterDropdown
+              value={educationFilter}
+              onChange={setEducationFilter}
+              options={educationOptions}
+              label={educationOptions.find(o => o.value === educationFilter)?.label || "Semua Jenjang"}
+            />
+            <FilterDropdown 
+              value={sortOrder} 
+              onChange={(val) => setSortOrder(val as any)} 
+              options={sortOptions} 
+              label={sortOrder === "desc" ? "Terbaru" : "Terlama"} 
+            />
+          </>
+        }
       />
 
       <UserListTable

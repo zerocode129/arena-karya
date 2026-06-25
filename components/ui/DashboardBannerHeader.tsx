@@ -26,11 +26,11 @@ export default function DashboardBannerHeader({
   customFilters,
 }: DashboardBannerHeaderProps) {
   return (
-    <div 
+    <div
       className={`relative mb-6 p-6 flex flex-col
       ${showSearchFilter ? 'md:p-8 justify-between min-h-[160px]' : 'justify-center min-h-[100px]'}`}
     >
-      
+
       {/* LAYER BACKGROUND */}
       <div className="absolute inset-0 z-0 bg-[#1A73E8] bg-[url('/images/bg.png')] bg-cover bg-center rounded-xl overflow-hidden pointer-events-none"></div>
 

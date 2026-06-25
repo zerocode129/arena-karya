@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Package, Search, Plus, Calendar, Flag, Layers, FileText, CheckCircle, XCircle } from "lucide-react";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
+import FilterDropdown from "@/components/ui/FilterDropdown";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
@@ -33,6 +34,8 @@ export default function PackagePage() {
   const [packages, setPackages] = useState<PackageData[]>([]);
   const [soldData, setSoldData] = useState<SoldData>({});
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
 
   // Pagination states
@@ -226,9 +229,26 @@ export default function PackagePage() {
     }
   };
 
-  const filteredPackages = packages.filter(pkg => 
-    pkg.package_name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredPackages = packages.filter(pkg => {
+    const matchSearch = pkg.package_name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchStatus = !statusFilter || (statusFilter === 'active' ? pkg.is_active : !pkg.is_active);
+    return matchSearch && matchStatus;
+  }).sort((a, b) => {
+    const timeA = new Date(a.created_at).getTime();
+    const timeB = new Date(b.created_at).getTime();
+    return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
+  });
+
+  const sortOptions = [
+    { label: "Terbaru", value: "desc" },
+    { label: "Terlama", value: "asc" },
+  ];
+
+  const statusOptions = [
+    { label: "Semua Status", value: "" },
+    { label: "Aktif", value: "active" },
+    { label: "Tidak Aktif", value: "inactive" },
+  ];
 
   // Pagination Logic
   const totalItems = filteredPackages.length;
@@ -256,6 +276,22 @@ export default function PackagePage() {
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         searchPlaceholder="Cari Paket..."
+        customFilters={
+          <>
+            <FilterDropdown
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={statusOptions}
+              label={statusOptions.find(o => o.value === statusFilter)?.label || "Semua Status"}
+            />
+            <FilterDropdown 
+              value={sortOrder} 
+              onChange={(val) => setSortOrder(val as any)} 
+              options={sortOptions} 
+              label={sortOrder === "desc" ? "Terbaru" : "Terlama"} 
+            />
+          </>
+        }
       />
 
       {/* Statistics & Add Button */}
