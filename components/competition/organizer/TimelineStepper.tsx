@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Calendar, Edit3, Flag, UploadCloud, FileEdit, Trophy, Sparkles } from "lucide-react";
+import { CheckCircle2, Calendar, Edit3, Flag, UploadCloud, FileEdit, Trophy, Sparkles, MonitorPlay } from "lucide-react";
 
 export default function TimelineStepper({ group, competitionName }: { group: any, competitionName: string }) {
   const today = new Date();
@@ -25,6 +25,7 @@ export default function TimelineStepper({ group, competitionName }: { group: any
 
   const regTimeline = findTimeline("registration");
   const subTimeline = findTimeline("submission");
+  const preTimeline = findTimeline("presentation");
   const judTimeline = findTimeline("judging");
   const annTimeline = findTimeline("announcement");
   const awdTimeline = findTimeline("award");
@@ -62,7 +63,7 @@ export default function TimelineStepper({ group, competitionName }: { group: any
     icon: <Flag size={18} strokeWidth={2.5} />
   });
 
-  // 4. Pengiriman Karya (Period)
+  // 4. Pengiriman Karya (Period) ATAU Presentasi (Period)
   if (subTimeline) {
     steps.push({
       title: "Pengiriman Karya",
@@ -70,6 +71,14 @@ export default function TimelineStepper({ group, competitionName }: { group: any
       dateStr: subTimeline.start_date,
       status: getStepStatus(subTimeline.start_date, subTimeline.end_date, false),
       icon: <UploadCloud size={18} strokeWidth={2.5} />
+    });
+  } else if (preTimeline) {
+    steps.push({
+      title: "Presentasi",
+      desc: "Peserta melakukan presentasi karya atau uji kompetensi",
+      dateStr: preTimeline.start_date,
+      status: getStepStatus(preTimeline.start_date, preTimeline.end_date, false),
+      icon: <MonitorPlay size={18} strokeWidth={2.5} />
     });
   }
 

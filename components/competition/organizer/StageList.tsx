@@ -14,6 +14,7 @@ const translateTimeline = (type: string) => {
   const map: Record<string, string> = {
     registration: "Pendaftaran",
     submission: "Pengumpulan Karya",
+    presentation: "Presentasi",
     judging: "Masa Penjurian",
     announcement: "Pengumuman",
     award: "Pemberian Penghargaan",

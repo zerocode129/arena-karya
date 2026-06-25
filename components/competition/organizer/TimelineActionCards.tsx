@@ -1,8 +1,11 @@
 "use client";
 
-import { FileText, CreditCard, Users, Trophy, Sparkles, ArrowRight } from "lucide-react";
+import { FileText, CreditCard, Users, Trophy, Sparkles, ArrowRight, MapPin, Link as LinkIcon, Edit } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useState } from "react";
+import { supabase } from "@/lib/supabase";
+import Toast from "@/components/ui/Toast";
 
 export default function TimelineActionCards({ group, competition, totalEntries, qualifiedParticipants }: any) {
   const router = useRouter();
@@ -21,8 +24,37 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
   };
 
   const regTimeline = group.timelines.find((t: any) => t.timeline_type?.toLowerCase() === "registration");
+  const preTimeline = group.timelines.find((t: any) => t.timeline_type?.toLowerCase() === "presentation");
   const annTimeline = group.timelines.find((t: any) => t.timeline_type?.toLowerCase() === "announcement");
   const awdTimeline = group.timelines.find((t: any) => t.timeline_type?.toLowerCase() === "award");
+
+  const [editPresentation, setEditPresentation] = useState(false);
+  const [presentationData, setPresentationData] = useState({
+    location: preTimeline?.location || "",
+    meeting_link: preTimeline?.meeting_link || ""
+  });
+  const [toast, setToast] = useState({ show: false, message: "", type: "success" as any });
+
+  const handleSavePresentation = async () => {
+    if (!preTimeline) return;
+    const { error } = await supabase
+      .from('stage_timelines')
+      .update({
+        location: presentationData.location,
+        meeting_link: presentationData.meeting_link
+      })
+      .eq('timeline_id', preTimeline.timeline_id);
+
+    if (error) {
+      setToast({ show: true, message: "Gagal menyimpan data", type: "error" });
+    } else {
+      setToast({ show: true, message: "Data presentasi berhasil disimpan", type: "success" });
+      setEditPresentation(false);
+      preTimeline.location = presentationData.location;
+      preTimeline.meeting_link = presentationData.meeting_link;
+    }
+    setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3000);
+  };
 
   const isVerifikasiActive = checkIsActive(regTimeline?.start_date);
   const isPengumumanActive = checkIsActive(annTimeline?.start_date);
@@ -33,6 +65,7 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
 
   return (
     <div className="space-y-6">
+      <Toast show={toast.show} message={toast.message} type={toast.type} />
       
       {/* 1. Card Informasi */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
@@ -70,6 +103,59 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
             >
               Verifikasi Pembayaran <ArrowRight size={16} />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2b. Card Pengaturan Presentasi */}
+      {preTimeline && (
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+          <div className="border-b border-gray-100 p-4 bg-gray-50 flex justify-between items-center">
+            <div className="flex items-center gap-2">
+              <MapPin size={18} className="text-gray-800" />
+              <h3 className="font-bold text-gray-900 text-sm">Informasi Presentasi</h3>
+            </div>
+            {!editPresentation && (
+              <button onClick={() => {
+                setPresentationData({ location: preTimeline.location || "", meeting_link: preTimeline.meeting_link || "" });
+                setEditPresentation(true);
+              }} className="text-blue-600 hover:text-blue-700 text-sm flex items-center gap-1 font-medium">
+                <Edit size={14} /> Edit
+              </button>
+            )}
+          </div>
+          <div className="p-5 space-y-4">
+            {editPresentation ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Lokasi Fisik</label>
+                  <input type="text" className="w-full border rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-600" value={presentationData.location} onChange={(e) => setPresentationData({...presentationData, location: e.target.value})} placeholder="Contoh: Gedung A Lantai 3" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Link Meeting (Zoom/Meet)</label>
+                  <input type="url" className="w-full border rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-600" value={presentationData.meeting_link} onChange={(e) => setPresentationData({...presentationData, meeting_link: e.target.value})} placeholder="https://zoom.us/j/..." />
+                </div>
+                <div className="flex gap-2 justify-end mt-2">
+                  <button onClick={() => setEditPresentation(false)} className="px-4 py-2 text-xs text-gray-600 bg-gray-100 rounded-lg font-semibold hover:bg-gray-200">Batal</button>
+                  <button onClick={handleSavePresentation} className="px-4 py-2 text-xs text-white bg-blue-600 rounded-lg font-semibold hover:bg-blue-700">Simpan</button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Lokasi Fisik</h4>
+                  <p className="text-sm text-gray-900 font-medium mt-1">{preTimeline.location || "-"}</p>
+                </div>
+                <div>
+                  <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Link Meeting</h4>
+                  {preTimeline.meeting_link ? (
+                    <a href={preTimeline.meeting_link} target="_blank" rel="noreferrer" className="text-sm text-blue-600 hover:underline mt-1 flex items-center gap-1 font-medium"><LinkIcon size={14}/> Buka Link</a>
+                  ) : (
+                    <p className="text-sm text-gray-900 font-medium mt-1">-</p>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

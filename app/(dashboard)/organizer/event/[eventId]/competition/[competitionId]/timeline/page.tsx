@@ -49,51 +49,65 @@ export default function OrganizerTimelinePage() {
         setTotalEntries(entriesCount || 0);
 
         if (stagesData) {
-          const groups = stagesData.reduce((acc: any[], currentStage: any, index: number, array: any[]) => {
-            const isPendaftaran = currentStage.stage_name.toLowerCase().includes("pendaftaran");
-
-            if (isPendaftaran) {
-              acc.push({
-                title: "I",
-                stageIds: [currentStage.stage_id],
-                timelines: currentStage.stage_timelines || [],
-                capacity: currentStage.max_qualified,
-                isFinal: currentStage.stage_type === 'final',
-                startDate: currentStage.start_date,
-                babakStartDate: currentStage.end_date,
-                endDate: currentStage.end_date,
-                stageName: currentStage.stage_name
-              });
-            } else {
-              const existingBabakI = acc.find(b => b.title === "I");
-              if (currentStage.stage_name.toLowerCase().includes("babak 1") || currentStage.stage_name.toLowerCase().includes("babak i")) {
-                if (existingBabakI) {
-                  existingBabakI.stageIds.push(currentStage.stage_id);
-                  existingBabakI.timelines = [...existingBabakI.timelines, ...(currentStage.stage_timelines || [])];
-                  existingBabakI.capacity = currentStage.max_qualified; // Overwrite dengan kapasitas Babak I (bukan pendaftaran)
-                  existingBabakI.isFinal = currentStage.stage_type === 'final';
-
-                  existingBabakI.babakStartDate = currentStage.start_date;
-                  existingBabakI.endDate = currentStage.end_date;
-                }
-              } else {
-                const roman = currentStage.stage_name.replace(/babak/i, "").trim();
-                const prevStage = array[index - 1];
-                acc.push({
-                  title: roman,
-                  stageIds: [currentStage.stage_id],
-                  timelines: currentStage.stage_timelines || [],
-                  capacity: prevStage ? prevStage.max_qualified : "-",
-                  isFinal: currentStage.stage_type === 'final',
-                  startDate: currentStage.start_date,
-                  babakStartDate: currentStage.start_date,
-                  endDate: currentStage.end_date,
-                  stageName: currentStage.stage_name
-                });
+          const romanize = (num: number) => {
+            const lookup: Record<string, number> = {M:1000,CM:900,D:500,CD:400,C:100,XC:90,L:50,XL:40,X:10,IX:9,V:5,IV:4,I:1};
+            let roman = '';
+            for (let i in lookup) {
+              while (num >= lookup[i]) {
+                roman += i;
+                num -= lookup[i];
               }
             }
-            return acc;
-          }, []);
+            return roman;
+          };
+
+          const groups: any[] = [];
+          let currentBabakIndex = -1;
+          let babakCount = 0;
+
+          stagesData.forEach((stage: any) => {
+            if (stage.stage_type === 'registration') {
+              babakCount = 1;
+              groups.push({
+                title: "I",
+                stageName: 'Pendaftaran',
+                stageIds: [stage.stage_id],
+                timelines: [...(stage.stage_timelines || [])],
+                capacity: stage.max_qualified,
+                isFinal: false,
+                startDate: stage.start_date,
+                babakStartDate: stage.end_date,
+                endDate: stage.end_date,
+                isRegistrationOnly: true
+              });
+              currentBabakIndex = 0;
+            } else {
+              if (currentBabakIndex >= 0 && groups[currentBabakIndex].isRegistrationOnly) {
+                groups[currentBabakIndex].stageName = stage.stage_name;
+                groups[currentBabakIndex].stageIds.push(stage.stage_id);
+                groups[currentBabakIndex].timelines.push(...(stage.stage_timelines || []));
+                groups[currentBabakIndex].capacity = stage.max_qualified;
+                groups[currentBabakIndex].isFinal = stage.stage_type === 'final';
+                groups[currentBabakIndex].endDate = stage.end_date;
+                groups[currentBabakIndex].isRegistrationOnly = false;
+              } else {
+                babakCount++;
+                groups.push({
+                  title: romanize(babakCount),
+                  stageName: stage.stage_name,
+                  stageIds: [stage.stage_id],
+                  timelines: [...(stage.stage_timelines || [])],
+                  capacity: stage.max_qualified,
+                  isFinal: stage.stage_type === 'final',
+                  startDate: stage.start_date,
+                  babakStartDate: stage.start_date,
+                  endDate: stage.end_date,
+                  isRegistrationOnly: false
+                });
+                currentBabakIndex = groups.length - 1;
+              }
+            }
+          });
 
           // Tandai Babak Final jika ini item terakhir dan tidak ada yang berstatus final
           if (groups.length > 0 && !groups.some(g => g.isFinal)) {
