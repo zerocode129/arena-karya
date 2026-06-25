@@ -28,3 +28,25 @@ WITH CHECK (
     WHERE profile_id = auth.uid()
   )
 );
+
+-- 4. Policy untuk Select: Admin bisa melihat semua package payments
+CREATE POLICY "Allow admins to select all package payments" 
+ON public.package_payments
+FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE profiles.id = auth.uid() AND profiles.role_id = 1
+  )
+);
+
+-- 5. Policy untuk Update: Admin bisa update package payments
+CREATE POLICY "Allow admins to update all package payments" 
+ON public.package_payments
+FOR UPDATE 
+USING (
+  EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE profiles.id = auth.uid() AND profiles.role_id = 1
+  )
+);

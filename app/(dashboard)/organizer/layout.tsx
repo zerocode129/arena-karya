@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Home, CreditCard, Calendar, Users, User, UserSearch, ChevronRight } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { createBrowserClient } from "@supabase/ssr";
+import { supabase } from "@/lib/supabase";
 
 export default function OrganizerLayout({
     children,
@@ -25,11 +25,6 @@ export default function OrganizerLayout({
 
     // State untuk menyimpan mapping ID ke Nama Event/Package dll (Breadcrumb)
     const [breadcrumbNames, setBreadcrumbNames] = useState<Record<string, string>>({});
-
-    const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
 
     useEffect(() => {
         const fetchUserData = async () => {

@@ -5,24 +5,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { User, LogOut } from "lucide-react";
-import { createBrowserClient } from "@supabase/ssr";
+import { supabase } from "@/lib/supabase";
 
 interface ProfilePopupProps {
   username: string;
   email: string;
   avatarUrl: string;
-  profilePath: string; // contoh: "/peserta/profil"
+  profilePath?: string;
+  hideProfileButton?: boolean;
 }
 
-export default function ProfilePopup({ username, email, avatarUrl, profilePath }: ProfilePopupProps) {
+export default function ProfilePopup({ username, email, avatarUrl, profilePath, hideProfileButton = false }: ProfilePopupProps) {
   const [isOpen, setIsOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
 
   // Handle klik di luar untuk menutup pop-up
   useEffect(() => {
@@ -82,14 +78,16 @@ export default function ProfilePopup({ username, email, avatarUrl, profilePath }
             </div>
 
             {/* Menu: Profile */}
-            <Link 
-              href={profilePath}
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition-colors border-b border-gray-200"
-            >
-              <User size={24} className="text-black" strokeWidth={2.5} />
-              <span className="text-lg font-medium text-black">Profile</span>
-            </Link>
+            {!hideProfileButton && profilePath && (
+              <Link 
+                href={profilePath}
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition-colors border-b border-gray-200"
+              >
+                <User size={24} className="text-black" strokeWidth={2.5} />
+                <span className="text-lg font-medium text-black">Profile</span>
+              </Link>
+            )}
 
             {/* Menu: Logout */}
             <button 

@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { EntryPaymentModal } from "@/components/ui/EntryPaymentModal";
 import { ArrowLeft, Trophy, X, User } from "lucide-react";
@@ -11,6 +10,7 @@ import SubmissionStage from "@/components/competition/participant/SubmissionStag
 import Toast from "@/components/ui/Toast";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 import PosterModal from '@/components/ui/PosterModal';
+import { getProofImageUrl } from "@/services/url/getProofImage";
 
 export default function ParticipantCompetitionDetailPage() {
   const params = useParams();
@@ -159,13 +159,11 @@ export default function ParticipantCompetitionDetailPage() {
       if (payment?.proof_image) {
         const leaderRecord = entry.entry_members.find((m: any) => m.participant_id === entry.leader_id);
         const leaderProfileId = leaderRecord?.participants?.profile_id;
-        const fileNameOnly = payment.proof_image.split('/').pop();
 
-        const { data: signedData } = await supabase.storage
-          .from('payment_proofs')
-          .createSignedUrl(`entry_payments/${leaderProfileId}/${fileNameOnly}`, 60 * 60);
-
-        if (signedData) setProofImageUrl(signedData.signedUrl);
+        if (leaderProfileId) {
+          const url = await getProofImageUrl('entry_payments', leaderProfileId, payment.proof_image);
+          if (url) setProofImageUrl(url);
+        }
       }
 
       const myMemberRecord = membersWithProfiles.find((m: any) => m.participants?.profile_id === userAuth.user?.id);
@@ -260,7 +258,7 @@ export default function ParticipantCompetitionDetailPage() {
   };
 
   const handleBayarMidtrans = async () => {
-    if (isProcessingPay) return; 
+    if (isProcessingPay) return;
     setIsProcessingPay(true);
 
     try {
@@ -314,7 +312,7 @@ export default function ParticipantCompetitionDetailPage() {
             .eq('order_id', orderId);
 
           showToast("Pembayaran berhasil! Silakan unggah bukti tangkapan layar.", "success");
-          fetchDetailLomba(); 
+          fetchDetailLomba();
         },
         onPending: function () {
           showToast("Menunggu pembayaran Anda.", "warning");
@@ -337,7 +335,7 @@ export default function ParticipantCompetitionDetailPage() {
   const handleUploadBukti = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     try {
       const leaderRecord = members.find((m: any) => m.role === 'leader');
       const leaderProfileId = leaderRecord?.participants?.profiles?.id;
@@ -361,21 +359,21 @@ export default function ParticipantCompetitionDetailPage() {
       if (paymentData?.payment_id) {
         const { error: updateError } = await supabase
           .from('entry_payments')
-          .update({ 
-            proof_image: filePath, 
+          .update({
+            proof_image: filePath,
             status: 'success'
           })
           .eq('payment_id', paymentData.payment_id);
-        
+
         if (updateError) throw updateError;
       } else {
         // Fallback keamanan jika user mencoba bypass UI
         throw new Error("Silakan lakukan pembayaran sistem terlebih dahulu sebelum mengunggah bukti.");
       }
-      
+
       showToast("Bukti pembayaran berhasil diunggah!", "success");
-      fetchDetailLomba(); 
-      
+      fetchDetailLomba();
+
     } catch (error: any) {
       showToast(`Gagal mengunggah bukti: ${error.message}`, "error");
       setUploadPreview(null);
@@ -511,8 +509,8 @@ export default function ParticipantCompetitionDetailPage() {
               <div
                 onClick={() => setExpandedTab(expandedTab === tahap.stage_id ? "" : tahap.stage_id)}
                 className={`px-6 py-4 rounded-xl flex justify-between items-center border transition-all cursor-pointer ${tahap.isActiveUI
-                    ? "bg-primary text-white border-transparent shadow-md"
-                    : "bg-[#E0E0E0] text-gray-500 border-gray-300"
+                  ? "bg-primary text-white border-transparent shadow-md"
+                  : "bg-[#E0E0E0] text-gray-500 border-gray-300"
                   }`}
               >
                 <div className="flex items-center gap-3">

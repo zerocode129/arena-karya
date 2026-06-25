@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Home, Flag, History, User, ChevronRight } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { createBrowserClient } from "@supabase/ssr";
+import { supabase } from "@/lib/supabase";
 
 // Mapping enum ke text
 const educationMap: Record<string, string> = {
@@ -33,11 +33,6 @@ export default function ParticipantLayout({
 
   // State untuk menyimpan mapping ID ke Nama Lomba/Event
   const [breadcrumbNames, setBreadcrumbNames] = useState<Record<string, string>>({});
-
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
 
   useEffect(() => {
     const fetchUserData = async () => {

@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Home, History, Calendar, Users, User, UserSearch, ChevronRight } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { createBrowserClient } from "@supabase/ssr";
+import { supabase } from "@/lib/supabase";
 
 export default function JudgeLayout({
     children,
@@ -30,11 +30,6 @@ export default function JudgeLayout({
     
     // State BARU untuk menyimpan konteks Assignment (Lomba & Tahap) berdasarkan Assignment ID
     const [assignmentContexts, setAssignmentContexts] = useState<Record<string, { compName: string, stageName: string }>>({});
-
-    const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
 
     // Fetch User Data
     useEffect(() => {
@@ -125,11 +120,14 @@ export default function JudgeLayout({
                         .single();
 
                     if (data && !error) {
+                        const stages: any = Array.isArray(data.stages) ? data.stages[0] : data.stages;
+                        const competitions: any = stages ? (Array.isArray(stages.competitions) ? stages.competitions[0] : stages.competitions) : null;
+
                         setAssignmentContexts((prev) => ({
                             ...prev,
                             [assignmentId]: {
-                                compName: data.stages?.competitions?.competition_name || "Lomba",
-                                stageName: data.stages?.stage_name || "Tahap"
+                                compName: competitions?.competition_name || "Lomba",
+                                stageName: stages?.stage_name || "Tahap"
                             }
                         }));
                     }
