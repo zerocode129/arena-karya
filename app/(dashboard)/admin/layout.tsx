@@ -200,7 +200,7 @@ export default function AdminLayout({
 
         <div className="px-6 mb-2">
           <h3 className="text-[12px] font-semibold text-default-gray uppercase tracking-wider">
-            Menu Peserta
+            Menu Admin
           </h3>
         </div>
 
