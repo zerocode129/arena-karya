@@ -1,6 +1,7 @@
 "use client";
 
 import ProfilePopup from "@/components/ui/ProfilePopup";
+import InboxPopup from "@/components/ui/InboxPopup";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -265,7 +266,8 @@ export default function JudgeLayout({
                         )}
                     </div>
 
-                    <div className="shrink-0 flex items-center">
+                    <div className="shrink-0 flex items-center gap-4">
+                        <InboxPopup role="judge" />
                         <ProfilePopup
                             username={userData.username}
                             email={userData.email}

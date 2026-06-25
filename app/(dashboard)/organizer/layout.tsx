@@ -1,6 +1,7 @@
 "use client";
 
 import ProfilePopup from "@/components/ui/ProfilePopup";
+import InboxPopup from "@/components/ui/InboxPopup";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -94,6 +95,23 @@ export default function OrganizerLayout({
 
                         if (data && !error) {
                             updates[eventId] = data.event_name;
+                            hasNewId = true;
+                        }
+                    }
+                }
+
+                // Jalur detail competition
+                if (segment === "competition" && currentSegments[i + 1]) {
+                    const competitionId = currentSegments[i + 1];
+                    if (!isNaN(Number(competitionId)) && !breadcrumbNames[competitionId]) {
+                        const { data, error } = await supabase
+                            .from("competitions")
+                            .select("competition_name")
+                            .eq("competition_id", competitionId)
+                            .single();
+
+                        if (data && !error) {
+                            updates[competitionId] = data.competition_name;
                             hasNewId = true;
                         }
                     }
@@ -212,7 +230,8 @@ export default function OrganizerLayout({
                         )}
                     </div>
 
-                    <div className="shrink-0 flex items-center">
+                    <div className="shrink-0 flex items-center gap-4">
+                        <InboxPopup role="organizer" />
                         <ProfilePopup
                             username={userData.username}
                             email={userData.email}

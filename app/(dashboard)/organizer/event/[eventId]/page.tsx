@@ -458,11 +458,10 @@ export default function OrganizerEventDetailPage() {
                                             setIsPublishConfirmModalOpen(true);
                                         }
                                     }}
-                                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors text-white ${
-                                        hasDrafts
+                                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors text-white ${hasDrafts
                                             ? "bg-gray-400 hover:bg-gray-500"
                                             : "bg-primary hover:bg-blue-700"
-                                    }`}
+                                        }`}
                                 >
                                     <Globe size={16} />
                                     Publikasi Event
@@ -932,7 +931,7 @@ export default function OrganizerEventDetailPage() {
                         <p className="text-[14px] text-gray-500 mb-4 leading-relaxed">
                             Event belum bisa dipublikasikan karena masih terdapat lomba dengan status draf. Harap lengkapi lomba berikut:
                         </p>
-                        
+
                         <div className="w-full bg-gray-50 rounded-lg p-4 mb-6 max-h-[150px] overflow-y-auto text-left border border-gray-200">
                             <ul className="list-disc pl-5 space-y-1 text-sm text-gray-700 font-medium">
                                 {draftCompetitionsList.map((comp) => (
