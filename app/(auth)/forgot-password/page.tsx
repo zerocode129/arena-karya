@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
 import Image from "next/image";
 import Link from "next/link";
 import Toast from "@/components/ui/Toast";
+import Banner from "@/components/sections/Banner";
+import { resetPasswordWithBrevo } from "@/app/actions/auth";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -20,13 +21,12 @@ export default function ForgotPassword() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) {
+      const result = await resetPasswordWithBrevo(email);
+
+      if (result.error) {
         setToast({
           show: true,
-          message: error.message,
+          message: result.error,
           type: "error",
         });
       } else {
@@ -59,13 +59,16 @@ export default function ForgotPassword() {
     <div className="flex min-h-screen w-full bg-white overflow-hidden">
       {/* SISI KIRI - Gambar Full */}
       <div className="hidden lg:block lg:w-1/2 relative">
-        <Image
-          src="/images/alea_ecta_est.png"
-          alt="Background"
-          fill
-          className="object-cover"
-          priority
-        />
+        <Banner className="h-full min-h-screen">
+          <div className="text-center px-12 relative z-10 flex flex-col items-center justify-center h-full">
+            <h2 className="font-serif text-4xl xl:text-5xl font-bold text-white mb-6 drop-shadow-md">
+              Arena Karya
+            </h2>
+            <p className="text-blue-100 text-lg xl:text-xl max-w-md mx-auto leading-relaxed">
+              Platform digital terpadu untuk digitalisasi proses pendaftaran, pengumpulan karya, dan penjurian.
+            </p>
+          </div>
+        </Banner>
       </div>
 
       {/* KANAN: Form Lupa Password (Setengah Layar) */}

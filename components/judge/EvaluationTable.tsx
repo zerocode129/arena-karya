@@ -1,6 +1,6 @@
 "use client";
 import { Info, Link as LinkIcon, Users, FileText} from "lucide-react";
-import Tooltip from "./Tooltip";
+import Tooltip from "@/components/ui/Tooltip";
 import Link from "next/link";
 
 interface EvaluationTableProps {

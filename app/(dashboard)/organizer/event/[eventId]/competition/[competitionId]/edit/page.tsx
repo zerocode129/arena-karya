@@ -773,7 +773,7 @@ export default function OrganizerEditCompetitionPage() {
     };
 
     // --- STAGE MAX QUALIFIED ACTIONS ---
-    const updateStageMaxQualified = (stageId: any, value: number) => {
+    const updateStageMaxQualified = (stageId: any, value: number | string) => {
         setStages(prev => prev.map(s => {
             if (s.stage_id === stageId) {
                 return {

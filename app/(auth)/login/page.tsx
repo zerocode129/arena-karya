@@ -2,17 +2,47 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from 'next/navigation';
+import { resendVerificationWithBrevo } from "@/app/actions/auth";
 import { Eye, EyeOff } from "lucide-react";
 import Toast from "@/components/ui/Toast";
+import Banner from "@/components/sections/Banner";
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [needVerification, setNeedVerification] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    const savedCooldown = localStorage.getItem('resendCooldownExpiry');
+    if (savedCooldown) {
+      const remaining = Math.floor((parseInt(savedCooldown) - Date.now()) / 1000);
+      if (remaining > 0) {
+        setResendCooldown(remaining);
+      } else {
+        localStorage.removeItem('resendCooldownExpiry');
+      }
+    }
+  }, []);
+
+  // Cooldown timer effect
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (resendCooldown > 0) {
+      timer = setTimeout(() => {
+        setResendCooldown((prev) => prev - 1);
+      }, 1000);
+    } else if (resendCooldown === 0) {
+      localStorage.removeItem('resendCooldownExpiry');
+    }
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const [toast, setToast] = useState({
     show: false,
@@ -27,20 +57,32 @@ export default function LoginPage() {
     })
 
     if (error) {
-      setToast({
-        show: true,
-        message: error.message,
-        type: "error",
-      });
+      if (error.message.toLowerCase().includes("email not confirmed")) {
+        setNeedVerification(true);
+        setToast({ show: true, message: "Email Anda belum diverifikasi. Silakan klik tombol kirim ulang di bawah.", type: "error" });
+      } else {
+        setNeedVerification(false);
+        setToast({ show: true, message: error.message, type: "error" });
+      }
 
       setTimeout(() => {
         setToast((prev) => ({ ...prev, show: false }));
-      }, 3000);
+      }, 4000);
 
       return;
     }
 
     const user = data.user
+    
+    if (user.user_metadata?.role_data) {
+      const { processRegistration } = await import("@/app/actions/auth");
+      const regResult = await processRegistration();
+      if (regResult.error) {
+        setToast({ show: true, message: regResult.error, type: "error" });
+        setTimeout(() => setToast(prev => ({ ...prev, show: false })), 3000);
+        return;
+      }
+    }
 
     const { data: profile, error: errProfile } = await supabase
       .from('profiles')
@@ -100,19 +142,45 @@ export default function LoginPage() {
     }
   }
 
+  const handleResendVerification = async () => {
+    if (!email) {
+      setToast({ show: true, message: "Silakan masukkan alamat email Anda terlebih dahulu", type: "error" });
+      setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 3000);
+      return;
+    }
+
+    setIsResending(true);
+    try {
+      const result = await resendVerificationWithBrevo(email);
+      if (result.error) {
+        setToast({ show: true, message: result.error, type: "error" });
+      } else {
+        setToast({ show: true, message: "Tautan verifikasi baru telah dikirim ke email Anda!", type: "success" });
+        setResendCooldown(60); 
+        localStorage.setItem('resendCooldownExpiry', (Date.now() + 60000).toString());
+      }
+    } catch (err: any) {
+      setToast({ show: true, message: err.message || "Terjadi kesalahan", type: "error" });
+    } finally {
+      setIsResending(false);
+      setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 4000);
+    }
+  };
 
   return (
     <div className="flex min-h-screen w-full bg-white overflow-hidden">
       {/* SISI KIRI - Gambar Full */}
       <div className="hidden lg:block lg:w-1/2 relative">
-        <Image
-          src="/images/alea_ecta_est.png"
-          alt="Background"
-          fill
-          sizes="50vw"
-          className="object-cover"
-          priority
-        />
+        <Banner className="h-full min-h-screen">
+          <div className="text-center px-12 relative z-10 flex flex-col items-center justify-center h-full">
+            <h2 className="font-serif text-4xl xl:text-5xl font-bold text-white mb-6 drop-shadow-md">
+              Arena Karya
+            </h2>
+            <p className="text-blue-100 text-lg xl:text-xl max-w-md mx-auto leading-relaxed">
+              Platform digital terpadu untuk digitalisasi proses pendaftaran, pengumpulan karya, dan penjurian.
+            </p>
+          </div>
+        </Banner>
       </div>
 
       {/* SISI KANAN - Form Content */}
@@ -175,6 +243,26 @@ export default function LoginPage() {
             <p className="text-center text-[14px] text-gray-500">
               Belum punya akun? <Link href="/register" className="text-[#1A73E8] font-semibold hover:underline">Daftar</Link>
             </p>
+            {needVerification && (
+              <div className="text-center mt-4 p-4 bg-orange-50 border border-orange-200 rounded-lg">
+                <p className="text-xs text-orange-800 mb-2 font-medium">Email Anda belum diverifikasi.</p>
+                <button 
+                  onClick={handleResendVerification} 
+                  disabled={isResending || resendCooldown > 0}
+                  className={`text-[13px] font-bold px-4 py-2 rounded-md transition-all shadow-sm ${
+                    isResending || resendCooldown > 0 
+                      ? "bg-gray-200 text-gray-500 cursor-not-allowed" 
+                      : "bg-orange-500 text-white hover:bg-orange-600 shadow-orange-200"
+                  }`}
+                >
+                  {isResending 
+                    ? "Mengirim ulang..." 
+                    : resendCooldown > 0 
+                      ? `Tunggu ${resendCooldown} detik` 
+                      : "Kirim Ulang Tautan Verifikasi"}
+                </button>
+              </div>
+            )}
           </div>
 
         </div>

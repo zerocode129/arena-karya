@@ -9,20 +9,7 @@ import { fetchJudgeData } from '@/services/judge/judgeAssignments';
 import { History, CalendarDays, Filter, Loader2 } from 'lucide-react';
 import TaskCard, { TaskType } from '@/components/judge/JudgeTaskCard';
 
-// --- TYPES ---
-interface TaskCardProps {
-  id: number;
-  eventId: number;
-  competitionId: number;
-  eventName: string;
-  competitionName: string;
-  stageName: string;
-  startDate: Date;
-  endDate: Date;
-  type: 'Tim' | 'Individu' | string;
-  location: string;
-  statusAssignment?: string;
-}
+
 
 export default function JudgeHistoryPage() {
   // --- TOAST STATE ---
@@ -50,7 +37,7 @@ export default function JudgeHistoryPage() {
   const [itemsPerPage, setItemsPerPage] = useState(6);
 
   // --- DATA STATES ---
-  const [historyTasks, setHistoryTasks] = useState<TaskCardProps[]>([]);
+  const [historyTasks, setHistoryTasks] = useState<TaskType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // --- FILTER OPTIONS ---

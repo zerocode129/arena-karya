@@ -7,7 +7,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
-import EvaluationTable from "@/components/ui/EvaluationTable";
+import EvaluationTable from "@/components/judge/EvaluationTable";
 
 export default function JudgingPage() {
   const params = useParams();
@@ -85,8 +85,11 @@ export default function JudgingPage() {
         return;
       }
 
+      // Fix TS errors by casting to any since Supabase types might infer 1-to-1 as array
+      const stages: any = assignmentData.stages;
+
       // Cek Tanggal Penjurian
-      const judgingTimeline = assignmentData.stages.stage_timelines?.find(
+      const judgingTimeline = stages?.stage_timelines?.find(
         (t: any) => t.timeline_type === 'judging'
       );
 
@@ -112,10 +115,10 @@ export default function JudgingPage() {
       const stgId = assignmentData.stage_id;
       setJudgeId(assignmentData.judge_id);
       setHeaderInfo({
-        eventName: assignmentData.stages.competitions.events.event_name,
-        compName: assignmentData.stages.competitions.competition_name,
-        stageName: assignmentData.stages.stage_name,
-        compType: assignmentData.stages.competitions.type,
+        eventName: stages?.competitions?.events?.event_name,
+        compName: stages?.competitions?.competition_name,
+        stageName: stages?.stage_name,
+        compType: stages?.competitions?.type,
       });
 
       // 2. Ambil Kriteria

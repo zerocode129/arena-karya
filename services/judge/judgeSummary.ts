@@ -24,11 +24,12 @@ export async function getAssignmentSummary(assignmentId: string | number) {
   const stageId = assignmentData.stage_id;
   const judgeId = assignmentData.judge_id;
   
+  const stages: any = assignmentData.stages;
   const headerInfo = {
-    eventName: assignmentData.stages.competitions.events.event_name,
-    compName: assignmentData.stages.competitions.competition_name,
-    stageName: assignmentData.stages.stage_name,
-    compType: assignmentData.stages.competitions.type,
+    eventName: stages?.competitions?.events?.event_name,
+    compName: stages?.competitions?.competition_name,
+    stageName: stages?.stage_name,
+    compType: stages?.competitions?.type,
   };
 
   // Ambil Kriteria

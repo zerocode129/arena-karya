@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { User, Users, GraduationCap, Eye, EyeOff, ChevronDown, Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
+import Banner from "@/components/sections/Banner";
+import { registerWithBrevo } from "@/app/actions/auth";
 
 const KEMENDIKBUD_PROVINCES: Record<string, string> = {
   "D.K.I. JAKARTA": "010000",
@@ -119,6 +121,7 @@ export default function RegisterPage() {
   const [apiSchools, setApiSchools] = useState<any[]>([]);
   const [districtSchools, setDistrictSchools] = useState<any[]>([]);
   const [isLoadingSchools, setIsLoadingSchools] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [toast, setToast] = useState({
     show: false,
@@ -618,81 +621,54 @@ export default function RegisterPage() {
 
     /* PROSES PEMBUATAN AKUN */
     try {
+      setLoading(true);
 
-      // Buat User di Auth Supabase
-      const { data, error: authError } = await supabase.auth.signUp({
+      const formData = {
         email,
         password,
-        options: {
-          data: {
-            role: role,
-            username: username.trim(),
-            phone: phone,
-          }
-        }
-      });
+        role,
+        username,
+        phone,
+        orgName,
+        orgDesc,
+        picName,
+        picPhone,
+        orgAddress,
+        website,
+        bio,
+        speciality,
+        institution,
+        lastEducation,
+        prefix,
+        suffix,
+        address,
+        birthDate,
+        country,
+        educationLevel,
+        schoolName,
+        province,
+        regency,
+        district,
+        schoolAddress
+      };
 
-      if (authError) throw authError;
-      if (!data.user) throw new Error("User gagal dibuat");
+      const result = await registerWithBrevo(formData);
 
-      // Auto Login
-      const { error: loginError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (loginError) throw loginError;
-
-      // Ambil user dari session
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("User session tidak ditemukan");
-
-      /* INSERT DATA KE TABEL SESUAI ROLE VIA RPC */
-      if (role === "organizer") {
-        const { error: rpcError } = await supabase.rpc('register_organizer', {
-          o_org_name: orgName,
-          o_org_desc: orgDesc,
-          o_pic_name: picName,
-          o_pic_phone: picPhone,
-          o_addr: orgAddress,
-          o_web: website
-        });
-        if (rpcError) throw new Error(`Gagal menyimpan data penyelenggara: ${rpcError.message}`);
+      if (result.error) {
+        throw new Error(result.error);
       }
 
-      else if (role === "judge") {
-        const { error: rpcError } = await supabase.rpc('register_judge', {
-          j_bio: bio,
-          j_speciality: speciality,
-          j_institution: institution,
-          j_last_education: lastEducation || null,
-          j_prefix: prefix,
-          j_suffix: suffix
-        });
-        if (rpcError) throw new Error(`Gagal menyimpan data juri: ${rpcError.message}`);
-      }
-
-      else if (role === "participant") {
-        const { error: rpcError } = await supabase.rpc('register_participant', {
-          p_per_addr: address,
-          p_birth_date: birthDate || null,
-          p_country: country || null,
-          p_edu_level: educationLevel || null,
-          p_school: schoolName,
-          p_prov: province,
-          p_reg: regency,
-          p_dist: district || "Tidak Diisi",
-          p_addr: schoolAddress
-        });
-        if (rpcError) throw new Error(`Gagal menyimpan data peserta: ${rpcError.message}`);
-      }
-
-      showToast("Register berhasil!", "success");
-      router.push('/' + role + '/home');
+      showToast("Registrasi berhasil! Silakan cek email Anda untuk memverifikasi akun.", "success");
+      // Optionally redirect or let them wait
+      setTimeout(() => {
+        router.push('/login');
+      }, 3000);
 
     } catch (error: any) {
       console.error("Error Registrasi:", error);
       showError(error.message || "Terjadi kesalahan sistem");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -715,12 +691,16 @@ export default function RegisterPage() {
     <div className="flex min-h-screen items-stretch w-full bg-white">
       {/* SISI KIRI - Gambar Full */}
       <div className="hidden lg:block lg:w-1/2 relative">
-        <Image
-          src="/images/alea_ecta_est.png"
-          alt="Background"
-          fill
-          className="object-cover"
-        />
+        <Banner className="h-full min-h-screen">
+          <div className="text-center px-12 relative z-10 flex flex-col items-center justify-center h-full">
+            <h2 className="font-serif text-4xl xl:text-5xl font-bold text-white mb-6 drop-shadow-md">
+              Arena Karya
+            </h2>
+            <p className="text-blue-100 text-lg xl:text-xl max-w-md mx-auto leading-relaxed">
+              Platform digital terpadu untuk digitalisasi proses pendaftaran, pengumpulan karya, dan penjurian.
+            </p>
+          </div>
+        </Banner>
       </div>
 
       {/* SISI KANAN - Form Scrollable */}

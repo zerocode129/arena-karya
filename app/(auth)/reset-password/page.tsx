@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import Toast from "@/components/ui/Toast";
+import Banner from "@/components/sections/Banner";
 
 export default function ResetPassword() {
   const [password, setPassword] = useState("");
@@ -60,13 +61,16 @@ export default function ResetPassword() {
     <div className="flex h-screen overflow-hidden bg-white">
       {/* KIRI: Background Image (Setengah Layar) */}
       <div className="hidden lg:block lg:w-1/2 relative">
-        <Image
-          src="/images/alea_ecta_est.png"
-          alt="Background"
-          fill
-          className="object-cover"
-          priority
-        />
+        <Banner className="h-full min-h-screen">
+          <div className="text-center px-12 relative z-10 flex flex-col items-center justify-center h-full">
+            <h2 className="font-serif text-4xl xl:text-5xl font-bold text-white mb-6 drop-shadow-md">
+              Arena Karya
+            </h2>
+            <p className="text-blue-100 text-lg xl:text-xl max-w-md mx-auto leading-relaxed">
+              Platform digital terpadu untuk digitalisasi proses pendaftaran, pengumpulan karya, dan penjurian.
+            </p>
+          </div>
+        </Banner>
       </div>
 
       {/* KANAN: Form Reset (Setengah Layar) */}

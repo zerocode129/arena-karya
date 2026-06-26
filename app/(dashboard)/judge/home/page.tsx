@@ -18,20 +18,7 @@ import {
 import TaskCard, { TaskType } from '@/components/judge/JudgeTaskCard';
 import { fetchJudgeData } from '@/services/judge/judgeAssignments';
 
-// --- TYPES ---
-interface TaskCardProps {
-  id: number;
-  eventId: number;
-  competitionId: number;
-  eventName: string;
-  competitionName: string;
-  stageName: string;
-  startDate: Date;
-  endDate: Date;
-  type: 'Tim' | 'Individu' | string;
-  location: string;
-  statusAssignment?: string;
-}
+
 
 export default function JudgeHomePage() {
   // --- TOAST STATE ---
@@ -59,7 +46,7 @@ export default function JudgeHomePage() {
   const [itemsPerPage, setItemsPerPage] = useState(6); // Default menampilkan 6 card
 
   // --- DATA STATES ---
-  const [tasks, setTasks] = useState<TaskCardProps[]>([]);
+  const [tasks, setTasks] = useState<TaskType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({
     totalEvent: 0,
