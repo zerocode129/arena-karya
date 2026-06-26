@@ -33,6 +33,7 @@ export default function ParticipantCompetitionDetailPage() {
   const [proofImageUrl, setProofImageUrl] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [searchUsername, setSearchUsername] = useState("");
+  const [invitations, setInvitations] = useState<any[]>([]);
 
   // States UI Interaktif
   const [uploadPreview, setUploadPreview] = useState<string | null>(null);
@@ -63,7 +64,51 @@ export default function ParticipantCompetitionDetailPage() {
   useEffect(() => {
     if (lombaId) {
       fetchDetailLomba();
+
+      const channel = supabase
+        .channel(`competition-detail-${lombaId}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "entries", filter: `entry_id=eq.${lombaId}` },
+          () => {
+            fetchDetailLomba();
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "entry_members", filter: `entry_id=eq.${lombaId}` },
+          () => {
+            fetchDetailLomba();
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "entry_payments", filter: `entry_id=eq.${lombaId}` },
+          () => {
+            fetchDetailLomba();
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "stage_participants", filter: `entry_id=eq.${lombaId}` },
+          () => {
+            fetchDetailLomba();
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "member_invitations", filter: `entry_id=eq.${lombaId}` },
+          () => {
+            fetchDetailLomba();
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lombaId]);
 
   const fetchDetailLomba = async () => {
@@ -80,7 +125,8 @@ export default function ParticipantCompetitionDetailPage() {
           competitions ( *, events (*), entries (count), stages (*) ),
           entry_members ( *, participants (*) ),
           entry_payments (payment_id, order_id, status, proof_image, amount),
-          stage_participants ( qualification_status, stages ( stage_name, stage_order ) )
+          stage_participants ( qualification_status, stages ( stage_name, stage_order ) ),
+          member_invitations ( *, participants ( profile_id ) )
         `)
         .eq("entry_id", lombaId)
         .single();
@@ -135,12 +181,14 @@ export default function ParticipantCompetitionDetailPage() {
         return;
       }
 
-      const profileIds = entry.entry_members.map((m: any) => m.participants?.profile_id).filter(Boolean);
+      const memberProfileIds = entry.entry_members.map((m: any) => m.participants?.profile_id).filter(Boolean);
+      const invProfileIds = (entry.member_invitations || []).map((i: any) => i.participants?.profile_id).filter(Boolean);
+      const allProfileIds = Array.from(new Set([...memberProfileIds, ...invProfileIds]));
 
       const { data: publicProfiles } = await supabase
         .from('public_profiles')
         .select('id, username, profile_image')
-        .in('id', profileIds);
+        .in('id', allProfileIds);
 
       const membersWithProfiles = entry.entry_members.map((m: any) => {
         const profileData = publicProfiles?.find((p: any) => p.id === m.participants?.profile_id);
@@ -150,10 +198,19 @@ export default function ParticipantCompetitionDetailPage() {
         };
       });
 
+      const invitationsWithProfiles = (entry.member_invitations || []).map((inv: any) => {
+        const profileData = publicProfiles?.find((p: any) => p.id === inv.participants?.profile_id);
+        return {
+          ...inv,
+          participants: { ...inv.participants, profiles: profileData || null }
+        };
+      });
+
       setEntryData(entry);
       setCompetition(entry.competitions);
       setEventData(entry.competitions.events);
       setMembers(membersWithProfiles);
+      setInvitations(invitationsWithProfiles);
 
       const payment = entry.entry_payments?.[0] || null;
       setPaymentData(payment);
@@ -386,9 +443,9 @@ export default function ParticipantCompetitionDetailPage() {
     if (!searchUsername) return;
     const { data: profiles, error: profileError } = await supabase
       .from('public_profiles')
-      .select(`id, username, profile_image`)
+      .select(`id, username, profile_image, email`)
       .eq('role_id', 4)
-      .ilike('username', `%${searchUsername}%`)
+      .or(`username.ilike.%${searchUsername}%,email.ilike.%${searchUsername}%`)
       .limit(5);
 
     if (profileError || !profiles || profiles.length === 0) {
@@ -399,7 +456,7 @@ export default function ParticipantCompetitionDetailPage() {
     const profileIds = profiles.map((p: any) => p.id);
     const { data: participants, error: partError } = await supabase
       .from('participants')
-      .select('participant_id, profile_id')
+      .select('participant_id, profile_id, country')
       .in('profile_id', profileIds);
 
     if (partError) return;
@@ -410,6 +467,8 @@ export default function ParticipantCompetitionDetailPage() {
         profile_id: user.id,
         username: user.username,
         profile_image: user.profile_image,
+        email: user.email,
+        country: partData?.country,
         participant_id: partData?.participant_id
       };
     }).filter((u: any) => u.participant_id);
@@ -419,17 +478,48 @@ export default function ParticipantCompetitionDetailPage() {
 
   const handleInviteMember = async (participantId: number) => {
     if (members.length >= competition.team_size_max) return alert("Tim sudah mencapai batas maksimal!");
+
+    // Check if there is already a pending invitation for this participant in this entry
+    const hasPending = invitations.some((inv: any) => inv.participant_id === participantId && inv.status === 'pending');
+    if (hasPending) {
+      showToast("Undangan untuk peserta ini sudah dikirim.", "warning");
+      return;
+    }
+
     const { error } = await supabase
-      .from('entry_members')
-      .insert({ entry_id: parseInt(lombaId), participant_id: participantId, role: 'member' });
+      .from('member_invitations')
+      .insert({
+        entry_id: parseInt(lombaId),
+        participant_id: participantId,
+        status: 'pending'
+      });
 
     if (error) {
-      showToast("Gagal menambahkan peserta.", "error");
+      showToast("Gagal mengirim undangan.", "error");
     } else {
-      showToast("Peserta berhasil ditambahkan!", "success");
+      showToast("Undangan berhasil dikirim!", "success");
       setIsInviteModalOpen(false);
       fetchDetailLomba();
     }
+  };
+
+  const handleCancelInvitation = async (invitationId: number) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "Batalkan Undangan?",
+      message: "Apakah Anda yakin ingin membatalkan undangan untuk peserta ini?",
+      onConfirm: async () => {
+        setConfirmDialog({ ...confirmDialog, isOpen: false });
+
+        const { error } = await supabase.from('member_invitations').delete().eq('invitation_id', invitationId);
+        if (error) {
+          showToast("Gagal membatalkan undangan.", "error");
+        } else {
+          showToast("Undangan berhasil dibatalkan.", "success");
+          fetchDetailLomba();
+        }
+      }
+    });
   };
 
   const handleKickMember = async (memberId: number) => {
@@ -534,11 +624,13 @@ export default function ParticipantCompetitionDetailPage() {
                       uploadPreview={uploadPreview}
                       proofImageUrl={proofImageUrl}
                       members={members}
+                      invitations={invitations}
                       currentUserRole={currentUserRole}
                       currentUserId={currentUserId}
                       fileInputRef={fileInputRef}
                       handleUploadBukti={handleUploadBukti}
                       handleKickMember={handleKickMember}
+                      handleCancelInvitation={handleCancelInvitation}
                       setIsInviteModalOpen={setIsInviteModalOpen}
                       setIsPaymentModalOpen={setIsPaymentModalOpen}
                       handleBatalLomba={handleBatalLomba}
@@ -586,24 +678,31 @@ export default function ParticipantCompetitionDetailPage() {
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {searchResults.map(user => {
                 const isAlreadyInTeam = members.some((m: any) => m.participants?.profile_id === user.profile_id);
+                const hasPendingInvite = invitations.some((inv: any) => inv.participant_id === user.participant_id && inv.status === 'pending');
 
                 return (
                   <div key={user.profile_id} className="flex justify-between items-center border border-gray-100 p-4 rounded-xl">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 shrink-0">
                         {user.profile_image ? (
                           <img src={supabase.storage.from('profiles').getPublicUrl(`participants/${user.profile_image}`).data.publicUrl} alt="Profil" className="w-full h-full object-cover" />
                         ) : (
                           <User size={20} className="m-auto mt-2 text-gray-400" />
                         )}
                       </div>
-                      <p className="text-sm font-bold text-gray-800">{user.username}</p>
+                      <div className="flex flex-col">
+                        <p className="text-sm font-bold text-gray-800">{user.username}</p>
+                        {user.email && <p className="text-xs text-gray-500">{user.email}</p>}
+                        {user.country && <p className="text-xs text-gray-400">{user.country}</p>}
+                      </div>
                     </div>
 
                     {isAlreadyInTeam ? (
-                      <span className="text-sm font-semibold text-gray-400 bg-gray-100 px-2 py-1 rounded">Sudah di Tim</span>
+                      <span className="text-sm font-semibold text-gray-400 bg-gray-100 px-2 py-1 rounded shrink-0">Sudah di Tim</span>
+                    ) : hasPendingInvite ? (
+                      <span className="text-sm font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-200 shrink-0">Undangan Dikirim</span>
                     ) : (
-                      <button onClick={() => handleInviteMember(user.participant_id)} className="text-sm bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-md font-semibold text-blue-600 transition-colors">
+                      <button onClick={() => handleInviteMember(user.participant_id)} className="text-sm bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-md font-semibold text-blue-600 transition-colors shrink-0">
                         Tambah
                       </button>
                     )}
