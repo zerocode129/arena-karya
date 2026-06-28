@@ -144,8 +144,8 @@ const HoldButton = ({ onAction, children, className, ...props }: HoldButtonProps
 export default function OrganizerEditCompetitionPage() {
     const params = useParams();
     const router = useRouter();
-    const eventId = params.eventId;
-    const competitionId = params.competitionId;
+    const eventId = (params?.eventId || "") as string;
+    const competitionId = (params?.competitionId || "") as string;
 
     // --- STATE SUPABASE DATA ---
     const [loading, setLoading] = useState(true);

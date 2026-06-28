@@ -37,8 +37,8 @@ export default function CompetitionRegistrationPage() {
   const params = useParams();
   const router = useRouter();
   
-  const eventId = params.eventId as string;
-  const competitionId = params.competitionId as string;
+  const eventId = (params?.eventId || "") as string;
+  const competitionId = (params?.competitionId || "") as string;
 
   const [event, setEvent] = useState<any>(null);
   const [competition, setCompetition] = useState<any>(null);

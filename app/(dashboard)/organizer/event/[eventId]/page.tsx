@@ -17,7 +17,7 @@ import { getDocumentUrl } from "@/services/url/getDocumentUrl";
 export default function OrganizerEventDetailPage() {
     const params = useParams();
     const router = useRouter();
-    const eventId = params.eventId;
+    const eventId = (params?.eventId || "") as string;
 
     // --- STATE SUPABASE DATA ---
     const [event, setEvent] = useState<any>(null);

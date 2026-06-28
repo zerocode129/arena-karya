@@ -36,7 +36,7 @@ const formatTanggal = (dateString: string) => {
 export default function EventDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const eventId = params.eventId as string;
+  const eventId = (params?.eventId || "") as string;
 
   const [event, setEvent] = useState<any>(null);
   const [organizer, setOrganizer] = useState<any>(null);

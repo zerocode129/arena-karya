@@ -30,6 +30,7 @@ const formatDate = (dateString?: string | null) => {
 export default function OrganizerCompetitionDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const competitionId = (params?.competitionId || "") as string;
 
   // States
   const [activeTab, setActiveTab] = useState("informasi");
@@ -50,9 +51,9 @@ export default function OrganizerCompetitionDetailPage() {
     const fetchData = async () => {
       setLoading(true);
       try {
-        if (!params.competitionId) return;
+        if (!competitionId) return;
         // Panggil service yang telah dipisah
-        const result = await getCompetitionDetailData(params.competitionId as string);
+        const result = await getCompetitionDetailData(competitionId);
         setData(result);
       } catch (error: any) {
         showToast(error.message || "Gagal memuat data", "error");
@@ -62,7 +63,7 @@ export default function OrganizerCompetitionDetailPage() {
     };
 
     fetchData();
-  }, [params.competitionId]);
+  }, [competitionId]);
 
   if (loading) {
     return (
@@ -90,7 +91,7 @@ export default function OrganizerCompetitionDetailPage() {
 
       {/* Competition Header Card */}
       <CompetitionHeaderCard
-        competitionId={params.competitionId as string}
+        competitionId={competitionId}
       />
 
       {/* Tabs Layout */}

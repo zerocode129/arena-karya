@@ -21,7 +21,7 @@ export default function ParticipantLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "";
 
   // State untuk menyimpan data yang di-fetch dari Supabase
   const [userData, setUserData] = useState({
@@ -200,7 +200,7 @@ export default function ParticipantLayout({
       };
 
       // Cek apakah segment ada di customMappings, jika tidak format kapitalisasi default
-      const formattedName = customMappings[path.toLowerCase()] 
+      const formattedName = customMappings[path.toLowerCase()]
         || path.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
       // Jika segmen berupa teks rute biasa
@@ -241,8 +241,8 @@ export default function ParticipantLayout({
                 key={item.name}
                 href={item.path}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${isActive
-                    ? "text-primary bg-white border border-padded-white"
-                    : "text-default-gray hover:bg-default-white"
+                  ? "text-primary bg-white border border-padded-white"
+                  : "text-default-gray hover:bg-default-white"
                   }`}
               >
                 <Icon size={20} className={isActive ? "text-primary" : "text-default-gray"} />

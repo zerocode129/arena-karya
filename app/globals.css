@@ -43,3 +43,15 @@ h1, h2, h3 {
 p {
   font-family: var(--font-plex);
 }
+
+/* Mengatasi background kotak/persegi saat autofill di footer */
+.footer-autofill:-webkit-autofill,
+.footer-autofill:-webkit-autofill:hover, 
+.footer-autofill:-webkit-autofill:focus,
+.footer-autofill:-webkit-autofill:active {
+  transition: background-color 600000s ease-in-out 0s !important;
+  -webkit-text-fill-color: white !important;
+  caret-color: white;
+  border: none !important;
+  outline: none !important;
+}

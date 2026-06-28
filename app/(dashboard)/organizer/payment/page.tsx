@@ -60,9 +60,9 @@ function PaymentContent() {
 
   const [search, setSearch] = useState("");
 
-  const [eventFilter, setEventFilter] = useState(searchParams.get("event") || "");
-  const [competitionFilter, setCompetitionFilter] = useState(searchParams.get("competition") || "");
-  const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "success"); 
+  const [eventFilter, setEventFilter] = useState(searchParams?.get("event") || "");
+  const [competitionFilter, setCompetitionFilter] = useState(searchParams?.get("competition") || "");
+  const [statusFilter, setStatusFilter] = useState(searchParams?.get("status") || "success"); 
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   
   const [reason, setReason] = useState("");
