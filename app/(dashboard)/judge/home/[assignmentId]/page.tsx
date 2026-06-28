@@ -2,12 +2,13 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Search, Save, ArrowRight } from "lucide-react";
+import { Search, Save, ArrowRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
 import EvaluationTable from "@/components/judge/EvaluationTable";
+import LocationButton from "@/components/ui/LocationButton";
 
 export default function JudgingPage() {
   const params = useParams();
@@ -58,14 +59,18 @@ export default function JudgingPage() {
           status,
           stages (
             stage_name,
+            competition_id,
+            stage_order,
             competitions (
-              competition_name, type,
-              events (event_name)
+              competition_name, type, status,
+              events (event_name, location, status)
             ),
             stage_timelines (
               timeline_type,
               start_date,
-              end_date
+              end_date,
+              meeting_link,
+              location
             )
           )
         `)
@@ -74,7 +79,33 @@ export default function JudgingPage() {
 
       if (assignError || !assignmentData) throw assignError;
 
-      // Validasi
+      // Fix TS errors by casting to any since Supabase types might infer 1-to-1 as array
+      const stages: any = assignmentData.stages;
+
+      // Verifikasi undangan sudah diterima
+      if (stages?.competition_id) {
+        const { data: invData } = await supabase
+          .from('judge_invitations')
+          .select('status')
+          .eq('judge_id', assignmentData.judge_id)
+          .eq('competition_id', stages.competition_id)
+          .single();
+
+        if (!invData || invData.status !== 'accepted') {
+          throw new Error("Anda belum menerima undangan untuk tugas ini.");
+        }
+      }
+
+      // Validasi Draft
+      {
+        const comp = stages?.competitions;
+        const event = comp?.events;
+        if (comp?.status === 'draft' || event?.status === 'draft') {
+          throw new Error("Lomba ini belum diterbitkan (draft).");
+        }
+      }
+
+      // Validasi Status Penugasan
       const currentStatus = assignmentData.status;
 
       if (currentStatus === 'completed' || currentStatus === 'cancelled') {
@@ -84,9 +115,6 @@ export default function JudgingPage() {
         }, 2000);
         return;
       }
-
-      // Fix TS errors by casting to any since Supabase types might infer 1-to-1 as array
-      const stages: any = assignmentData.stages;
 
       // Cek Tanggal Penjurian
       const judgingTimeline = stages?.stage_timelines?.find(
@@ -114,11 +142,43 @@ export default function JudgingPage() {
 
       const stgId = assignmentData.stage_id;
       setJudgeId(assignmentData.judge_id);
+
+      const comp = stages?.competitions;
+      const ev = comp?.events;
+      const typeTimeline = stages?.stage_timelines?.find(
+        (t: any) => t.timeline_type === 'submission' || t.timeline_type === 'presentation'
+      );
+
+      let evaluationType = 'Belum Ditentukan';
+      let taskLocation = ev?.location || 'Online';
+      let meetingLink = null;
+      let physicalLocation = null;
+
+      if (typeTimeline?.timeline_type === 'submission') {
+        evaluationType = 'Karya';
+        taskLocation = 'Online';
+      } else if (typeTimeline?.timeline_type === 'presentation') {
+        evaluationType = 'Presentasi';
+        if (typeTimeline.meeting_link) {
+          taskLocation = 'Online';
+          meetingLink = typeTimeline.meeting_link;
+        } else if (typeTimeline.location) {
+          taskLocation = typeTimeline.location;
+          physicalLocation = typeTimeline.location;
+        } else {
+          taskLocation = 'Online';
+        }
+      }
+
       setHeaderInfo({
-        eventName: stages?.competitions?.events?.event_name,
-        compName: stages?.competitions?.competition_name,
+        eventName: ev?.event_name,
+        compName: comp?.competition_name,
         stageName: stages?.stage_name,
-        compType: stages?.competitions?.type,
+        compType: comp?.type,
+        evaluationType,
+        location: taskLocation,
+        meetingLink,
+        physicalLocation,
       });
 
       // 2. Ambil Kriteria
@@ -130,6 +190,7 @@ export default function JudgingPage() {
       setCriteria(critData || []);
 
       // 3. Ambil Submissions + Entry Members + Existing Evaluations
+      let rawSubmissions: any[] = [];
       const { data: subData } = await supabase
         .from("submissions")
         .select(`
@@ -145,7 +206,48 @@ export default function JudgingPage() {
         `)
         .eq("stage_id", stgId);
 
-      const formattedSubmissions = subData || [];
+      rawSubmissions = subData || [];
+
+      // Fallback if presentation and no submissions
+      if (rawSubmissions.length === 0) {
+        const compId = stages?.competition_id;
+        let order = stages?.stage_order - 1;
+        let foundSubmissions = false;
+
+        while (order > 0 && !foundSubmissions) {
+          const { data: prevStage } = await supabase
+            .from('stages')
+            .select('stage_id')
+            .eq('competition_id', compId)
+            .eq('stage_order', order)
+            .single();
+          
+          if (prevStage) {
+            const { data: prevSubData } = await supabase
+              .from("submissions")
+              .select(`
+                submission_id, file_url, link_url,
+                entries (
+                  entry_name,
+                  entry_members (
+                    member_id,
+                    participants ( profiles ( username ) )
+                  )
+                ),
+                evaluations ( criteria_id, score, notes )
+              `)
+              .eq("stage_id", prevStage.stage_id);
+              
+            if (prevSubData && prevSubData.length > 0) {
+              rawSubmissions = prevSubData;
+              foundSubmissions = true;
+            }
+          }
+          order--;
+        }
+      }
+
+      const formattedSubmissions = rawSubmissions;
       setSubmissions(formattedSubmissions);
 
       // 4. Map Evaluasi sebelumnya ke state
@@ -170,7 +272,8 @@ export default function JudgingPage() {
 
     } catch (err) {
       console.error(err);
-      showToast("Gagal memuat data", "error");
+      showToast("Gagal memuat data atau penugasan tidak ditemukan. Mengalihkan...", "error");
+      setTimeout(() => router.push('/judge/home'), 2000);
     } finally {
       setLoading(false);
     }
@@ -312,7 +415,23 @@ export default function JudgingPage() {
           <div>
             <p className="text-xl font-bold text-primary">{headerInfo.eventName}</p>
             <h1 className="text-lg font-semibold text-gray-900">{headerInfo.compName}</h1>
-            <p className="text-s text-gray-500 font-medium">Tahap: {headerInfo.stageName}</p>
+            <div className="flex items-center gap-2 mt-1">
+              <p className="text-sm text-gray-500 font-medium">Tahap: {headerInfo.stageName}</p>
+              <span className="text-gray-300">•</span>
+              <div className="flex items-center gap-1 text-sm text-gray-500">
+                <MapPin size={14} />
+                <span>{headerInfo.location}</span>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap gap-2 mt-3">
+              {headerInfo.meetingLink && (
+                <LocationButton type="meeting" urlOrLocation={headerInfo.meetingLink} />
+              )}
+              {headerInfo.physicalLocation && (
+                <LocationButton type="physical" urlOrLocation={headerInfo.physicalLocation} />
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-3 w-full lg:w-auto">
@@ -345,6 +464,11 @@ export default function JudgingPage() {
           <span className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full uppercase tracking-wide">
             {headerInfo.compType === 'team' ? 'Tim' : 'Individu'}
           </span>
+          {headerInfo.evaluationType && (
+            <span className="px-3 py-1 bg-purple-100 text-purple-800 text-xs font-bold rounded-full uppercase tracking-wide">
+              {headerInfo.evaluationType}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg text-green-700 bg-green-50 border border-green-200 transition-all">

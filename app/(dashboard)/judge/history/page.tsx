@@ -32,7 +32,7 @@ export default function JudgeHistoryPage() {
 
   // --- PAGINATION STATES ---
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(6);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // --- DATA STATES ---
   const [historyTasks, setHistoryTasks] = useState<TaskType[]>([]);

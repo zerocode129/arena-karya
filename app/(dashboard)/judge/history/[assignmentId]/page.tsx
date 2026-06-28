@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, MapPin } from "lucide-react";
 import Link from "next/link";
 import { getAssignmentSummary } from "@/services/judge/judgeSummary"; 
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
 import SummaryTable from "@/components/ui/SummaryTable";
+import LocationButton from "@/components/ui/LocationButton";
 
 export default function HistoryDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const assignmentId = params.assignmentId as string;
   const [judgeId, setJudgeId] = useState<number | null>(null);
 
@@ -43,10 +45,11 @@ export default function HistoryDetailPage() {
     setRanks(data.ranks);
 
     } catch (err: any) {
-    console.error(err);
-    showToast(err.message || "Gagal memuat data rekap", "error");
+      console.error(err);
+      showToast(err.message || "Gagal memuat data rekap atau penugasan tidak ditemukan. Mengalihkan...", "error");
+      setTimeout(() => router.push('/judge/history'), 2000);
     } finally {
-    setLoading(false);
+      setLoading(false);
     }
   };
 
@@ -72,8 +75,34 @@ export default function HistoryDetailPage() {
       <div className="bg-white mb-5 px-4">
         <div>
           <p className="text-xl font-bold text-primary">{headerInfo.eventName}</p>
-          <h1 className="text-lg font-semibold text-gray-900">{headerInfo.compName}</h1>
-          <p className="text-s text-gray-500 font-medium">Tahap: {headerInfo.stageName} (Riwayat Penilaian)</p>
+          <div className="flex items-center gap-2 mt-1">
+            <h1 className="text-lg font-semibold text-gray-900">{headerInfo.compName}</h1>
+            <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs font-bold rounded-full uppercase tracking-wide">
+              {headerInfo.compType === 'team' ? 'Tim' : 'Individu'}
+            </span>
+            {headerInfo.evaluationType && (
+              <span className="px-2 py-0.5 bg-purple-100 text-purple-800 text-xs font-bold rounded-full uppercase tracking-wide">
+                {headerInfo.evaluationType}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 mt-1">
+            <p className="text-sm text-gray-500 font-medium">Tahap: {headerInfo.stageName} (Riwayat Penilaian)</p>
+            <span className="text-gray-300">•</span>
+            <div className="flex items-center gap-1 text-sm text-gray-500">
+              <MapPin size={14} />
+              <span>{headerInfo.location}</span>
+            </div>
+          </div>
+          
+          <div className="flex flex-wrap gap-2 mt-3">
+            {headerInfo.meetingLink && (
+              <LocationButton type="meeting" urlOrLocation={headerInfo.meetingLink} />
+            )}
+            {headerInfo.physicalLocation && (
+              <LocationButton type="physical" urlOrLocation={headerInfo.physicalLocation} />
+            )}
+          </div>
         </div>
       </div>
 

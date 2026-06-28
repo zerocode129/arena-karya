@@ -5,6 +5,7 @@ import DashboardBannerHeader from '@/components/ui/DashboardBannerHeader';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import Toast from '@/components/ui/Toast';
 import Pagination from '@/components/ui/Pagination';
+import { supabase } from '@/lib/supabase';
 import {
   Trophy,
   Award,
@@ -68,6 +69,28 @@ export default function JudgeHomePage() {
 
   useEffect(() => {
     fetchDashboardData();
+
+    const channel = supabase
+      .channel('judge-home-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'judge_assignments' },
+        () => {
+          fetchDashboardData();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'judge_invitations' },
+        () => {
+          fetchDashboardData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   // Reset pagination ke halaman 1 setiap kali filter atau pencarian berubah
@@ -186,14 +209,14 @@ export default function JudgeHomePage() {
           bgIcon="bg-blue-100"
           title="Total Event"
           value={isLoading ? "..." : stats.totalEvent.toString()}
-          desc="Total event yang Anda ikuti"
+          desc="Event yang telah diselesaikan"
         />
         <StatCard
           icon={<Award className="text-purple-500" size={24} />}
           bgIcon="bg-purple-100"
           title="Karya Telah Dinilai"
           value={isLoading ? "..." : stats.karyaDinilai.toString()}
-          desc="Lomba dinilai"
+          desc="Babak lomba dinilai"
         />
         <StatCard
           icon={<PlayCircle className="text-green-500" size={24} />}

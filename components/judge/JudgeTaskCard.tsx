@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Calendar, Users, MapPin } from 'lucide-react';
+import { Calendar, Users, MapPin, ClipboardCheck } from 'lucide-react';
 
 export interface TaskType {
   id: number;
@@ -11,11 +11,14 @@ export interface TaskType {
   eventName: string;
   competitionName: string;
   stageName: string;
+  evaluationType: string;
   startDate: Date;
   endDate: Date;
   type: string;
   location: string;
   statusAssignment: string;
+  competitionStatus?: string;
+  eventStatus?: string;
 }
 
 interface TaskCardProps {
@@ -44,7 +47,8 @@ export default function TaskCard({ task, mode }: TaskCardProps) {
 
   // Logika Tombol
   const isJudgingTime = now >= start && now <= end;
-  const canGrade = isJudgingTime && task.statusAssignment === 'active';
+  const isDraft = task.competitionStatus === 'draft' || task.eventStatus === 'draft';
+  const canGrade = isJudgingTime && task.statusAssignment === 'active' && !isDraft;
 
   return (
     <div className="border border-gray-200 rounded-xl p-5 bg-white shadow-sm hover:shadow-md transition-shadow flex flex-col h-full">
@@ -79,6 +83,15 @@ export default function TaskCard({ task, mode }: TaskCardProps) {
                 <span>Tipe Lomba</span>
                 </div>
                 <span className="font-medium text-gray-800">{task.type}</span>
+            </div>
+
+            {/* Tipe Penilaian */}
+            <div className="flex justify-between items-center">
+                <div className="flex items-center gap-2 text-gray-500">
+                <ClipboardCheck size={16} />
+                <span>Penilaian</span>
+                </div>
+                <span className="font-medium text-gray-800">{task.evaluationType}</span>
             </div>
 
             {/* Lokasi */}
@@ -118,7 +131,7 @@ export default function TaskCard({ task, mode }: TaskCardProps) {
               disabled 
               className="w-full bg-gray-100 text-gray-400 font-medium py-2.5 rounded-lg cursor-not-allowed border border-gray-200"
             >
-              {now < start ? 'Penjurian Belum Dimulai' : 'Penjurian Selesai/Ditutup'}
+              {isDraft ? 'Belum Diterbitkan' : (now < start ? 'Penjurian Belum Dimulai' : 'Penjurian Selesai/Ditutup')}
             </button>
           )
         )}

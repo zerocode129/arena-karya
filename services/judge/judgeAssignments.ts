@@ -27,6 +27,15 @@ export async function fetchJudgeData(mode: 'active' | 'history' | 'all' = 'all')
     if (!inviteError) pendingInvitations = count || 0;
   }
 
+  // Fetch daftar competition_id yang undangannya diterima
+  const { data: acceptedInvs } = await supabase
+    .from('judge_invitations')
+    .select('competition_id')
+    .eq('judge_id', currentJudgeId)
+    .eq('status', 'accepted');
+  
+  const acceptedCompIds = new Set(acceptedInvs?.map(inv => inv.competition_id) || []);
+
   // Tarik data penugasan menggunakan judge_id
   const { data: assignments, error: assignError } = await supabase
     .from('judge_assignments')
@@ -36,22 +45,27 @@ export async function fetchJudgeData(mode: 'active' | 'history' | 'all' = 'all')
       stages!inner (
         stage_id,
         stage_name,
+        status,
         competition_id,
         competitions!inner (
           competition_id,
           competition_name,
           type,
+          status,
           event_id,
           events!inner (
             event_id,
             event_name,
-            location
+            location,
+            status
           )
         ),
         stage_timelines (
           timeline_type,
           start_date,
-          end_date
+          end_date,
+          meeting_link,
+          location
         )
       )
     `)
@@ -65,14 +79,21 @@ export async function fetchJudgeData(mode: 'active' | 'history' | 'all' = 'all')
   let eventIds = new Set<number>();
   let competitionIds = new Set<number>();
   let activeCount = 0;
+  let completedCount = 0;
   const parsedTasks: any[] = [];
 
   const expiredAssignmentIds: number[] = [];
+  const cancelledAssignmentIds: number[] = [];
 
   assignments?.forEach((row: any) => {
     const stage = row.stages;
     const comp = stage?.competitions;
     const event = comp?.events;
+
+    // Hide tugas jika juri belum menerima undangan untuk lomba ini
+    if (!comp?.competition_id || !acceptedCompIds.has(comp.competition_id)) {
+      return;
+    }
 
     const judgingTimeline = stage?.stage_timelines?.find(
       (t: any) => t.timeline_type === 'judging'
@@ -83,29 +104,50 @@ export async function fetchJudgeData(mode: 'active' | 'history' | 'all' = 'all')
     const taskEndDate = new Date(endDate);
     taskEndDate.setHours(23, 59, 59, 999);
 
-    const isCancelled = row.status === 'cancelled';
-    const isCompleted = now > taskEndDate;
+    const parentCancelled = event?.status === 'cancelled' || comp?.status === 'cancelled';
 
-    if (row.status === 'active' && isCompleted) {
-      expiredAssignmentIds.push(row.assignment_id);
-      row.status = 'completed';
+    if (row.status === 'active') {
+      if (now > taskEndDate && !parentCancelled) {
+        expiredAssignmentIds.push(row.assignment_id);
+        row.status = 'completed';
+      } else if (parentCancelled) {
+        cancelledAssignmentIds.push(row.assignment_id);
+        row.status = 'cancelled';
+      }
     }
 
-    if (event?.event_id) eventIds.add(event.event_id);
-    if (comp?.competition_id) competitionIds.add(comp.competition_id);
     if (row.status === 'active') activeCount++;
+    if (row.status === 'completed') {
+      completedCount++;
+      if (event?.event_id) eventIds.add(event.event_id);
+    }
 
     // Filter Active vs History
     let isMatch = false;
     if (mode === 'active') {
-      isMatch = row.status === 'active' && !isCompleted && !isCancelled;
+      isMatch = row.status === 'active';
     } else if (mode === 'history') {
-      isMatch = isCancelled || isCompleted;
+      isMatch = row.status === 'completed' || row.status === 'cancelled';
     } else {
       isMatch = true;
     }
 
     if (isMatch) {
+      const typeTimeline = stage?.stage_timelines?.find(
+        (t: any) => t.timeline_type === 'submission' || t.timeline_type === 'presentation'
+      );
+
+      let evaluationType = 'Belum Ditentukan';
+      let taskLocation = event?.location || 'Online';
+
+      if (typeTimeline?.timeline_type === 'submission') {
+        evaluationType = 'Karya';
+        taskLocation = 'Online';
+      } else if (typeTimeline?.timeline_type === 'presentation') {
+        evaluationType = 'Presentasi';
+        taskLocation = typeTimeline.meeting_link || typeTimeline.location || 'Online';
+      }
+
       parsedTasks.push({
         id: row.assignment_id,
         eventId: event?.event_id,
@@ -113,16 +155,19 @@ export async function fetchJudgeData(mode: 'active' | 'history' | 'all' = 'all')
         eventName: event?.event_name || 'Event Tidak Diketahui',
         competitionName: comp?.competition_name || 'Lomba Tidak Diketahui',
         stageName: stage?.stage_name || 'Babak Tidak Diketahui',
+        evaluationType,
         startDate,
         endDate: taskEndDate,
         type: comp?.type === 'team' ? 'Tim' : comp?.type === 'individual' ? 'Individu' : comp?.type,
-        location: event?.location || 'Online',
+        location: taskLocation,
         statusAssignment: row.status,
+        competitionStatus: comp?.status,
+        eventStatus: event?.status,
       });
     }
   });
 
-  // UPDATE KE DATABASE JIKA ADA YANG KEDALUWARSA
+  // UPDATE KE DATABASE JIKA ADA YANG KEDALUWARSA ATAU DIBATALKAN
   if (expiredAssignmentIds.length > 0) {
     supabase
       .from('judge_assignments')
@@ -137,11 +182,25 @@ export async function fetchJudgeData(mode: 'active' | 'history' | 'all' = 'all')
       });
   }
 
+  if (cancelledAssignmentIds.length > 0) {
+    supabase
+      .from('judge_assignments')
+      .update({ status: 'cancelled' })
+      .in('assignment_id', cancelledAssignmentIds)
+      .then(({ error: updateError }) => {
+        if (updateError) {
+          console.error("Gagal mengupdate status tugas yang dibatalkan ke database:", updateError);
+        } else {
+          console.log(`Berhasil mengupdate ${cancelledAssignmentIds.length} tugas menjadi cancelled.`);
+        }
+      });
+  }
+
   return {
     tasks: parsedTasks,
     stats: {
       totalEvent: eventIds.size,
-      karyaDinilai: competitionIds.size,
+      karyaDinilai: completedCount,
       tugasAktif: activeCount,
       undanganBaru: pendingInvitations,
     }

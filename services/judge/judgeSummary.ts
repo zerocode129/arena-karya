@@ -11,7 +11,10 @@ export async function getAssignmentSummary(assignmentId: string | number) {
       judge_id, stage_id,
       stages (
         stage_name,
-        competitions ( competition_name, type, events (event_name) )
+        competition_id,
+        stage_order,
+        competitions ( competition_name, type, status, events (event_name, location, status) ),
+        stage_timelines ( timeline_type, meeting_link, location )
       )
     `)
     .eq("assignment_id", assignmentId)
@@ -21,15 +24,67 @@ export async function getAssignmentSummary(assignmentId: string | number) {
     throw new Error("Gagal mengambil data penugasan atau penugasan tidak ditemukan.");
   }
 
+  const stages: any = assignmentData.stages;
+
+  // Verifikasi undangan sudah diterima
+  if (stages?.competition_id) {
+    const { data: invData } = await supabase
+      .from('judge_invitations')
+      .select('status')
+      .eq('judge_id', assignmentData.judge_id)
+      .eq('competition_id', stages.competition_id)
+      .single();
+
+    if (!invData || invData.status !== 'accepted') {
+      throw new Error("Anda belum menerima undangan untuk tugas ini.");
+    }
+  }
+
   const stageId = assignmentData.stage_id;
   const judgeId = assignmentData.judge_id;
   
-  const stages: any = assignmentData.stages;
+  const comp = stages?.competitions;
+  const ev = comp?.events;
+
+  // Validasi Draft
+  if (comp?.status === 'draft' || ev?.status === 'draft') {
+    throw new Error("Lomba ini belum diterbitkan.");
+  }
+
+  const typeTimeline = stages?.stage_timelines?.find(
+    (t: any) => t.timeline_type === 'submission' || t.timeline_type === 'presentation'
+  );
+
+  let evaluationType = 'Belum Ditentukan';
+  let taskLocation = ev?.location || 'Online';
+  let meetingLink = null;
+  let physicalLocation = null;
+
+  if (typeTimeline?.timeline_type === 'submission') {
+    evaluationType = 'Karya';
+    taskLocation = 'Online';
+  } else if (typeTimeline?.timeline_type === 'presentation') {
+    evaluationType = 'Presentasi';
+    if (typeTimeline.meeting_link) {
+      taskLocation = 'Online';
+      meetingLink = typeTimeline.meeting_link;
+    } else if (typeTimeline.location) {
+      taskLocation = typeTimeline.location;
+      physicalLocation = typeTimeline.location;
+    } else {
+      taskLocation = 'Online';
+    }
+  }
+
   const headerInfo = {
-    eventName: stages?.competitions?.events?.event_name,
-    compName: stages?.competitions?.competition_name,
+    eventName: ev?.event_name,
+    compName: comp?.competition_name,
     stageName: stages?.stage_name,
-    compType: stages?.competitions?.type,
+    compType: comp?.type,
+    evaluationType,
+    location: taskLocation,
+    meetingLink,
+    physicalLocation,
   };
 
   // Ambil Kriteria
@@ -42,6 +97,7 @@ export async function getAssignmentSummary(assignmentId: string | number) {
   if (critError) throw critError;
 
   // Ambil Submissions & Scores
+  let rawSubmissions: any[] = [];
   const { data: subData, error: subError } = await supabase
     .from("submissions")
     .select(`
@@ -52,13 +108,47 @@ export async function getAssignmentSummary(assignmentId: string | number) {
     .eq("stage_id", stageId);
 
   if (subError) throw subError;
-  const rawSubmissions = subData || [];
+  rawSubmissions = subData || [];
+
+  // Fallback if presentation and no submissions
+  if (rawSubmissions.length === 0) {
+    const compId = stages?.competition_id;
+    let order = stages?.stage_order - 1;
+    let foundSubmissions = false;
+
+    while (order > 0 && !foundSubmissions) {
+      const { data: prevStage } = await supabase
+        .from('stages')
+        .select('stage_id')
+        .eq('competition_id', compId)
+        .eq('stage_order', order)
+        .single();
+      
+      if (prevStage) {
+        const { data: prevSubData } = await supabase
+          .from("submissions")
+          .select(`
+            submission_id, file_url, link_url,
+            entries ( entry_name, entry_members ( member_id, participants ( profiles ( username ) ) ) ),
+            evaluations ( criteria_id, score )
+          `)
+          .eq("stage_id", prevStage.stage_id);
+          
+        if (prevSubData && prevSubData.length > 0) {
+          rawSubmissions = prevSubData;
+          foundSubmissions = true;
+        }
+      }
+      order--;
+    }
+  }
 
   // Ambil Ranks dari SQL View
   const { data: rankData, error: rankError } = await supabase
     .from("judge_submission_ranks")
     .select("*")
-    .eq("judge_id", judgeId);
+    .eq("judge_id", judgeId)
+    .eq("stage_id", stageId);
 
   if (rankError) throw rankError;
 

@@ -51,10 +51,11 @@ export default function SummaryPage() {
     setRanks(data.ranks);
 
     } catch (err: any) {
-    console.error(err);
-    showToast(err.message || "Gagal memuat data rekap", "error");
+      console.error(err);
+      showToast(err.message || "Gagal memuat data rekap atau penugasan tidak ditemukan. Mengalihkan...", "error");
+      setTimeout(() => router.push('/judge/home'), 2000);
     } finally {
-    setLoading(false);
+      setLoading(false);
     }
   };
 
