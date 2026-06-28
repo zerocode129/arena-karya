@@ -102,7 +102,7 @@ export async function getAssignmentSummary(assignmentId: string | number) {
     .from("submissions")
     .select(`
       submission_id, file_url, link_url,
-      entries ( entry_name, entry_members ( member_id, participants ( profiles ( username ) ) ) ),
+      entries ( entry_name, entry_members ( member_id, participants ( public_profiles ( username ) ) ) ),
       evaluations ( criteria_id, score )
     `)
     .eq("stage_id", stageId);
@@ -129,7 +129,7 @@ export async function getAssignmentSummary(assignmentId: string | number) {
           .from("submissions")
           .select(`
             submission_id, file_url, link_url,
-            entries ( entry_name, entry_members ( member_id, participants ( profiles ( username ) ) ) ),
+            entries ( entry_name, entry_members ( member_id, participants ( public_profiles ( username ) ) ) ),
             evaluations ( criteria_id, score )
           `)
           .eq("stage_id", prevStage.stage_id);

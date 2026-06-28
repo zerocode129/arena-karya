@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import Link from "next/link";
-import { getAssignmentSummary } from "@/services/judge/judgeSummary"; 
-import { supabase } from "@/lib/supabase"; 
+import { getAssignmentSummary } from "@/services/judge/judgeSummary";
+import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
-import SummaryTable from "@/components/ui/SummaryTable";
+import SummaryTable from "@/components/judge/SummaryTable";
 import ConfirmPopup from "@/components/ui/ConfirmPopup";
 
 
@@ -22,13 +22,13 @@ export default function SummaryPage() {
   const [headerInfo, setHeaderInfo] = useState<any>({});
   const [criteria, setCriteria] = useState<any[]>([]);
   const [submissions, setSubmissions] = useState<any[]>([]);
-  
+
   const [scores, setScores] = useState<Record<number, Record<number, number | string>>>({});
   const [ranks, setRanks] = useState<Record<number, { avg_judge: number; judge_rank: number }>>({});
-  
+
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
-  
+
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -41,14 +41,14 @@ export default function SummaryPage() {
   const fetchSummaryData = async () => {
     setLoading(true);
     try {
-    const data = await getAssignmentSummary(assignmentId);
-    
-    setJudgeId(data.judgeId);
-    setHeaderInfo(data.headerInfo);
-    setCriteria(data.criteria);
-    setSubmissions(data.submissions);
-    setScores(data.scores);
-    setRanks(data.ranks);
+      const data = await getAssignmentSummary(assignmentId);
+
+      setJudgeId(data.judgeId);
+      setHeaderInfo(data.headerInfo);
+      setCriteria(data.criteria);
+      setSubmissions(data.submissions);
+      setScores(data.scores);
+      setRanks(data.ranks);
 
     } catch (err: any) {
       console.error(err);
@@ -80,7 +80,7 @@ export default function SummaryPage() {
     let isIncomplete = false;
     for (const sub of submissions) {
       for (const crit of criteria) {
-        const currentScore = scores[sub.submission_id]?.[crit.criteria_id];      
+        const currentScore = scores[sub.submission_id]?.[crit.criteria_id];
         if (currentScore === undefined || currentScore === null || currentScore === "") {
           isIncomplete = true;
           break;
@@ -105,10 +105,10 @@ export default function SummaryPage() {
         .eq('assignment_id', assignmentId);
 
       if (error) throw error;
-      
+
       showToast("Penilaian berhasil diselesaikan!", "success");
       setIsPopupOpen(false);
-      
+
       // Redirect ke riwayat setelah 1.5 detik
       setTimeout(() => {
         router.push('/judge/history');
@@ -132,12 +132,12 @@ export default function SummaryPage() {
   return (
     <div className="w-full bg-white text-foreground">
       <Toast show={toast.show} message={toast.message} type={toast.type} />
-      
-      <ConfirmPopup 
+
+      <ConfirmPopup
         isOpen={isPopupOpen}
         title={
           <>
-            Selesaikan Penilaian Penjurian<br/>
+            Selesaikan Penilaian Penjurian<br />
             {headerInfo.stageName} ?
           </>
         }
@@ -157,7 +157,7 @@ export default function SummaryPage() {
 
       {/* MAIN CONTENT AREA */}
       <div className="w-full flex-1 py-6">
-        <SummaryTable 
+        <SummaryTable
           submissions={currentItems}
           criteria={criteria}
           competitionType={headerInfo.compType}
@@ -184,8 +184,8 @@ export default function SummaryPage() {
 
       {/* STICKY FOOTER NAVIGATION */}
       <div className="sticky bottom-0 z-20 px-6 py-3 flex items-center justify-between">
-        
-        <Link 
+
+        <Link
           href={`/judge/home/${assignmentId}`}
           className="flex items-center gap-2 px-5 py-2.5 bg-gray-100 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-200 transition border border-gray-300"
         >
@@ -193,7 +193,7 @@ export default function SummaryPage() {
           Kembali Menilai
         </Link>
 
-        <button 
+        <button
           onClick={handleSelesaiClick}
           disabled={isCompleting}
           className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"

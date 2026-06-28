@@ -17,8 +17,8 @@ export default function Tooltip({ children, content }: TooltipProps) {
     if (triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       setCoords({
-        left: rect.left + rect.width / 2, // Posisi tengah elemen icon
-        top: rect.top, // Posisi persis di atas batas atas icon
+        left: rect.left + rect.width / 2,
+        top: rect.top,
       });
       setIsVisible(true);
     }

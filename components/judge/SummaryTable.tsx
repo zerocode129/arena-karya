@@ -1,6 +1,6 @@
 "use client";
 import { Info, Link as LinkIcon, Users, FileText } from "lucide-react";
-import Tooltip from "./Tooltip";
+import Tooltip from "../ui/Tooltip";
 import Link from "next/link";
 
 interface SummaryTableProps {
@@ -30,7 +30,7 @@ export default function SummaryTable({
             <th className="px-4 py-3 font-semibold text-center w-12">No</th>
             <th className="px-4 py-3 font-semibold">Nama {competitionType === 'team' ? 'Tim' : 'Peserta'}</th>
             <th className="px-4 py-3 font-semibold text-center w-32">Karya</th>
-            
+
             {/* Kolom Kriteria Dinamis */}
             {criteria.map((crit) => (
               <th key={crit.criteria_id} className="px-4 py-3 font-semibold text-center w-28">
@@ -48,7 +48,7 @@ export default function SummaryTable({
                 </div>
               </th>
             ))}
-            
+
             <th className="px-4 py-3 font-semibold text-center w-32 text-blue-700">Rata-rata Nilai</th>
             <th className="px-4 py-3 font-semibold text-center w-24 text-blue-700">Rank</th>
           </tr>
@@ -69,7 +69,7 @@ export default function SummaryTable({
               return (
                 <tr key={sub.submission_id} className="hover:bg-gray-50/50 transition-colors">
                   <td className="px-4 py-3 text-center">{startIndex + idx + 1}</td>
-                  
+
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2 font-medium text-gray-900">
                       {entryName}
@@ -80,7 +80,7 @@ export default function SummaryTable({
                               <p className="font-bold border-b border-gray-600 pb-1 mb-1">Anggota Tim</p>
                               <ul className="text-xs text-gray-300 list-disc pl-4 space-y-1">
                                 {members.map((m: any) => (
-                                  <li key={m.member_id}>{m.participants?.profiles?.username || 'Unknown'}</li>
+                                  <li key={m.member_id}>{m.participants?.public_profiles?.username || 'Unknown'}</li>
                                 ))}
                               </ul>
                             </div>
@@ -103,17 +103,17 @@ export default function SummaryTable({
                         </button>
                       )}
                       {sub.link_url && (
-                        <Link 
-                          href={sub.link_url.startsWith('http') ? sub.link_url : `https://${sub.link_url}`} 
-                          target="_blank" 
-                          rel="noopener noreferrer" 
+                        <Link
+                          href={sub.link_url.startsWith('http') ? sub.link_url : `https://${sub.link_url}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-gray-100 px-2 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200 transition"
                         >
                           <LinkIcon className="h-3.5 w-3.5" /> Link
                         </Link>
                       )}
                       {!sub.file_url && !sub.link_url && (
-                         <span className="text-gray-400 italic text-xs">Kosong</span>
+                        <span className="text-gray-400 italic text-xs">Kosong</span>
                       )}
                     </div>
                   </td>

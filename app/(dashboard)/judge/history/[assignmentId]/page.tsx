@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, MapPin } from "lucide-react";
 import Link from "next/link";
-import { getAssignmentSummary } from "@/services/judge/judgeSummary"; 
+import { getAssignmentSummary } from "@/services/judge/judgeSummary";
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
-import SummaryTable from "@/components/ui/SummaryTable";
+import SummaryTable from "@/components/judge/SummaryTable";
 import LocationButton from "@/components/ui/LocationButton";
 
 export default function HistoryDetailPage() {
@@ -22,7 +22,7 @@ export default function HistoryDetailPage() {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [scores, setScores] = useState<Record<number, Record<number, number | string>>>({});
   const [ranks, setRanks] = useState<Record<number, { avg_judge: number; judge_rank: number }>>({});
-  
+
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
@@ -35,14 +35,14 @@ export default function HistoryDetailPage() {
   const fetchSummaryData = async () => {
     setLoading(true);
     try {
-    const data = await getAssignmentSummary(assignmentId);
-    
-    setJudgeId(data.judgeId);
-    setHeaderInfo(data.headerInfo);
-    setCriteria(data.criteria);
-    setSubmissions(data.submissions);
-    setScores(data.scores);
-    setRanks(data.ranks);
+      const data = await getAssignmentSummary(assignmentId);
+
+      setJudgeId(data.judgeId);
+      setHeaderInfo(data.headerInfo);
+      setCriteria(data.criteria);
+      setSubmissions(data.submissions);
+      setScores(data.scores);
+      setRanks(data.ranks);
 
     } catch (err: any) {
       console.error(err);
@@ -94,7 +94,7 @@ export default function HistoryDetailPage() {
               <span>{headerInfo.location}</span>
             </div>
           </div>
-          
+
           <div className="flex flex-wrap gap-2 mt-3">
             {headerInfo.meetingLink && (
               <LocationButton type="meeting" urlOrLocation={headerInfo.meetingLink} />
@@ -108,13 +108,13 @@ export default function HistoryDetailPage() {
 
       {/* MAIN CONTENT AREA */}
       <div className="w-full flex-1 py-6">
-        <SummaryTable 
+        <SummaryTable
           submissions={currentItems}
           criteria={criteria}
           competitionType={headerInfo.compType}
           scores={scores}
           ranks={ranks}
-          onOpenFile={() => {}}
+          onOpenFile={() => { }}
           startIndex={startIndex}
         />
 
@@ -135,7 +135,7 @@ export default function HistoryDetailPage() {
 
       {/* FOOTER NAVIGATION */}
       <div className="sticky bottom-0 z-20 px-6 py-3 border-t border-gray-100 bg-white">
-        <Link 
+        <Link
           href="/judge/history"
           className="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-100 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-200 transition border border-gray-300"
         >

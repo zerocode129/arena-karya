@@ -82,7 +82,7 @@ export default function EvaluationTable({
                               <p className="font-bold border-b border-gray-600 pb-1 mb-1">Anggota Tim</p>
                               <ul className="text-xs text-gray-300 list-disc pl-4 space-y-1">
                                 {members.map((m: any) => (
-                                  <li key={m.member_id}>{m.participants?.profiles?.username || 'Unknown'}</li>
+                                  <li key={m.member_id}>{m.participants?.public_profiles?.username || 'Unknown'}</li>
                                 ))}
                               </ul>
                             </div>
