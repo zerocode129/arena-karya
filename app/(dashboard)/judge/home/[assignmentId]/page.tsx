@@ -25,11 +25,11 @@ export default function JudgingPage() {
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("all"); // 'all' | 'graded' | 'ungraded'
-  
+
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
-  
+
   // Toast State
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
   const [isDirty, setIsDirty] = useState(false);
@@ -76,7 +76,7 @@ export default function JudgingPage() {
 
       // Validasi
       const currentStatus = assignmentData.status;
-      
+
       if (currentStatus === 'completed' || currentStatus === 'cancelled') {
         showToast(`Tugas ini telah ${currentStatus === 'completed' ? 'Selesai' : 'Dibatalkan'}. Mengalihkan ke riwayat...`, "error");
         setTimeout(() => {
@@ -111,7 +111,7 @@ export default function JudgingPage() {
           return;
         }
       }
-      
+
       const stgId = assignmentData.stage_id;
       setJudgeId(assignmentData.judge_id);
       setHeaderInfo({
@@ -151,16 +151,16 @@ export default function JudgingPage() {
       // 4. Map Evaluasi sebelumnya ke state
       const initialScores: any = {};
       const initialNotes: any = {};
-      
+
       formattedSubmissions.forEach((sub: any) => {
-        const myEvals = sub.evaluations || []; 
-        
+        const myEvals = sub.evaluations || [];
+
         if (myEvals.length > 0) {
           initialScores[sub.submission_id] = {};
           myEvals.forEach((ev: any) => {
             initialScores[sub.submission_id][ev.criteria_id] = ev.score;
             if (ev.notes && !initialNotes[sub.submission_id]) {
-               initialNotes[sub.submission_id] = ev.notes;
+              initialNotes[sub.submission_id] = ev.notes;
             }
           });
         }
@@ -199,7 +199,7 @@ export default function JudgingPage() {
 
   useEffect(() => {
     if (!isDirty) return;
-    
+
     const timeoutId = setTimeout(() => {
       handleSaveAll(true);
       setIsDirty(false);
@@ -210,10 +210,10 @@ export default function JudgingPage() {
 
   const handleSaveAll = async (isAutoSave = false) => {
     if (!judgeId) return;
-    
+
     // Siapkan array data untuk upsert
     const upsertData: any[] = [];
-    
+
     Object.keys(scores).forEach((subIdStr) => {
       const subId = parseInt(subIdStr);
       const subScores = scores[subId];
@@ -222,7 +222,7 @@ export default function JudgingPage() {
       Object.keys(subScores).forEach((critIdStr, idx) => {
         const critId = parseInt(critIdStr);
         const scoreVal = subScores[critId];
-        
+
         if (scoreVal !== "" && scoreVal !== null && scoreVal !== undefined) {
           upsertData.push({
             submission_id: subId,
@@ -230,7 +230,7 @@ export default function JudgingPage() {
             criteria_id: critId,
             score: parseFloat(scoreVal.toString()),
             // Simpan note hanya di kriteria pertama untuk submission ini agar tidak redundan
-            notes: idx === 0 ? subNote : null 
+            notes: idx === 0 ? subNote : null
           });
         }
       });
@@ -244,7 +244,7 @@ export default function JudgingPage() {
         .upsert(upsertData, { onConflict: 'submission_id, judge_id, criteria_id' });
 
       if (error) throw error;
-      
+
       showToast(isAutoSave ? "Perubahan tersimpan otomatis!" : "Perubahan berhasil tersimpan!", "success");
     } catch (error) {
       console.error(error);
@@ -280,7 +280,7 @@ export default function JudgingPage() {
 
       // 2. Filter Status Dinilai
       const subScores = scores[sub.submission_id] || {};
-      const isGraded = criteria.length > 0 && criteria.every(c => 
+      const isGraded = criteria.length > 0 && criteria.every(c =>
         subScores[c.criteria_id] !== undefined && subScores[c.criteria_id] !== ""
       );
 
@@ -355,7 +355,7 @@ export default function JudgingPage() {
 
       {/* MAIN CONTENT AREA */}
       <div className="w-full flex-1 py-6">
-        <EvaluationTable 
+        <EvaluationTable
           submissions={currentItems}
           criteria={criteria}
           competitionType={headerInfo.compType}
@@ -384,7 +384,7 @@ export default function JudgingPage() {
 
       {/* STICKY FOOTER NAVIGATION */}
       <div className="sticky bottom-0 z-20 px-6 py-3 flex items-center justify-between">
-        <Link 
+        <Link
           href={`/judge/home/${assignmentId}/summary`}
           className="flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-blue-600 transition ml-auto"
         >

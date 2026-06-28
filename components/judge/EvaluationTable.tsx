@@ -34,7 +34,7 @@ export default function EvaluationTable({
             <th className="px-4 py-3 font-semibold text-center w-12">No</th>
             <th className="px-4 py-3 font-semibold w-[22%] min-w-[200px]">Nama {competitionType === 'team' ? 'Tim' : 'Peserta'}</th>
             <th className="px-4 py-3 font-semibold text-center w-[20%] min-w-[180px]">Karya</th>
-            
+
             {/* Render Kolom Kriteria Dinamis */}
             {criteria.map((crit) => (
               <th key={crit.criteria_id} className="px-4 py-3 font-semibold text-center min-w-[140px] w-auto">
@@ -71,7 +71,7 @@ export default function EvaluationTable({
               return (
                 <tr key={sub.submission_id} className="hover:bg-gray-50/50 transition-colors">
                   <td className="px-4 py-3 text-center">{startIndex + idx + 1}</td>
-                  
+
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2 font-medium text-gray-900">
                       {entryName}
@@ -110,10 +110,10 @@ export default function EvaluationTable({
 
                       {/* Tombol Link URL */}
                       {sub.link_url && (
-                        <Link 
-                          href={sub.link_url.startsWith('http') ? sub.link_url : `https://${sub.link_url}`} 
-                          target="_blank" 
-                          rel="noopener noreferrer" 
+                        <Link
+                          href={sub.link_url.startsWith('http') ? sub.link_url : `https://${sub.link_url}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-gray-100 px-2 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200 transition"
                         >
                           <LinkIcon className="h-3.5 w-3.5" />
@@ -123,7 +123,7 @@ export default function EvaluationTable({
 
                       {/* Jika Keduanya Kosong */}
                       {!sub.file_url && !sub.link_url && (
-                         <span className="text-gray-400 italic text-xs">Belum upload</span>
+                        <span className="text-gray-400 italic text-xs">Belum upload</span>
                       )}
                     </div>
                   </td>

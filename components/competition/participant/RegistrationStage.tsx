@@ -17,8 +17,8 @@ const DetailItem = ({ label, value }: { label: string; value: React.ReactNode })
 
 export default function RegistrationStage({
   competition, eventData, tahap, paymentData, uploadPreview, proofImageUrl,
-  members, currentUserRole, currentUserId, fileInputRef,
-  handleUploadBukti, handleKickMember, setIsInviteModalOpen, setIsPaymentModalOpen,
+  members, invitations, currentUserRole, currentUserId, fileInputRef,
+  handleUploadBukti, handleKickMember, handleCancelInvitation, setIsInviteModalOpen, setIsPaymentModalOpen,
   handleBatalLomba, // Menerima prop batal lomba
   handleBayarMidtrans,
   isProcessingPay
@@ -297,6 +297,52 @@ export default function RegistrationStage({
                   )}
                 </div>
               ))}
+
+              {/* Kartu Undangan dengan Warna Status */}
+              {(invitations || []).map((inv: any) => {
+                const isPending = inv.status === 'pending';
+                const isRejected = inv.status === 'rejected';
+                const isAccepted = inv.status === 'accepted';
+
+                // Jika sudah accepted dan sudah masuk members, skip
+                if (isAccepted) return null;
+
+                const cardClass = isPending
+                  ? 'bg-yellow-100 border-yellow-400'
+                  : isRejected
+                  ? 'bg-red-50 border-red-300'
+                  : 'bg-white border-gray-200';
+
+                const badgeClass = isPending
+                  ? 'text-yellow-800 bg-yellow-200'
+                  : isRejected
+                  ? 'text-red-700 bg-red-100'
+                  : 'text-gray-600 bg-gray-100';
+
+                const badgeLabel = isPending ? 'Menunggu' : isRejected ? 'Ditolak' : inv.status;
+
+                return (
+                  <div key={inv.invitation_id} className={`flex items-center gap-2 border px-4 py-2 rounded-xl shadow-sm ${cardClass}`}>
+                    <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 relative shrink-0">
+                      <Image 
+                        src={inv.participants?.profiles?.profile_image ? supabase.storage.from("profiles").getPublicUrl(`participants/${inv.participants.profiles.profile_image}`).data.publicUrl : "/images/default-avatar.png"} 
+                        alt="Profil" 
+                        fill 
+                        className="object-cover" 
+                      />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium max-w-[120px] truncate text-gray-800">
+                        {inv.participants?.profiles?.username || 'Peserta'}
+                      </span>
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded w-fit mt-0.5 ${badgeClass}`}>{badgeLabel}</span>
+                    </div>
+                    {isPending && currentUserRole === 'leader' && !isTeamActionDisabled && (
+                      <button onClick={() => handleCancelInvitation(inv.invitation_id)} className="text-yellow-600 hover:text-yellow-800 ml-1"><X size={20} /></button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

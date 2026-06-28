@@ -2286,7 +2286,7 @@ export default function OrganizerEditCompetitionPage() {
                                                             value={stage.max_qualified || ''}
                                                             onChange={(e) => {
                                                                 const val = parseInt(e.target.value, 10);
-                                                                updateStageMaxQualified(stage.stage_id, isNaN(val) ? '' : Math.max(1, val));
+                                                                updateStageMaxQualified(stage.stage_id, isNaN(val) ? 0 : Math.max(1, val));
                                                             }}
                                                             className="w-full text-sm font-semibold text-gray-900 bg-transparent outline-none border-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                                             placeholder="1"

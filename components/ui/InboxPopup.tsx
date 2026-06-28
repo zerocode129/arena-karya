@@ -297,6 +297,36 @@ export default function InboxPopup({ role }: InboxPopupProps) {
 
   useEffect(() => {
     fetchNotifications();
+
+    const channel = supabase
+      .channel("inbox-realtime-changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "member_invitations" },
+        () => {
+          fetchNotifications();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "judge_invitations" },
+        () => {
+          fetchNotifications();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "package_payments" },
+        () => {
+          fetchNotifications();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
   // Show customized Toast notifications

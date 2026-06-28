@@ -1,3 +1,4 @@
-create view public_profiles as
-select id, role_id, username, profile_image
-from profiles;
+CREATE OR REPLACE VIEW public_profiles AS
+SELECT p.id, p.role_id, p.username, p.profile_image, u.email
+FROM profiles p
+JOIN auth.users u ON p.id = u.id;

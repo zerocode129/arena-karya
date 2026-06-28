@@ -18,8 +18,6 @@ import {
 import TaskCard, { TaskType } from '@/components/judge/JudgeTaskCard';
 import { fetchJudgeData } from '@/services/judge/judgeAssignments';
 
-
-
 export default function JudgeHomePage() {
   // --- TOAST STATE ---
   const [toastConfig, setToastConfig] = useState({

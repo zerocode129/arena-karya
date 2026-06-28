@@ -9,8 +9,6 @@ import { fetchJudgeData } from '@/services/judge/judgeAssignments';
 import { History, CalendarDays, Filter, Loader2 } from 'lucide-react';
 import TaskCard, { TaskType } from '@/components/judge/JudgeTaskCard';
 
-
-
 export default function JudgeHistoryPage() {
   // --- TOAST STATE ---
   const [toastConfig, setToastConfig] = useState({
