@@ -44,6 +44,7 @@ export default function EventDashboard() {
   // STATE UNTUK DATA
   const [events, setEvents] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasIdCard, setHasIdCard] = useState<boolean | null>(null);
 
   // STATE UNTUK SEARCH DAN FILTER
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,6 +81,21 @@ export default function EventDashboard() {
         if (error) throw error;
 
         setEvents(data || []);
+        
+        // Cek ID Card
+        const { data: userData } = await supabase.auth.getUser();
+        if (userData?.user) {
+          const { data: partData } = await supabase
+            .from('participants')
+            .select('participant_id, participant_education(student_id_photo)')
+            .eq('profile_id', userData.user.id)
+            .single();
+            
+          if (partData) {
+            const edu = Array.isArray(partData.participant_education) ? partData.participant_education[0] : partData.participant_education;
+            setHasIdCard(!!edu?.student_id_photo);
+          }
+        }
       } catch (err: any) {
         console.error("Gagal memuat event:", err.message);
       } finally {
@@ -170,6 +186,22 @@ export default function EventDashboard() {
           </>
         }
       />
+      
+      {/* WARNING BANNER ID CARD */}
+      {hasIdCard === false && (
+        <div className="bg-orange-50 border-l-4 border-orange-500 p-4 mt-5 mb-5 rounded-md flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <User className="h-6 w-6 text-orange-500" />
+            <div>
+              <p className="text-orange-800 font-bold font-sans text-sm">Data Identitas Belum Lengkap!</p>
+              <p className="text-orange-700 text-xs mt-0.5">Anda harus mengunggah Kartu Pelajar / Mahasiswa untuk bisa mendaftar lomba.</p>
+            </div>
+          </div>
+          <Link href="/participant/profile" className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-md text-sm font-semibold transition-colors">
+            Lengkapi Profil
+          </Link>
+        </div>
+      )}
 
       {/* EVENT LIST */}
       <section className="space-y-6">

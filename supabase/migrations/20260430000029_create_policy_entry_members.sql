@@ -18,3 +18,10 @@ CREATE POLICY "Allow authenticated users to read entry_members"
 ON entry_members FOR SELECT
 TO authenticated
 USING (true);
+
+-- Mengizinkan user yang login untuk update
+CREATE POLICY "Allow authenticated users to update"
+ON entry_members FOR UPDATE
+TO authenticated
+USING (true)
+WITH CHECK (true);

@@ -28,7 +28,7 @@ interface NotificationItem {
   description: string;
   time: string;
   status: "pending" | "accepted" | "rejected" | "verified" | "success" | "used" | "pending_payment";
-  type: "member_invitation" | "judge_invitation" | "payment" | "judge_response";
+  type: "member_invitation" | "judge_invitation" | "payment" | "judge_response" | "verification";
   meta?: any; // Hold raw objects for callback actions
 }
 
@@ -62,17 +62,15 @@ export default function InboxPopup({ role }: InboxPopupProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Fetch dismissed notifications for organizer from localStorage
+  // Fetch dismissed notifications from localStorage
   useEffect(() => {
-    if (role === "organizer") {
-      try {
-        const stored = localStorage.getItem("arena_read_notifications_organizer");
-        if (stored) {
-          setDismissedIds(JSON.parse(stored));
-        }
-      } catch (err) {
-        console.error("Error reading localStorage:", err);
+    try {
+      const stored = localStorage.getItem(`arena_read_notifications_${role}`);
+      if (stored) {
+        setDismissedIds(JSON.parse(stored));
       }
+    } catch (err) {
+      console.error("Error reading localStorage:", err);
     }
   }, [role]);
 
@@ -137,7 +135,50 @@ export default function InboxPopup({ role }: InboxPopupProps) {
               }
             };
           });
-          setNotifications(formatted);
+
+          // 3. Get entry verification status (for entry_members)
+          const { data: entryMembers, error: membersError } = await supabase
+            .from("entry_members")
+            .select(`
+              member_id,
+              status,
+              joined_at,
+              entry:entries (
+                entry_name,
+                competition:competitions (
+                  competition_name
+                )
+              )
+            `)
+            .eq("participant_id", participant.participant_id)
+            .in("status", ["verified", "rejected"])
+            .order("joined_at", { ascending: false });
+
+          if (membersError) throw membersError;
+
+          // Format verification notifications
+          const formattedVerification: NotificationItem[] = (entryMembers || []).map((member: any) => {
+            const compName = member.entry?.competition?.competition_name || "Lomba";
+            const isVerified = member.status === "verified";
+
+            return {
+              id: `verification_${member.member_id}`,
+              rawId: member.member_id,
+              title: isVerified ? "Data Peserta Diverifikasi" : "Data Peserta Ditolak",
+              description: isVerified 
+                ? `Data pendaftaran Anda pada lomba "${compName}" telah diverifikasi oleh penyelenggara.`
+                : `Data pendaftaran Anda pada lomba "${compName}" ditolak oleh penyelenggara. Mohon periksa kembali.`,
+              time: member.joined_at,
+              status: member.status,
+              type: "verification"
+            };
+          });
+
+          const combined = [...formatted, ...formattedVerification].sort(
+            (a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()
+          );
+
+          setNotifications(combined);
         }
       } else if (role === "judge") {
         // 1. Get judge record
@@ -321,6 +362,13 @@ export default function InboxPopup({ role }: InboxPopupProps) {
           fetchNotifications();
         }
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "entry_members" },
+        () => {
+          fetchNotifications();
+        }
+      )
       .subscribe();
 
     return () => {
@@ -428,15 +476,23 @@ export default function InboxPopup({ role }: InboxPopupProps) {
     showToast("Pemberitahuan berhasil dihapus", "success");
   };
 
-  // Mark all as read/dismissed for Organizer
-  const handleMarkAllAsReadOrganizer = () => {
-    const unreadItems = notifications.filter(n => !dismissedIds.includes(n.id));
+  // Mark all as read/dismissed
+  const handleMarkAllAsRead = () => {
+    // For organizers, all unread items can be dismissed. 
+    // For participants, only 'verification' type can be dismissed (pending invites require action).
+    const unreadItems = notifications.filter(n => {
+      if (dismissedIds.includes(n.id)) return false;
+      if (role === "organizer") return true;
+      if (role === "participant" && n.type === "verification") return true;
+      return false;
+    });
+
     if (unreadItems.length === 0) return;
 
     const unreadIds = unreadItems.map(n => n.id);
     const updated = [...dismissedIds, ...unreadIds];
     setDismissedIds(updated);
-    localStorage.setItem("arena_read_notifications_organizer", JSON.stringify(updated));
+    localStorage.setItem(`arena_read_notifications_${role}`, JSON.stringify(updated));
     showToast("Semua pemberitahuan ditandai dibaca", "success");
   };
 
@@ -464,11 +520,18 @@ export default function InboxPopup({ role }: InboxPopupProps) {
         return notifications.filter(n => dismissedIds.includes(n.id));
       }
     } else {
-      // Participant & Judge: "baru" means "pending", "riwayat" means "accepted" or "rejected"
+      // Participant & Judge
       if (activeTab === "baru") {
-        return notifications.filter(n => n.status === "pending");
+        return notifications.filter(n => 
+          n.status === "pending" || 
+          (n.type === "verification" && !dismissedIds.includes(n.id))
+        );
       } else {
-        return notifications.filter(n => n.status === "accepted" || n.status === "rejected");
+        return notifications.filter(n => 
+          n.status === "accepted" || 
+          n.status === "rejected" || 
+          (n.type === "verification" && dismissedIds.includes(n.id))
+        );
       }
     }
   };
@@ -478,7 +541,10 @@ export default function InboxPopup({ role }: InboxPopupProps) {
     if (role === "organizer") {
       return notifications.filter(n => !dismissedIds.includes(n.id)).length;
     } else {
-      return notifications.filter(n => n.status === "pending").length;
+      return notifications.filter(n => 
+        n.status === "pending" || 
+        (n.type === "verification" && !dismissedIds.includes(n.id))
+      ).length;
     }
   };
 
@@ -519,9 +585,9 @@ export default function InboxPopup({ role }: InboxPopupProps) {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                {role === "organizer" && activeTab === "baru" && filteredList.length > 0 && (
+                {(role === "organizer" || role === "participant") && activeTab === "baru" && filteredList.some(n => role === "organizer" || n.type === "verification") && (
                   <button
-                    onClick={handleMarkAllAsReadOrganizer}
+                    onClick={handleMarkAllAsRead}
                     className="text-xs text-primary font-semibold hover:underline bg-transparent border-0 cursor-pointer"
                   >
                     Tandai semua dibaca
@@ -621,6 +687,12 @@ export default function InboxPopup({ role }: InboxPopupProps) {
                         <div className={`w-9 h-9 rounded-full flex items-center justify-center ${item.status === "accepted" ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"
                           }`}>
                           {item.status === "accepted" ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+                        </div>
+                      )}
+                      {item.type === "verification" && (
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center ${item.status === "verified" ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"
+                          }`}>
+                          {item.status === "verified" ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
                         </div>
                       )}
                     </div>

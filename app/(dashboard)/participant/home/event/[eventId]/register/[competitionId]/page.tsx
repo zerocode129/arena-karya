@@ -242,7 +242,7 @@ export default function CompetitionRegistrationPage() {
         .select(`
           participant_id,
           profile_id,
-          participant_education ( institution_name )
+          participant_education ( institution_name, student_id_photo )
         `)
         .in('profile_id', profileIds);
 
@@ -252,10 +252,15 @@ export default function CompetitionRegistrationPage() {
       const existingMemberIds = members.map(m => m.participant_id);
       const formattedData = profiles.map((user: any) => {
         const partData = participantsData?.find((p: any) => p.profile_id === user.id);
+        const edu = Array.isArray(partData?.participant_education) 
+          ? partData?.participant_education[0] 
+          : partData?.participant_education;
+          
         return {
           participant_id: partData?.participant_id,
           profiles: { username: user.username, profile_image: user.profile_image, phone: '-' },
-          participant_education: partData?.participant_education
+          participant_education: partData?.participant_education,
+          hasIdCard: !!edu?.student_id_photo
         };
       }).filter((u: any) => u.participant_id && !existingMemberIds.includes(u.participant_id));
 
@@ -301,6 +306,12 @@ export default function CompetitionRegistrationPage() {
 
     if (!leaderParticipant) {
       showToast('Profil Anda tidak lengkap. Silakan lengkapi di menu Profile.', 'error');
+      return;
+    }
+
+    const leaderEdu = Array.isArray(leaderEducation) ? leaderEducation[0] : leaderEducation;
+    if (!leaderEdu?.student_id_photo) {
+      showToast('Anda belum mengunggah Kartu Pelajar / Mahasiswa di menu Profile.', 'error');
       return;
     }
 
@@ -629,11 +640,19 @@ export default function CompetitionRegistrationPage() {
                             <p className="text-xs text-default-gray">
                               Instansi: {participant.participant_education?.[0]?.institution_name || participant.participant_education?.institution_name || '-'}
                             </p>
+                            {!participant.hasIdCard && (
+                              <p className="text-[10px] text-red-500 font-semibold italic mt-0.5">Belum unggah Kartu Pelajar</p>
+                            )}
                           </div>
                           <button
                             type="button"
                             onClick={() => addMember(participant)}
-                            className="bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200 px-3 py-1 rounded text-xs font-semibold"
+                            disabled={!participant.hasIdCard}
+                            className={`px-3 py-1 rounded text-xs font-semibold ${
+                              participant.hasIdCard 
+                                ? 'bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200' 
+                                : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
+                            }`}
                           >
                             Tambah
                           </button>

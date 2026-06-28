@@ -94,6 +94,10 @@ export default function ParticipantProfilePage() {
 
   const [instansi, setInstansi] = useState("");
   const [schoolAddress, setSchoolAddress] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [studentIdPhoto, setStudentIdPhoto] = useState<string | null>(null);
+  const [selectedIdPhotoFile, setSelectedIdPhotoFile] = useState<File | null>(null);
+  const [previewIdPhoto, setPreviewIdPhoto] = useState<string | null>(null);
   const [supervisorName, setSupervisorName] = useState("");
   const [supervisorPhone, setSupervisorPhone] = useState("");
 
@@ -595,6 +599,14 @@ export default function ParticipantProfilePage() {
           setEduDisName(education.district || "");
           setInstansi(education.institution_name || "");
           setSchoolAddress(education.school_address || "");
+          setStudentId(education.student_id || "");
+          
+          if (education.student_id_photo) {
+            setStudentIdPhoto(education.student_id_photo);
+            const { data: idPhotoData } = supabase.storage.from("student_id_cards").getPublicUrl(education.student_id_photo);
+            setPreviewIdPhoto(idPhotoData.publicUrl);
+          }
+          
           setSupervisorName(education.supervisor_name || "");
           setSupervisorPhone(education.supervisor_phone || "");
         }
@@ -624,6 +636,17 @@ export default function ParticipantProfilePage() {
     setPreviewImage(URL.createObjectURL(file));
   };
 
+  const handleIdPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      showToast("Ukuran foto maksimal 3MB", "error");
+      return;
+    }
+    setSelectedIdPhotoFile(file);
+    setPreviewIdPhoto(URL.createObjectURL(file));
+  };
+
   const handleValidateAndConfirm = () => {
     if (!fullName.trim()) return showToast("Nama Lengkap tidak boleh kosong!", "error");
     if (!birthDate.trim()) return showToast("Tanggal Lahir tidak boleh kosong!", "error");
@@ -633,6 +656,7 @@ export default function ParticipantProfilePage() {
     if (!eduRegName.trim()) return showToast("Kabupaten/Kota Instansi tidak boleh kosong!", "error");
     if (jenjang !== "college" && !eduDisName.trim()) return showToast("Kecamatan Instansi tidak boleh kosong!", "error");
     if (!instansi.trim()) return showToast(jenjang === "college" ? "Nama Perguruan Tinggi tidak boleh kosong!" : "Nama Sekolah tidak boleh kosong!", "error");
+    if (!studentId.trim()) return showToast("Student ID / NISN / NIM tidak boleh kosong!", "error");
     setConfirmDialog({
       isOpen: true,
       title: "Simpan Perubahan Profil?",
@@ -663,6 +687,22 @@ export default function ParticipantProfilePage() {
         setProfileImage(data.publicUrl);
       }
 
+      let finalStudentIdPhoto = studentIdPhoto;
+      if (selectedIdPhotoFile) {
+        const fileExt = selectedIdPhotoFile.name.split(".").pop();
+        const fileName = `${Date.now()}-id.${fileExt}`;
+        const filePath = `${user.id}/${fileName}`;
+        const { error: uploadError } = await supabase.storage.from("student_id_cards").upload(filePath, selectedIdPhotoFile);
+        if (uploadError) throw uploadError;
+
+        finalStudentIdPhoto = filePath;
+        if (studentIdPhoto) await supabase.storage.from("student_id_cards").remove([studentIdPhoto]);
+
+        setStudentIdPhoto(filePath);
+        const { data } = supabase.storage.from("student_id_cards").getPublicUrl(filePath);
+        setPreviewIdPhoto(data.publicUrl);
+      }
+
       await supabase.from("profiles").update({
         username: fullName,
         phone: phone,
@@ -684,6 +724,8 @@ export default function ParticipantProfilePage() {
           district: eduDisName,
           institution_name: instansi,
           school_address: schoolAddress,
+          student_id: studentId,
+          student_id_photo: finalStudentIdPhoto,
           supervisor_name: supervisorName,
           supervisor_phone: supervisorPhone,
         }).eq("participant_id", participant.participant_id);
@@ -814,104 +856,166 @@ export default function ParticipantProfilePage() {
             </p>
           </div>
 
-          <div className="rounded-md border border-gray-300 px-6 py-8 grid grid-cols-2 gap-8">
-            {country === "indonesia" ? (
-              <>
-                <SearchableSelect
-                  label="Tingkat Pendidikan"
-                  placeholder="Pilih Jenjang pendidikan..."
-                  options={educationLevels}
-                  value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
-                  onChange={(id, name) => handleEducationLevelChange(id)}
-                />
-
-
-                <SearchableSelect
-                  label="Provinsi"
-                  placeholder="Cari Provinsi..."
-                  options={apiProvinces}
-                  value={eduProvName}
-                  onChange={(id, name) => {
-                    setEduProvId(id);
-                    setEduProvName(name);
-                    setEduRegId("");
-                    setEduRegName("");
-                    setEduDisId("");
-                    setEduDisName(jenjang === "college" ? "Tidak Diisi" : "");
-                    setInstansi("");
-                  }}
-                />
-                <SearchableSelect
-                  label="Kabupaten/Kota"
-                  placeholder="Cari Kabupaten/Kota..."
-                  options={eduRegencies}
-                  value={eduRegName}
-                  disabled={!eduProvName}
-                  onChange={(id, name) => {
-                    setEduRegId(id);
-                    setEduRegName(name);
-                    setEduDisId("");
-                    setEduDisName(jenjang === "college" ? "Tidak Diisi" : "");
-                    setInstansi("");
-                  }}
-                />
-                <SearchableSelect
-                  label="Kecamatan"
-                  placeholder={jenjang === "college" ? "Tidak Diisi" : "Cari Kecamatan..."}
-                  options={jenjang === "college" ? [{ id: "Tidak Diisi", name: "Tidak Diisi" }] : eduDistricts}
-                  value={jenjang === "college" ? (eduDisName || "Tidak Diisi") : eduDisName}
-                  disabled={jenjang === "college" || !eduRegName}
-                  onChange={(id, name) => {
-                    setEduDisId(id);
-                    setEduDisName(name);
-                    setInstansi("");
-                  }}
-                />
-                <SearchableSelect
-                  label={jenjang === "college" ? "Nama Perguruan Tinggi" : "Nama Sekolah"}
-                  placeholder={jenjang === "college" ? "Cari atau ketik nama perguruan tinggi..." : "Cari atau ketik nama sekolah..."}
-                  options={apiSchools}
-                  value={instansi}
-                  allowManual={true}
-                  disabled={jenjang === "college" ? !country : !eduDisName}
-                  isLoading={isLoadingSchools}
-                  onChange={(id, name) => {
-                    setInstansi(name);
-                    const selected = apiSchools.find(s => s.id === id);
-                    if (selected) {
-                      if (selected.alamat_jalan) setSchoolAddress(selected.alamat_jalan);
-                      resolveEmsifaIds(
-                        selected.provinsi || "",
-                        selected.kabupaten || "",
-                        selected.kecamatan || ""
-                      );
-                    }
-                  }}
-                  onSearchChange={handleSchoolSearch}
-                />
-                <div className="col-span-2">
-                  <Field label={jenjang === "college" ? "Alamat Lengkap Perguruan Tinggi" : "Alamat Lengkap Sekolah"} value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder={jenjang === "college" ? "Masukkan alamat perguruan tinggi" : "Masukkan alamat sekolah"} />
-                </div>
-              </>
+          <div className="rounded-md border border-gray-300 p-6 bg-white">
+            {isEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {country === "indonesia" ? (
+                  <>
+                    <SearchableSelect
+                      label="Tingkat Pendidikan"
+                      placeholder="Pilih Jenjang pendidikan..."
+                      options={educationLevels}
+                      value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
+                      onChange={(id, name) => handleEducationLevelChange(id)}
+                    />
+                    <SearchableSelect
+                      label="Provinsi"
+                      placeholder="Cari Provinsi..."
+                      options={apiProvinces}
+                      value={eduProvName}
+                      onChange={(id, name) => {
+                        setEduProvId(id);
+                        setEduProvName(name);
+                        setEduRegId("");
+                        setEduRegName("");
+                        setEduDisId("");
+                        setEduDisName(jenjang === "college" ? "Tidak Diisi" : "");
+                        setInstansi("");
+                      }}
+                    />
+                    <SearchableSelect
+                      label="Kabupaten/Kota"
+                      placeholder="Cari Kabupaten/Kota..."
+                      options={eduRegencies}
+                      value={eduRegName}
+                      disabled={!eduProvName}
+                      onChange={(id, name) => {
+                        setEduRegId(id);
+                        setEduRegName(name);
+                        setEduDisId("");
+                        setEduDisName(jenjang === "college" ? "Tidak Diisi" : "");
+                        setInstansi("");
+                      }}
+                    />
+                    <SearchableSelect
+                      label="Kecamatan"
+                      placeholder={jenjang === "college" ? "Tidak Diisi" : "Cari Kecamatan..."}
+                      options={jenjang === "college" ? [{ id: "Tidak Diisi", name: "Tidak Diisi" }] : eduDistricts}
+                      value={jenjang === "college" ? (eduDisName || "Tidak Diisi") : eduDisName}
+                      disabled={jenjang === "college" || !eduRegName}
+                      onChange={(id, name) => {
+                        setEduDisId(id);
+                        setEduDisName(name);
+                        setInstansi("");
+                      }}
+                    />
+                    <SearchableSelect
+                      label={jenjang === "college" ? "Nama Perguruan Tinggi" : "Nama Sekolah"}
+                      placeholder={jenjang === "college" ? "Cari atau ketik nama perguruan tinggi..." : "Cari atau ketik nama sekolah..."}
+                      options={apiSchools}
+                      value={instansi}
+                      allowManual={true}
+                      disabled={jenjang === "college" ? !country : !eduDisName}
+                      isLoading={isLoadingSchools}
+                      onChange={(id, name) => {
+                        setInstansi(name);
+                        const selected = apiSchools.find(s => s.id === id);
+                        if (selected) {
+                          if (selected.alamat_jalan) setSchoolAddress(selected.alamat_jalan);
+                          resolveEmsifaIds(
+                            selected.provinsi || "",
+                            selected.kabupaten || "",
+                            selected.kecamatan || ""
+                          );
+                        }
+                      }}
+                      onSearchChange={handleSchoolSearch}
+                    />
+                    <div className="md:col-span-2">
+                      <Field label={jenjang === "college" ? "Alamat Lengkap Perguruan Tinggi" : "Alamat Lengkap Sekolah"} value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder={jenjang === "college" ? "Masukkan alamat perguruan tinggi" : "Masukkan alamat sekolah"} />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <SearchableSelect
+                      label="Education Level"
+                      placeholder="Select education level..."
+                      options={educationLevels}
+                      value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
+                      onChange={(id, name) => handleEducationLevelChange(id)}
+                    />
+                    <Field label="State/Province" value={eduProvName} onChange={setEduProvName} />
+                    <Field label="City/Region" value={eduRegName} onChange={setEduRegName} />
+                    <Field label="District/Sub-district" value={eduDisName} onChange={setEduDisName} />
+                    <Field label={jenjang === "college" ? "College/University Name" : "School Name"} value={instansi} onChange={setInstansi} />
+                    <Field label={country === "indonesia" ? "NISN / NIM / Student ID" : "Student ID Number"} value={studentId} onChange={setStudentId} placeholder={country === "indonesia" ? "Masukkan nomor identitas" : "Enter student ID"} />
+                    <div className="md:col-span-2">
+                      <Field label={jenjang === "college" ? "College/University Address" : "School Address"} value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder={jenjang === "college" ? "College/University Address" : "School Address"} />
+                    </div>
+                  </>
+                )}
+              </div>
             ) : (
-              <>
-                <SearchableSelect
-                  label="Education Level"
-                  placeholder="Select education level..."
-                  options={educationLevels}
-                  value={educationLevels.find(lvl => lvl.id === jenjang)?.name || ""}
-                  onChange={(id, name) => handleEducationLevelChange(id)}
-                />
-                <Field label="State/Province" value={eduProvName} onChange={setEduProvName} />
-                <Field label="City/Region" value={eduRegName} onChange={setEduRegName} />
-                <Field label="District/Sub-district" value={eduDisName} onChange={setEduDisName} />
-                <div className="col-span-2">
-                  <Field label={jenjang === "college" ? "College/University Name" : "School Name"} value={instansi} onChange={setInstansi} />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ViewField label="Tingkat Pendidikan" value={educationLevels.find(lvl => lvl.id === jenjang)?.name || "-"} />
+                <ViewField label={country === "indonesia" ? "Provinsi" : "State/Province"} value={eduProvName} />
+                <ViewField label={country === "indonesia" ? "Kabupaten/Kota" : "City/Region"} value={eduRegName} />
+                <ViewField label={country === "indonesia" ? "Kecamatan" : "District/Sub-district"} value={eduDisName} />
+                <ViewField label={jenjang === "college" ? (country === "indonesia" ? "Nama Perguruan Tinggi" : "College/University Name") : (country === "indonesia" ? "Nama Sekolah" : "School Name")} value={instansi} />
+                <ViewField label={country === "indonesia" ? "NISN / NIM / Student ID" : "Student ID Number"} value={studentId} />
+                <ViewField label={jenjang === "college" ? (country === "indonesia" ? "Alamat Lengkap Perguruan Tinggi" : "College/University Address") : (country === "indonesia" ? "Alamat Lengkap Sekolah" : "School Address")} value={schoolAddress} colSpan />
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* DOKUMEN IDENTITAS KARTU PELAJAR */}
+        <section className="mt-12">
+          <div className="mb-6">
+            <div className="flex items-center gap-1 text-s font-bold">
+              <Camera size={20} /> Dokumen Identitas
+            </div>
+            <p className="text-[13px] text-gray-500 font-medium font-sans">
+              Kartu identitas digunakan untuk verifikasi status kepesertaan Anda
+            </p>
+          </div>
+          
+          <div className="rounded-md border border-gray-300 p-6 bg-white">
+            {isEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="flex flex-col">
+                  <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">
+                    {country === "indonesia" ? "Foto Kartu Pelajar / Mahasiswa" : "Student ID Card Photo"}
+                  </label>
+                  <div className="flex items-center gap-4">
+                    {previewIdPhoto && (
+                      <div className="h-16 w-24 overflow-hidden rounded bg-gray-100 border border-gray-200 flex-shrink-0">
+                        <img src={previewIdPhoto} alt="ID Card" className="h-full w-full object-cover" />
+                      </div>
+                    )}
+                    <label className="flex h-11 px-4 cursor-pointer items-center justify-center gap-2 rounded bg-gray-100 border border-gray-300 text-sm text-gray-700 hover:bg-gray-200 transition-colors">
+                      <Camera size={18} />
+                      {previewIdPhoto ? "Ganti Foto" : "Unggah Foto"}
+                      <input type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={handleIdPhotoSelect} />
+                    </label>
+                  </div>
                 </div>
-                <div className="col-span-2">
-                  <Field label={jenjang === "college" ? "College/University Address" : "School Address"} value={schoolAddress} onChange={setSchoolAddress} as="textarea" placeholder={jenjang === "college" ? "College/University Address" : "School Address"} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="md:col-span-2 border border-[#E2E8F0] rounded-lg px-4 py-3 bg-white flex flex-col justify-center">
+                  <span className="text-[12px] text-gray-500 font-medium">{country === "indonesia" ? "Foto Kartu Identitas" : "ID Card Photo"}</span>
+                  <div className="mt-2">
+                    {previewIdPhoto ? (
+                      <a href={previewIdPhoto} target="_blank" rel="noopener noreferrer" className="inline-block overflow-hidden rounded border border-gray-200">
+                        <img src={previewIdPhoto} alt="ID Card" className="h-20 w-auto object-cover" />
+                      </a>
+                    ) : (
+                      <span className="text-[14px] font-bold text-gray-400 italic">Belum diunggah</span>
+                    )}
+                  </div>
                 </div>
-              </>
+              </div>
             )}
           </div>
         </section>

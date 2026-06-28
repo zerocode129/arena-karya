@@ -5,7 +5,7 @@ import InboxPopup from "@/components/ui/InboxPopup";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Home, CreditCard, Calendar, Users, User, UserSearch, ChevronRight } from "lucide-react";
+import { Home, CreditCard, IdCard, Calendar, Users, User, UserSearch, ChevronRight } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -129,7 +129,7 @@ export default function OrganizerLayout({
     // Daftar Menu Sidebar
     const menuItems = [
         { name: "Dashboard", path: "/organizer/home", icon: Home },
-        { name: "Pembayaran", path: "/organizer/payment", icon: CreditCard },
+        { name: "Verifikasi", path: "/organizer/participant-verification", icon: IdCard },
         { name: "Event", path: "/organizer/event", icon: Calendar },
         { name: "Profil", path: "/organizer/profile", icon: User },
     ];
