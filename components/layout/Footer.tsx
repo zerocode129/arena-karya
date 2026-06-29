@@ -1,10 +1,38 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { MapPin, Mail, Phone, Send } from "lucide-react";
+import Toast from "../ui/Toast";
 
 export default function Footer() {
+  const [email, setEmail] = useState("");
+  const [toast, setToast] = useState({ show: false, type: "success", message: "" });
+
+  const showToast = (message: string, type: "success" | "error" | "warning" = "success") => {
+    setToast({ show: true, type, message });
+    setTimeout(() => setToast({ show: false, type: "success", message: "" }), 3000);
+  };
+
+  const handleSubscribe = () => {
+    if (!email) {
+      showToast("Harap masukkan alamat email Anda terlebih dahulu.", "warning");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      showToast("Format email tidak valid. Harap periksa kembali.", "error");
+      return;
+    }
+
+    showToast("Terima kasih! Anda berhasil berlangganan newsletter kami.", "success");
+    setEmail("");
+  };
+
   return (
-    <footer className="bg-[#0B1930] text-slate-300 pt-16 pb-8 px-6 md:px-10 mt-20 relative overflow-hidden">
+    <footer className="bg-[#0B1930] text-slate-300 pt-16 pb-8 px-6 md:px-10 relative overflow-hidden">
       <div className="mx-auto max-w-6xl">
         
         {/* Subscribe Banner (Pre-footer) styled to template */}
@@ -25,13 +53,18 @@ export default function Footer() {
             <p className="text-blue-100 text-xs md:text-sm mt-1">Dapatkan informasi terbaru mengenai event dan kompetisi menarik.</p>
           </div>
 
-          <div className="w-full md:w-auto flex items-center bg-blue-800/40 rounded-full p-1 border border-blue-400/30 max-w-md">
+          <div className="w-full md:w-auto flex items-center bg-blue-800/40 rounded-full p-1 border border-blue-400/30 max-w-md overflow-hidden">
             <input 
               type="email" 
               placeholder="Email Anda" 
-              className="bg-transparent text-white placeholder-blue-200 text-sm px-4 py-2 focus:outline-none flex-grow"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="bg-transparent text-white placeholder-blue-200 text-sm px-4 py-2 focus:outline-none border-none outline-none flex-grow footer-autofill"
             />
-            <button className="bg-white text-[#1A73E8] hover:bg-blue-50 font-bold px-5 py-2 rounded-full text-xs md:text-sm transition-all shadow flex items-center gap-1.5 cursor-pointer">
+            <button 
+              onClick={handleSubscribe}
+              className="bg-white text-[#1A73E8] hover:bg-blue-50 font-bold px-5 py-2 rounded-full text-xs md:text-sm transition-all shadow flex items-center gap-1.5 cursor-pointer"
+            >
               <span>Subscribe</span>
               <Send className="w-3 h-3" />
             </button>
@@ -119,11 +152,11 @@ export default function Footer() {
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-[#1A73E8] shrink-0" />
-                <span className="text-xs text-slate-400">info@arenakarya.id</span>
+                <span className="text-xs text-slate-400">arenakarya.cs@gmail.com</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-[#1A73E8] shrink-0" />
-                <span className="text-xs text-slate-400">(024) 76922629</span>
+                <span className="text-xs text-slate-400">081328872526</span>
               </div>
             </div>
           </div>
@@ -140,6 +173,7 @@ export default function Footer() {
         </div>
 
       </div>
+      <Toast show={toast.show} type={toast.type} message={toast.message} />
     </footer>
   );
 }

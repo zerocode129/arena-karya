@@ -17,7 +17,7 @@ import { getPosterUrl } from "@/services/url/getPosterUrl";
 export default function ParticipantCompetitionDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const lombaId = params.competitionId as string;
+  const lombaId = (params?.competitionId || "") as string;
 
   const [loading, setLoading] = useState(true);
   const [expandedTab, setExpandedTab] = useState<string>("");

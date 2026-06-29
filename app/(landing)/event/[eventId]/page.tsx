@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, Flag } from 'lucide-react';
+import { ChevronLeft, Flag, ChevronRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useParams, useRouter } from 'next/navigation';
 import PosterModal from '@/components/ui/PosterModal';
@@ -23,7 +23,7 @@ const formatTanggal = (dateString: string) => {
 export default function EventDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const eventId = params.eventId as string;
+  const eventId = (params?.eventId || "") as string;
 
   const [event, setEvent] = useState<any>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -93,7 +93,6 @@ export default function EventDetailPage() {
   const jumlahLomba = activeCompetitions.length;
   
   const pelaksanaan = `${formatTanggal(event.start_date)} - ${formatTanggal(event.end_date)}`;
-  const biaya = event.registration_fee === 0 || !event.registration_fee ? 'Gratis' : `Rp ${event.registration_fee}`;
 
   // Kelompokkan Kompetisi berdasarkan tanggal published_at
   const groupedCompetitions = activeCompetitions.reduce((acc: any, comp: any) => {
@@ -112,23 +111,46 @@ export default function EventDetailPage() {
   const juknisUrl = event.event_guidebook ? guidebookData.publicUrl : '#';
 
   return (
-    <main className="min-h-screen pb-20 pt-20">
+    <main className="min-h-screen bg-[#F8FAFC] text-gray-900 pb-20">
+      {/* Banner Header Section */}
+      <section className="relative bg-[#0F2B5C] text-center pt-32 pb-20 overflow-hidden">
+        {/* Gradient Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0F2B5C]/90 via-[#0F2B5C]/75 to-[#F8FAFC]"></div>
+        
+        {/* Main Content inside Banner */}
+        <div className="relative z-10 max-w-4xl mx-auto px-6 text-center flex flex-col items-center">
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-2 text-xs md:text-sm font-semibold tracking-wider text-blue-300 uppercase mb-4 bg-blue-900/40 px-4 py-1.5 rounded-full border border-blue-800/30">
+            <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
+            <ChevronRight className="w-3.5 h-3.5" />
+            <Link href="/event" className="hover:text-white transition-colors">Daftar Event</Link>
+            <ChevronRight className="w-3.5 h-3.5" />
+            <span className="text-white">Detail</span>
+          </div>
+          
+          {/* Title */}
+          <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold text-white tracking-tight leading-tight mb-6 drop-shadow-md">
+            Detail Event
+          </h1>
+        </div>
+      </section>
+
       <div className="max-w-6xl mx-auto px-4 pt-8">
         
-        {/* Tombol Kembali */}
+        {/* Tombol Kembali (Ghost Style) */}
         <Link 
           href="/event" 
-          className="inline-flex items-center gap-2 bg-primary hover:bg-[#3367d6] text-white font-medium px-4 py-2 rounded-lg transition-colors mb-8 shadow-sm"
+          className="inline-flex items-center gap-1.5 text-gray-500 hover:text-[#1A73E8] font-medium text-sm transition-colors mb-6"
         >
-          <ChevronLeft className="h-5 w-5" />
-          Kembali
+          <ChevronLeft className="h-4 w-4" />
+          Kembali ke Daftar Event
         </Link>
 
         {/* --- SECTION ATAS: POSTER & DESKRIPSI --- */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-12">
           {/* Kolom Kiri: Poster */}
           <div className="lg:col-span-5">
-            <div className="bg-white p-3 rounded-3xl shadow-md border border-gray-100 sticky top-24 min-h-[600px]">
+            <div className="bg-white p-3 rounded-3xl border border-padded-white sticky top-24 min-h-[600px]">
               <div className="relative w-full h-full aspect-[3/4] bg-gray-100 rounded-2xl overflow-hidden">
                 {(() => {
                   const imageUrl = getPosterUrl(event.poster, '/hackathon.png');
@@ -144,20 +166,18 @@ export default function EventDetailPage() {
           {/* Kolom Kanan: Detail & Aksi */}
           <div className="lg:col-span-7 flex flex-col gap-6">
             {/* Card Info Utama */}
-            <div className="bg-white p-6 rounded-2xl border border-[#bed3f3] shadow-sm">
+            <div className="bg-white p-6 rounded-2xl border border-padded-white">
               <p className="text-[#4285F4] font-semibold text-lg mb-1">{namaPenyelenggara}</p>
               <h1 className="text-4xl font-extrabold text-[#4285F4] mb-3">{event.event_name}</h1>
               <div className="flex flex-wrap items-center text-sm text-[#4285F4] font-medium gap-2">
                 <span>{jumlahLomba} Jenis Lomba</span>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#4285F4]"></span>
                 <span>{pelaksanaan}</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#4285F4]"></span>
-                <span>{biaya}</span>
               </div>
             </div>
 
             {/* Card Deskripsi */}
-            <div className="bg-white p-6 rounded-2xl border border-[#bed3f3] shadow-sm flex flex-col">
+            <div className="bg-white p-6 rounded-2xl border border-padded-white flex flex-col">
               <h2 className="text-xl font-bold mb-3 text-gray-900">Deskripsi Event</h2>
                 <div className="text-gray-600 leading-relaxed text-sm lg:text-base h-48 overflow-y-auto pr-2">
                   {event.description || 'Tidak ada deskripsi event.'}
@@ -208,10 +228,10 @@ export default function EventDetailPage() {
         </div>
 
         {/* SECTION BAWAH: TIMELINE / JADWAL */}
-        <div className="max-w-4xl">
+        <div className="max-w">
           {Object.keys(groupedCompetitions).map((date, idx) => (
             <div key={idx} className="mb-8">
-              <h3 className="text-xl font-bold text-gray-900 mb-4">{date}</h3>
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Daftar Lomba</h3>
               <div className="flex flex-col gap-3">
                 {groupedCompetitions[date].map((item: any, itemIdx: number) => {
                   // Mapping tipe dari database
@@ -220,7 +240,7 @@ export default function EventDetailPage() {
                                     : item.type || 'Tidak ditentukan';
 
                   return (
-                    <div key={itemIdx} className="bg-white p-4 lg:p-5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-5">
+                    <div key={itemIdx} className="bg-white p-4 lg:p-5 rounded-xl border border-padded-white flex items-center gap-5">
                       <div className="p-2 bg-gray-50 rounded-lg">
                         <Flag className="h-6 w-6 text-gray-700" />
                       </div>

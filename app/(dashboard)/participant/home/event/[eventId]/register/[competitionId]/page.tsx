@@ -51,7 +51,7 @@ export default function CompetitionRegistrationPage() {
   // Form states
   const [teamName, setTeamName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [members, setMembers] = useState<any[]>([]); // List of added members
+  const [members, setMembers] = useState<any[]>([]);
 
   // Search states
   const [searchQuery, setSearchQuery] = useState('');

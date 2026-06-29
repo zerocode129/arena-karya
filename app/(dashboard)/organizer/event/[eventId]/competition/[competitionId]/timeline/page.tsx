@@ -11,7 +11,7 @@ import TimelineActionCards from "@/components/competition/organizer/TimelineActi
 export default function OrganizerTimelinePage() {
   const params = useParams();
   const router = useRouter();
-  const competitionId = params.competitionId as string;
+  const competitionId = (params?.competitionId || "") as string;
 
   const [competition, setCompetition] = useState<any>(null);
   const [groupedStages, setGroupedStages] = useState<any[]>([]);

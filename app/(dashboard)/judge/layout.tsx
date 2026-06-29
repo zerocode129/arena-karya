@@ -14,7 +14,7 @@ export default function JudgeLayout({
 }: {
     children: React.ReactNode;
 }) {
-    const pathname = usePathname();
+    const pathname = usePathname() || "";
 
     // State untuk menyimpan data user
     const [userData, setUserData] = useState({

@@ -69,16 +69,13 @@ export default function Hero() {
         </svg>
       </div>
 
-      {/* Floating Outline Icons from the template */}
       {/* Left Floating Trophy */}
-      <div className="absolute left-8 md:left-20 top-1/2 -translate-y-1/2 w-16 h-16 md:w-20 md:h-20 rounded-full border border-white/20 flex items-center justify-center opacity-30 animate-pulse pointer-events-none">
-        <div className="w-12 h-12 md:w-16 md:h-16 rounded-full border border-dashed border-white/30 flex items-center justify-center">
-          <Trophy className="w-6 h-6 md:w-8 md:h-8 text-white" />
-        </div>
+      <div className="absolute left-8 md:left-20 top-1/2 -translate-y-1/2 flex items-center justify-center opacity-30 animate-pulse pointer-events-none">
+        <Trophy className="w-6 h-6 md:w-8 md:h-8 text-white" />
       </div>
 
       {/* Right Floating Award */}
-      <div className="absolute right-8 md:right-20 top-1/3 w-16 h-16 md:w-24 md:h-24 border border-dashed border-white/20 flex items-center justify-center opacity-30 animate-bounce pointer-events-none" style={{ animationDuration: '6s' }}>
+      <div className="absolute right-8 md:right-20 top-1/3 flex items-center justify-center opacity-30 animate-bounce pointer-events-none" style={{ animationDuration: '6s' }}>
         <Award className="w-8 h-8 md:w-12 md:h-12 text-white" />
       </div>
 

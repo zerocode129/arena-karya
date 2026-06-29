@@ -44,7 +44,7 @@ export default function Roles() {
   return (
     <section id="roles" className="py-28 bg-[#F8FAFC] relative overflow-hidden">
       <div className="mx-auto max-w-6xl px-6 relative z-10 w-full text-center">
-        
+
         {/* Header */}
         <div className="mb-20">
           <span className="text-[#1A73E8] font-bold text-xs md:text-sm tracking-widest uppercase block mb-3">
@@ -60,7 +60,7 @@ export default function Roles() {
           {cards.map((card, idx) => {
             const Icon = card.icon;
             return (
-              <div 
+              <div
                 key={idx}
                 className="group bg-white rounded-2xl border border-slate-100 shadow-[0_10px_30px_rgba(15,43,92,0.04)] hover:shadow-[0_20px_40px_rgba(15,43,92,0.08)] transition-all duration-300 pt-16 pb-10 px-8 flex flex-col items-center relative"
               >
@@ -75,13 +75,13 @@ export default function Roles() {
                 <h3 className="font-serif text-xl font-bold text-[#0F2B5C] mb-4 group-hover:text-[#1A73E8] transition-colors duration-300">
                   {card.title}
                 </h3>
-                
+
                 <p className="text-gray-500 text-sm leading-relaxed text-center mb-8 flex-grow">
                   {card.desc}
                 </p>
 
                 {/* Bottom Circle Arrow Button */}
-                <Link 
+                <Link
                   href={card.link}
                   className="w-10 h-10 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 group-hover:border-[#1A73E8] group-hover:bg-[#1A73E8] group-hover:text-white transition-all duration-300"
                 >

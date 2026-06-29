@@ -14,7 +14,7 @@ export default function OrganizerLayout({
 }: {
     children: React.ReactNode;
 }) {
-    const pathname = usePathname();
+    const pathname = usePathname() || "";
 
     // State untuk menyimpan data yang di-fetch dari Supabase
     const [userData, setUserData] = useState({

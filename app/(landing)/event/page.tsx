@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Search, Filter, User, MapPin, Calendar, List, Banknote } from 'lucide-react';
+import { Search, Filter, User, MapPin, Calendar, List, Banknote, ChevronRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PosterModal from '@/components/ui/PosterModal';
 
@@ -101,10 +101,30 @@ export default function EventPage() {
   }, [searchQuery, sortOrder]);
 
   return (
-    <main className="min-h-screen bg-white text-gray-900 pb-20 pt-28 ">
+    <main className="min-h-screen bg-[#F8FAFC] text-gray-900 pb-20">
+      {/* Banner Header Section */}
+      <section className="relative bg-[#0F2B5C] text-center pt-32 pb-20 overflow-hidden">
+        {/* Gradient Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0F2B5C]/90 via-[#0F2B5C]/75 to-[#F8FAFC]"></div>
+        
+        {/* Main Content inside Banner */}
+        <div className="relative z-10 max-w-4xl mx-auto px-6 text-center flex flex-col items-center">
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-2 text-xs md:text-sm font-semibold tracking-wider text-blue-300 uppercase mb-4 bg-blue-900/40 px-4 py-1.5 rounded-full border border-blue-800/30">
+            <Link href="/" className="hover:text-white transition-colors">Beranda</Link>
+            <ChevronRight className="w-3.5 h-3.5" />
+            <span className="text-white">Daftar Event</span>
+          </div>
+          
+          {/* Title */}
+          <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold text-white tracking-tight leading-tight mb-6 drop-shadow-md">
+            Cari Event
+          </h1>
+        </div>
+      </section>
+
       {/* Search Section */}
       <section className="flex flex-col items-center pb-12 px-4 text-center">
-        <h1 className="text-4xl font-extrabold mb-2">Cari Event</h1>
         
         {/* Container Search & Filter */}
         <div ref={filterRef} className="relative w-full max-w-3xl mt-6">
@@ -115,7 +135,7 @@ export default function EventPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="block w-full pl-12 pr-14 py-3 border border-gray-300 rounded-full focus:ring-2 focus:ring-[#4285F4] outline-none shadow-sm transition-all"
-            placeholder="Cari Hackaton..."
+            placeholder="Cari Event..."
           />
           
           {/* Tombol Filter */}
@@ -163,7 +183,7 @@ export default function EventPage() {
       </section>
 
       {/* Grid List Event */}
-      <section className="max-w-6xl mx-auto px-4">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header Event Berlangsung */}
         <div className="mb-8 text-left">
           <h2 className="text-4xl font-extrabold text-gray-900 mb-2">
@@ -174,13 +194,13 @@ export default function EventPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
           {isLoading ? (
-            <div className="col-span-1 md:col-span-2 text-center py-10 text-gray-500 font-medium">
+            <div className="col-span-1 md:col-span-2 lg:col-span-3 text-center py-10 text-gray-500 font-medium">
               Memuat event...
             </div>
           ) : events.length === 0 ? (
-            <div className="col-span-1 md:col-span-2 text-center py-10 text-gray-500 font-medium">
+            <div className="col-span-1 md:col-span-2 lg:col-span-3 text-center py-10 text-gray-500 font-medium">
               Event yang kamu cari tidak ditemukan.
             </div>
           ) : (
@@ -200,59 +220,103 @@ export default function EventPage() {
               const imageUrl = getPosterUrl(event.poster, '/hackathon.png');
               
               return (
-                <div key={event.event_id} className="bg-white border border-[#bed3f3] rounded-2xl overflow-hidden shadow-sm flex flex-col transition-all hover:shadow-md">
+                <div key={event.event_id} className="group relative bg-white border border-slate-100 rounded-3xl shadow-[0_10px_30px_rgba(0,0,0,0.03)] flex flex-col transition-all duration-300 hover:border-blue-100 hover:shadow-[0_20px_40px_rgba(26,115,232,0.08)] hover:-translate-y-2">
                   
                   {/* Bagian Gambar */}
-                  <div className="w-full aspect-[4/5] relative bg-gray-100 overflow-hidden"> 
+                  <div className="w-full aspect-[4/5] relative bg-slate-50 rounded-t-3xl overflow-hidden"> 
                     <PosterModal src={imageUrl} alt={event.event_name || 'Poster Event'} />
                   </div>
 
                   {/* Konten */}
-                  <div className="p-6 flex flex-col flex-grow">
-                    <h3 className="text-2xl font-bold mb-1">{event.event_name}</h3>
-                    <p className="text-gray-500 mb-6 line-clamp-2">{event.description}</p>
+                  <div className="p-6 md:p-8 flex flex-col flex-grow">
+                    <div className="relative group/title-tooltip mb-2">
+                      <h3 className="text-xl md:text-2xl font-bold text-slate-800 group-hover:text-[#1A73E8] transition-colors line-clamp-1">{event.event_name}</h3>
+                      {/* Tooltip */}
+                      <div className="invisible opacity-0 group-hover/title-tooltip:visible group-hover/title-tooltip:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl transition-all duration-300 z-50 pointer-events-none text-center">
+                        <div className="absolute top-full left-1/2 -translate-x-1/2 border-6 border-transparent border-t-slate-900"></div>
+                        {event.event_name}
+                      </div>
+                    </div>
 
-                    <div className="space-y-3 mb-8 flex-grow">
+                    <div className="relative group/desc-tooltip mb-6">
+                      <p className="text-sm text-slate-500 line-clamp-2 leading-relaxed">{event.description}</p>
+                      {/* Tooltip */}
+                      <div className="invisible opacity-0 group-hover/desc-tooltip:visible group-hover/desc-tooltip:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-72 p-4 bg-slate-900 text-white text-xs rounded-xl shadow-xl transition-all duration-300 z-50 pointer-events-none leading-relaxed">
+                        <div className="absolute top-full left-1/2 -translate-x-1/2 border-6 border-transparent border-t-slate-900"></div>
+                        {event.description}
+                      </div>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="w-full h-[1px] bg-slate-100 mb-6"></div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 flex-grow">
                       {/* Penyelenggara */}
-                      <div className="flex items-center">
-                        <User className="h-6 w-6 mr-4 text-black" />
-                        <div className="flex flex-col">
-                          <span className="text-xs text-gray-500">Penyelenggara</span>
-                          <span className="text-sm font-semibold leading-tight">{namaPenyelenggara}</span>
+                      <div className="flex items-center gap-3">
+                        <div className="shrink-0 p-2 bg-blue-50 text-[#1A73E8] rounded-xl">
+                          <User className="h-4.5 w-4.5" />
+                        </div>
+                        <div className="flex flex-col relative group/peny-tooltip">
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Penyelenggara</span>
+                          <span className="text-[13px] font-bold text-slate-700 leading-tight line-clamp-1">{namaPenyelenggara}</span>
+                          {/* Tooltip */}
+                          <div className="invisible opacity-0 group-hover/peny-tooltip:visible group-hover/peny-tooltip:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-slate-900 text-white text-xs rounded-lg shadow-xl transition-all duration-300 z-50 pointer-events-none text-center">
+                            <div className="absolute top-full left-1/2 -translate-x-1/2 border-6 border-transparent border-t-slate-900"></div>
+                            {namaPenyelenggara}
+                          </div>
                         </div>
                       </div>
 
                       {/* Lokasi */}
-                      <div className="flex items-center">
-                        <MapPin className="h-6 w-6 mr-4 text-black" />
-                        <div className="flex flex-col">
-                          <span className="text-xs text-gray-500">Lokasi</span>
-                          <span className="text-sm font-semibold leading-tight">{event.location || 'Semarang'}</span>
+                      <div className="flex items-center gap-3">
+                        <div className="shrink-0 p-2 bg-blue-50 text-[#1A73E8] rounded-xl">
+                          <MapPin className="h-4.5 w-4.5" />
+                        </div>
+                        <div className="flex flex-col relative group/lok-tooltip">
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Lokasi</span>
+                          <span className="text-[13px] font-bold text-slate-700 leading-tight line-clamp-1">{event.location || 'Semarang'}</span>
+                          {/* Tooltip */}
+                          <div className="invisible opacity-0 group-hover/lok-tooltip:visible group-hover/lok-tooltip:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-slate-900 text-white text-xs rounded-lg shadow-xl transition-all duration-300 z-50 pointer-events-none text-center">
+                            <div className="absolute top-full left-1/2 -translate-x-1/2 border-6 border-transparent border-t-slate-900"></div>
+                            {event.location || 'Semarang'}
+                          </div>
                         </div>
                       </div>
 
                       {/* Pelaksanaan */}
-                      <div className="flex items-center">
-                        <Calendar className="h-6 w-6 mr-4 text-black" />
-                        <div className="flex flex-col">
-                          <span className="text-xs text-gray-500">Pelaksanaan</span>
-                          <span className="text-sm font-semibold leading-tight">{pelaksanaan}</span>
+                      <div className="flex items-center gap-3">
+                        <div className="shrink-0 p-2 bg-blue-50 text-[#1A73E8] rounded-xl">
+                          <Calendar className="h-4.5 w-4.5" />
+                        </div>
+                        <div className="flex flex-col relative group/pel-tooltip">
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Pelaksanaan</span>
+                          <span className="text-[13px] font-bold text-slate-700 leading-tight line-clamp-1">{pelaksanaan}</span>
+                          {/* Tooltip */}
+                          <div className="invisible opacity-0 group-hover/pel-tooltip:visible group-hover/pel-tooltip:opacity-100 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2.5 bg-slate-900 text-white text-xs rounded-lg shadow-xl transition-all duration-300 z-50 pointer-events-none text-center">
+                            <div className="absolute top-full left-1/2 -translate-x-1/2 border-6 border-transparent border-t-slate-900"></div>
+                            {pelaksanaan}
+                          </div>
                         </div>
                       </div>
 
                       {/* Jumlah Lomba */}
-                      <div className="flex items-center">
-                        <List className="h-6 w-6 mr-4 text-black" />
+                      <div className="flex items-center gap-3">
+                        <div className="shrink-0 p-2 bg-blue-50 text-[#1A73E8] rounded-xl">
+                          <List className="h-4.5 w-4.5" />
+                        </div>
                         <div className="flex flex-col">
-                          <span className="text-xs text-gray-500">Jumlah Lomba</span>
-                          <span className="text-sm font-semibold leading-tight">{jumlahLomba}</span>
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Jumlah Lomba</span>
+                          <span className="text-[13px] font-bold text-slate-700 leading-tight">{jumlahLomba} Lomba</span>
                         </div>
                       </div>
                     </div>
 
+                    {/* Divider */}
+                    <div className="w-full h-[1px] bg-slate-100 mb-6"></div>
+
                     <Link 
                       href={`/event/${event.event_id}`} 
-                      className="block w-full text-center bg-primary hover:bg-[#3367d6] text-white font-semibold py-3 rounded-xl transition-colors"
+                      className="block w-full text-center bg-[#1A73E8] hover:bg-blue-600 text-white font-bold py-3.5 rounded-xl transition-all duration-300 shadow-md shadow-blue-500/10 hover:shadow-lg hover:shadow-blue-500/25 hover:-translate-y-0.5 active:translate-y-0 text-sm"
                     >
                       Detail Event
                     </Link>

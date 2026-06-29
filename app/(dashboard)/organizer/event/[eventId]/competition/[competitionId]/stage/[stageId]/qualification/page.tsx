@@ -11,8 +11,8 @@ import CompetitionHeaderCard from "@/components/competition/organizer/Competitio
 export default function QualificationPage() {
   const params = useParams();
   const router = useRouter();
-  const competitionId = params.competitionId as string;
-  const stageId = params.stageId as string;
+  const competitionId = (params?.competitionId || "") as string;
+  const stageId = (params?.stageId || "") as string;
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

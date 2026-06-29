@@ -12,8 +12,8 @@ import { UploadCertificateModal } from "@/components/competition/organizer/Uploa
 export default function AwardsPage() {
   const params = useParams();
   const router = useRouter();
-  const eventId = params.eventId as string;
-  const competitionId = params.competitionId as string;
+  const eventId = (params?.eventId || "") as string;
+  const competitionId = (params?.competitionId || "") as string;
 
   const [loading, setLoading] = useState(true);
   const [competition, setCompetition] = useState<any>(null);
