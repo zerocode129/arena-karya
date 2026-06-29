@@ -76,7 +76,7 @@ export default function CompetitionRegistrationPage() {
     type: 'success'
   });
 
-  const showToast = (message: string, type: 'success' | 'error') => {
+  const showToast = (message: string, type: 'success' | 'error' | 'warning') => {
     setToast({ show: true, message, type });
     setTimeout(() => {
       setToast(prev => ({ ...prev, show: false }));
@@ -250,6 +250,34 @@ export default function CompetitionRegistrationPage() {
 
       // Mapping data dan hapus yang sudah menjadi anggota
       const existingMemberIds = members.map(m => m.participant_id);
+      
+      const participantIds = participantsData?.map((p: any) => p.participant_id) || [];
+      
+      let existingMembersInComp: any[] = [];
+      let pendingInvitationsInComp: any[] = [];
+      
+      if (participantIds.length > 0) {
+        const { data: existing } = await supabase
+          .from('entry_members')
+          .select('participant_id, entries!inner(competition_id)')
+          .eq('entries.competition_id', competitionId)
+          .in('participant_id', participantIds);
+        existingMembersInComp = existing || [];
+          
+        const { data: pending } = await supabase
+          .from('member_invitations')
+          .select('participant_id, entries!inner(competition_id)')
+          .eq('status', 'pending')
+          .eq('entries.competition_id', competitionId)
+          .in('participant_id', participantIds);
+        pendingInvitationsInComp = pending || [];
+      }
+        
+      const alreadyJoinedParticipantIds = new Set([
+        ...(existingMembersInComp?.map((m: any) => m.participant_id) || []),
+        ...(pendingInvitationsInComp?.map((m: any) => m.participant_id) || [])
+      ]);
+
       const formattedData = profiles.map((user: any) => {
         const partData = participantsData?.find((p: any) => p.profile_id === user.id);
         const edu = Array.isArray(partData?.participant_education) 
@@ -260,7 +288,8 @@ export default function CompetitionRegistrationPage() {
           participant_id: partData?.participant_id,
           profiles: { username: user.username, profile_image: user.profile_image, phone: '-' },
           participant_education: partData?.participant_education,
-          hasIdCard: !!edu?.student_id_photo
+          hasIdCard: !!edu?.student_id_photo,
+          isAlreadyInOtherTeam: partData?.participant_id ? alreadyJoinedParticipantIds.has(partData.participant_id) : false
         };
       }).filter((u: any) => u.participant_id && !existingMemberIds.includes(u.participant_id));
 
@@ -276,8 +305,7 @@ export default function CompetitionRegistrationPage() {
   const addMember = (participant: any) => {
     const maxAllowedMembers = (competition?.team_size_max || 3) - 1;
     if (members.length >= maxAllowedMembers) {
-      showToast(`Jumlah anggota tim (termasuk ketua) maksimal ${competition?.team_size_max} orang.`, 'error');
-      return;
+      showToast(`Peringatan: Jumlah anggota tim (termasuk ketua) maksimal ${competition?.team_size_max} orang.`, 'warning');
     }
 
     const newMember = {
@@ -344,8 +372,7 @@ export default function CompetitionRegistrationPage() {
       }
       const totalMembers = members.length + 1;
       if (competition.team_size_min && totalMembers < competition.team_size_min) {
-        showToast(`Minimal jumlah tim adalah ${competition.team_size_min} orang.`, 'error');
-        return;
+        showToast(`Peringatan: Minimal jumlah tim adalah ${competition.team_size_min} orang.`, 'warning');
       }
     }
 
@@ -425,13 +452,22 @@ export default function CompetitionRegistrationPage() {
         throw entryError;
       }
 
-      // Insert array ke entry_members (Ketua + Anggota)
-      const membersToInsert = [
-        { entry_id: entryData.entry_id, participant_id: leaderParticipant.participant_id, role: 'leader' },
-        ...members.map(m => ({ entry_id: entryData.entry_id, participant_id: m.participant_id, role: 'member' }))
-      ];
-      const { error: membersError } = await supabase.from('entry_members').insert(membersToInsert);
-      if (membersError) throw membersError;
+      // Insert ketua ke entry_members
+      const { error: leaderError } = await supabase.from('entry_members').insert([
+        { entry_id: entryData.entry_id, participant_id: leaderParticipant.participant_id, role: 'leader' }
+      ]);
+      if (leaderError) throw leaderError;
+
+      // Insert anggota lain ke member_invitations
+      if (members.length > 0) {
+        const invitationsToInsert = members.map(m => ({
+          entry_id: entryData.entry_id,
+          participant_id: m.participant_id,
+          status: 'pending'
+        }));
+        const { error: inviteError } = await supabase.from('member_invitations').insert(invitationsToInsert);
+        if (inviteError) throw inviteError;
+      }
 
       // Insert ke entry_payments dengan status 'pending'
       const orderId = `INV-${competition.competition_id}-${Date.now()}`;
@@ -644,18 +680,24 @@ export default function CompetitionRegistrationPage() {
                               <p className="text-[10px] text-red-500 font-semibold italic mt-0.5">Belum unggah Kartu Pelajar</p>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => addMember(participant)}
-                            disabled={!participant.hasIdCard}
-                            className={`px-3 py-1 rounded text-xs font-semibold ${
-                              participant.hasIdCard 
-                                ? 'bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200' 
-                                : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
-                            }`}
-                          >
-                            Tambah
-                          </button>
+                          {participant.isAlreadyInOtherTeam ? (
+                            <span className="text-[10px] font-semibold text-red-600 bg-red-50 px-2 py-1 rounded border border-red-200 shrink-0">
+                              Sudah Terdaftar
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => addMember(participant)}
+                              disabled={!participant.hasIdCard}
+                              className={`px-3 py-1 rounded text-xs font-semibold ${
+                                participant.hasIdCard 
+                                  ? 'bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200' 
+                                  : 'bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed'
+                              }`}
+                            >
+                              Tambah
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>

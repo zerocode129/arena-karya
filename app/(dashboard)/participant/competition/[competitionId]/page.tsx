@@ -441,39 +441,77 @@ export default function ParticipantCompetitionDetailPage() {
 
   const searchUsersToInvite = async () => {
     if (!searchUsername) return;
-    const { data: profiles, error: profileError } = await supabase
-      .from('public_profiles')
-      .select(`id, username, profile_image, email`)
-      .eq('role_id', 4)
-      .or(`username.ilike.%${searchUsername}%,email.ilike.%${searchUsername}%`)
-      .limit(5);
+    try {
+      const { data: profiles, error: profileError } = await supabase
+        .from('public_profiles')
+        .select(`id, username, profile_image`)
+        .eq('role_id', 4)
+        .ilike('username', `%${searchUsername}%`)
+        .limit(5);
 
-    if (profileError || !profiles || profiles.length === 0) {
-      setSearchResults([]);
-      return;
+      if (profileError || !profiles || profiles.length === 0) {
+        setSearchResults([]);
+        return;
+      }
+
+      const profileIds = profiles.map((p: any) => p.id);
+      const { data: participants, error: partError } = await supabase
+        .from('participants')
+        .select(`
+          participant_id,
+          profile_id,
+          participant_education ( institution_name, student_id_photo )
+        `)
+        .in('profile_id', profileIds);
+
+      if (partError) return;
+
+      const participantIds = participants?.map((p: any) => p.participant_id) || [];
+      if (participantIds.length === 0) {
+        setSearchResults([]);
+        return;
+      }
+    
+    // Check if these participants are already in ANY team for THIS competition
+    const { data: existingMembers } = await supabase
+      .from('entry_members')
+      .select('participant_id, entries!inner(competition_id)')
+      .eq('entries.competition_id', competition.competition_id)
+      .in('participant_id', participantIds);
+
+    const { data: pendingInvitations } = await supabase
+      .from('member_invitations')
+      .select('participant_id, entries!inner(competition_id)')
+      .eq('status', 'pending')
+      .eq('entries.competition_id', competition.competition_id)
+      .in('participant_id', participantIds);
+
+    const alreadyJoinedParticipantIds = new Set([
+      ...(existingMembers?.map((m: any) => m.participant_id) || []),
+      ...(pendingInvitations?.map((m: any) => m.participant_id) || [])
+    ]);
+
+      const formattedData = profiles.map((user: any) => {
+        const partData = participants?.find((p: any) => p.profile_id === user.id);
+        const edu = Array.isArray(partData?.participant_education) 
+          ? partData?.participant_education[0] 
+          : partData?.participant_education;
+        return {
+          profile_id: user.id,
+          username: user.username,
+          profile_image: user.profile_image,
+          participant_education: partData?.participant_education,
+          hasIdCard: !!edu?.student_id_photo,
+          participant_id: partData?.participant_id,
+          isAlreadyInOtherTeam: partData?.participant_id ? alreadyJoinedParticipantIds.has(partData.participant_id) : false
+        };
+      }).filter((u: any) => u.participant_id);
+
+      setSearchResults(formattedData);
+    } catch (err) {
+      console.error('Error in searchUsersToInvite:', err);
+      showToast('Terjadi kesalahan saat mencari peserta.', 'error');
     }
-
-    const profileIds = profiles.map((p: any) => p.id);
-    const { data: participants, error: partError } = await supabase
-      .from('participants')
-      .select('participant_id, profile_id, country')
-      .in('profile_id', profileIds);
-
-    if (partError) return;
-
-    const formattedData = profiles.map((user: any) => {
-      const partData = participants?.find((p: any) => p.profile_id === user.id);
-      return {
-        profile_id: user.id,
-        username: user.username,
-        profile_image: user.profile_image,
-        email: user.email,
-        country: partData?.country,
-        participant_id: partData?.participant_id
-      };
-    }).filter((u: any) => u.participant_id);
-
-    setSearchResults(formattedData);
   };
 
   const handleInviteMember = async (participantId: number) => {
@@ -692,17 +730,31 @@ export default function ParticipantCompetitionDetailPage() {
                       </div>
                       <div className="flex flex-col">
                         <p className="text-sm font-bold text-gray-800">{user.username}</p>
-                        {user.email && <p className="text-xs text-gray-500">{user.email}</p>}
-                        {user.country && <p className="text-xs text-gray-400">{user.country}</p>}
+                        <p className="text-xs text-gray-500">
+                          Instansi: {user.participant_education?.[0]?.institution_name || user.participant_education?.institution_name || '-'}
+                        </p>
+                        {!user.hasIdCard && (
+                          <p className="text-[10px] text-red-500 font-semibold italic mt-0.5">Belum unggah Kartu Pelajar</p>
+                        )}
                       </div>
                     </div>
 
                     {isAlreadyInTeam ? (
                       <span className="text-sm font-semibold text-gray-400 bg-gray-100 px-2 py-1 rounded shrink-0">Sudah di Tim</span>
+                    ) : user.isAlreadyInOtherTeam ? (
+                      <span className="text-sm font-semibold text-red-600 bg-red-50 px-2 py-1 rounded border border-red-200 shrink-0">Sudah Terdaftar</span>
                     ) : hasPendingInvite ? (
                       <span className="text-sm font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-200 shrink-0">Undangan Dikirim</span>
                     ) : (
-                      <button onClick={() => handleInviteMember(user.participant_id)} className="text-sm bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-md font-semibold text-blue-600 transition-colors shrink-0">
+                      <button 
+                        onClick={() => handleInviteMember(user.participant_id)} 
+                        disabled={!user.hasIdCard}
+                        className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-colors shrink-0 ${
+                          user.hasIdCard 
+                            ? 'bg-blue-50 hover:bg-blue-100 text-blue-600' 
+                            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                        }`}
+                      >
                         Tambah
                       </button>
                     )}
