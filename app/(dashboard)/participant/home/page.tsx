@@ -52,7 +52,7 @@ export default function EventDashboard() {
   const [sortOrder, setSortOrder] = useState('Terbaru');
 
   // STATE UNTUK PAGINATION
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Reset ke halaman 1 jika ada perubahan filter atau pencarian

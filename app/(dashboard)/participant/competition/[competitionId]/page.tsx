@@ -272,14 +272,16 @@ export default function ParticipantCompetitionDetailPage() {
         return { ...stage, isActiveUI: isBlue, stage_timelines: stageTimelines, stage_participant: stageParticipant };
       });
 
-      // 3. Logika Auto-Eliminasi Jika Melewati Timeline Registrasi & Belum Bayar
+      // 3. Logika Auto-Eliminasi & Auto-Kualifikasi (Lazy Update)
       const regStageIndex = processedStages.findIndex((s: any) => s.stage_type === 'registration');
       if (regStageIndex !== -1) {
         const regStage = processedStages[regStageIndex];
         const regTimeline = regStage.stage_timelines.find((t: any) => t.timeline_type === 'registration');
-        const sp = regStage.stage_participant;
-        const hasPayment = !!payment?.proof_image;
+        let sp = regStage.stage_participant;
+        const hasPayment = payment?.status === 'success' || payment?.status === 'verified';
 
+        // A. Auto Eliminasi Jika Telat Bayar
+        /* DIBLOK SEMENTARA 
         if (regTimeline && new Date(regTimeline.end_date) < now && !hasPayment && sp?.qualification_status !== 'eliminated') {
           const { data: upsertedSp } = await supabase
             .from('stage_participants')
@@ -291,7 +293,59 @@ export default function ParticipantCompetitionDetailPage() {
             }, { onConflict: 'stage_id, entry_id' })
             .select().single();
 
-          processedStages[regStageIndex].stage_participant = upsertedSp;
+          sp = upsertedSp;
+          processedStages[regStageIndex].stage_participant = sp;
+        }
+        */
+
+        // B. Lazy Update Auto-Kualifikasi pas Babak Selanjutnya Dimulai
+        const nextStageIndex = regStageIndex + 1;
+        if (nextStageIndex < processedStages.length) {
+          const nextStage = processedStages[nextStageIndex];
+          const isNextStageStarted = new Date(nextStage.start_date) <= now;
+
+          if (isNextStageStarted && sp?.qualification_status === 'pending') {
+            const minSize = entry.competitions.team_size_min || 1;
+            const meetMinParticipants = membersWithProfiles.length >= minSize;
+            const allVerified = membersWithProfiles.every((m: any) => m.status === 'verified');
+            
+            if (hasPayment && meetMinParticipants && allVerified) {
+              // Kualifikasi Diterima
+              const { data: updatedSp } = await supabase
+                .from('stage_participants')
+                .upsert({
+                  stage_participant_id: sp?.stage_participant_id,
+                  stage_id: regStage.stage_id,
+                  entry_id: parseInt(lombaId),
+                  qualification_status: 'qualified'
+                }, { onConflict: 'stage_id, entry_id' })
+                .select().single();
+  
+              processedStages[regStageIndex].stage_participant = updatedSp;
+  
+              // Masukkan ke stage berikutnya
+              await supabase
+                .from('stage_participants')
+                .upsert({
+                  stage_id: nextStage.stage_id,
+                  entry_id: parseInt(lombaId),
+                  qualification_status: 'pending'
+                }, { onConflict: 'stage_id, entry_id' });
+            } else {
+              // Tidak Memenuhi Syarat -> Eliminasi
+              const { data: updatedSp } = await supabase
+                .from('stage_participants')
+                .upsert({
+                  stage_participant_id: sp?.stage_participant_id,
+                  stage_id: regStage.stage_id,
+                  entry_id: parseInt(lombaId),
+                  qualification_status: 'eliminated'
+                }, { onConflict: 'stage_id, entry_id' })
+                .select().single();
+  
+              processedStages[regStageIndex].stage_participant = updatedSp;
+            }
+          }
         }
       }
 
@@ -323,6 +377,31 @@ export default function ParticipantCompetitionDetailPage() {
     try {
       const orderId = `INV-${lombaId}-${Date.now()}`;
       const amount = Math.round(competition.price || 0);
+
+      if (amount <= 0) {
+        if (paymentData?.payment_id) {
+          const { error: updateError } = await supabase
+            .from('entry_payments')
+            .update({ order_id: orderId, amount: amount, status: 'success' })
+            .eq('payment_id', paymentData.payment_id);
+          if (updateError) throw updateError;
+        } else {
+          const { error: insertError } = await supabase
+            .from('entry_payments')
+            .insert({
+              order_id: orderId,
+              competition_id: competition.competition_id,
+              entry_id: parseInt(lombaId),
+              amount: amount,
+              status: 'success'
+            });
+          if (insertError) throw insertError;
+        }
+        showToast("Lomba ini gratis! Pendaftaran Anda berhasil.", "success");
+        fetchDetailLomba();
+        setIsProcessingPay(false);
+        return;
+      }
 
       // Simpan/Update data awal sebagai 'pending'
       if (paymentData?.payment_id) {
@@ -359,7 +438,7 @@ export default function ParticipantCompetitionDetailPage() {
       });
 
       const data = await res.json();
-      if (!res.ok || !data.token) throw new Error("Gagal mendapatkan token");
+      if (!res.ok || !data.token) throw new Error("Gagal mendapatkan token: " + (data.error || res.statusText));
 
       // Panggil Popup Snap
       // @ts-ignore
@@ -370,7 +449,7 @@ export default function ParticipantCompetitionDetailPage() {
             .update({ status: 'success' })
             .eq('order_id', orderId);
 
-          showToast("Pembayaran berhasil! Silakan unggah bukti tangkapan layar.", "success");
+          showToast("Pembayaran berhasil!", "success");
           fetchDetailLomba();
         },
         onPending: function () {

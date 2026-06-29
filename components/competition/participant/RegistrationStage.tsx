@@ -47,20 +47,25 @@ export default function RegistrationStage({
   const isVerified = paymentData?.status === 'verified';
   const isEliminated = tahap.stage_participant?.qualification_status === 'eliminated';
 
+  const isStageLocked = tahap.status === 'not_started' || tahap.status === 'completed';
+
   // Pembayaran Midtrans dianggap selesai jika statusnya success atau verified
   const isPaidViaMidtrans = paymentData?.status === 'success' || paymentData?.status === 'verified';
 
   // Aksi bayar & batal dinonaktifkan jika waktu bayar habis, tereliminasi, sudah diverifikasi, atau Stage Start Date belum dimulai
-  const isActionDisabled = isPaymentExpired || isVerified || isEliminated || isStageNotStarted;
+  const isActionDisabled = isPaymentExpired || isVerified || isEliminated || isStageNotStarted || isStageLocked;
 
   // Aksi tim (Invite & Kick) dinonaktifkan jika Stage Start Date belum dimulai, Stage End Date habis, tereliminasi, atau sudah diverifikasi
-  const isTeamActionDisabled = isStageExpired || isVerified || isEliminated || isStageNotStarted;
+  const isTeamActionDisabled = isStageExpired || isVerified || isEliminated || isStageNotStarted || isStageLocked;
 
   const sortedMembers = [...members].sort((a, b) => {
     if (a.participants?.profiles?.id === currentUserId) return -1;
     if (b.participants?.profiles?.id === currentUserId) return 1;
     return 0;
   });
+
+  const allVerified = members.length > 0 && members.every((m: any) => m.status === 'verified');
+  const anyRejected = members.some((m: any) => m.status === 'rejected');
 
   // Helper competition type
   const getParticipantText = (competition: any) => {
@@ -118,16 +123,16 @@ export default function RegistrationStage({
                 status: "done"
               },
               {
-                title: "Pengiriman Bukti",
-                desc: `${getParticipantText(competition)} Peserta Mengirimkan Bukti Pembayaran`,
+                title: "Pembayaran",
+                desc: `${getParticipantText(competition)} Peserta Melakukan Pembayaran`,
                 icon: <UploadCloud size={18} strokeWidth={2.5} />,
-                status: paymentData?.proof_image ? "done" : (isEliminated ? "error" : "current")
+                status: isPaidViaMidtrans ? "done" : (isEliminated ? "error" : "current")
               },
               {
-                title: "Verifikasi Bukti",
-                desc: "Panitia sedang melakukan verifikasi",
+                title: "Verifikasi Peserta",
+                desc: "Panitia sedang melakukan verifikasi identitas tim",
                 icon: <Sparkles size={18} strokeWidth={2.5} />,
-                status: paymentData?.status === 'verified' ? "done" : (paymentData?.status === 'rejected' || isEliminated ? "error" : (paymentData?.proof_image ? "current" : "upcoming"))
+                status: allVerified ? "done" : (anyRejected || isEliminated ? "error" : (isPaidViaMidtrans ? "current" : "upcoming"))
               }
             ].map((item, idx, arr) => {
               const isLast = idx === arr.length - 1;
@@ -152,7 +157,7 @@ export default function RegistrationStage({
                     <div>
                       <h3 className="font-sans font-bold text-sm text-gray-900">{item.title}</h3>
                       <p className="font-sans text-sm text-gray-400 mt-0.5">{item.desc}</p>
-                      {isError && paymentData?.status === 'rejected' && <p className="text-sm font-bold text-red-500 mt-1">Ditolak - Harap kirim ulang bukti</p>}
+                      {isError && item.title === "Verifikasi Peserta" && anyRejected && <p className="text-sm font-bold text-red-500 mt-1">Ditolak - Terdapat identitas yang tidak valid</p>}
                     </div>
 
                     <div className="shrink-0 mt-1 flex items-center">
@@ -196,7 +201,7 @@ export default function RegistrationStage({
 
           {isPaymentExpired && !isVerified ? (
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4 flex items-center justify-center shadow-inner">
-              <p className="font-bold text-lg text-red-600">Batas waktu pengiriman bukti telah ditutup</p>
+              <p className="font-bold text-lg text-red-600">Batas waktu pembayaran telah ditutup</p>
             </div>
           ) : (
             <div className="bg-[#FFFDF0] border border-[#F0E6A0] rounded-xl p-4 mb-4 relative">
@@ -220,31 +225,14 @@ export default function RegistrationStage({
               <p className="text-s font-semibold mb-2"><span style={{ color: 'red' }} className="text-sm align-middle"> *</span> Harap diperhatikan, biaya pendaftaran yang sudah dibayarkan tidak dapat dikembalikan dalam kondisi apa pun.</p>
           </div>
 
-          {hasProof && (
+          {isPaidViaMidtrans && (
             <div className={`text-sm font-medium p-3 rounded-lg mb-4 flex items-start gap-2 border ${isVerified ? 'bg-green-50 text-green-700 border-green-200' : 'bg-yellow-50 text-yellow-800 border-yellow-200'}`}>
               {isVerified ? <CheckCircle2 size={14} className="shrink-0 mt-[1px] text-green-600" /> : <Hourglass size={14} className="shrink-0 mt-[1px] text-yellow-600" />}
-              <p>{isVerified ? "Pembayaran telah diverifikasi. Proses pendaftaran selesai." : "Bukti pembayaran telah terkirim. Panitia akan segera melakukan verifikasi."}</p>
+              <p>{isVerified ? "Pembayaran telah diverifikasi. Proses pendaftaran selesai." : "Pembayaran telah berhasil. Panitia akan segera melakukan verifikasi."}</p>
             </div>
           )}
 
-          {hasProof && (
-            <div className="mb-4">
-              <p className="text-s font-semibold mb-2">Preview Bukti:</p>
-              <div className="w-full h-40 relative bg-gray-50 rounded-lg border border-gray-200 flex items-center justify-center overflow-hidden p-2">
-                {uploadPreview || proofImageUrl ? (
-                  <img src={uploadPreview || proofImageUrl} alt="Bukti Pembayaran" className="max-w-full max-h-full object-contain rounded-md" />
-                ) : (
-                  <p className="text-sm text-gray-400 font-medium text-center">
-                    Gambar tidak dapat dimuat atau<br/>Bukti telah diunggah oleh Ketua Tim
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          <input type="file" className="hidden" ref={fileInputRef} onChange={handleUploadBukti} accept="image/*" disabled={isActionDisabled} />
-
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {/* Tombol Bayar Midtrans */}
             <button 
               disabled={isActionDisabled || isPaidViaMidtrans || isProcessingPay} 
@@ -253,19 +241,6 @@ export default function RegistrationStage({
             >
               <CreditCard size={14} /> 
               {isPaidViaMidtrans ? "Tagihan Lunas" : (isProcessingPay ? "Memproses..." : "Bayar Pendaftaran")}
-            </button>
-
-            {/* Tombol Kirim Bukti */}
-            <button 
-              onClick={() => fileInputRef.current?.click()} 
-              disabled={paymentData?.status === 'verified' || (!isPaidViaMidtrans && paymentData?.status !== 'rejected')} 
-              className={`text-sm font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 transition-colors ${(paymentData?.status === 'verified' || (!isPaidViaMidtrans && paymentData?.status !== 'rejected')) ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' : 'bg-[#3B71CA] hover:bg-blue-700 text-white shadow-sm'}`}
-            >
-              {paymentData?.status === 'verified' ? (
-                <><CheckCircle2 size={14} /> Bukti Diterima</>
-              ) : (
-                <><UploadCloud size={14} /> {hasProof ? "Kirim Ulang Bukti" : "Kirim Bukti"}</>
-              )}
             </button>
           </div>
         </div>

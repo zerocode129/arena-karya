@@ -38,6 +38,9 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
 
   // Timelines
   const submissionTl = tahap.stage_timelines?.find((t: any) => t.timeline_type === 'submission');
+  const presentationTl = tahap.stage_timelines?.find((t: any) => t.timeline_type === 'presentation');
+  const isPresentation = !!presentationTl;
+
   const judgingTl = tahap.stage_timelines?.find((t: any) => t.timeline_type === 'judging');
   const announcementTl = tahap.stage_timelines?.find((t: any) => t.timeline_type === 'announcement');
   const awardTl = tahap.stage_timelines?.find((t: any) => t.timeline_type === 'award');
@@ -60,6 +63,7 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
   const isSubmissionExpired = today > submissionEndDateObj;
   const isEliminated = stageParticipant?.qualification_status === 'eliminated';
   const isQualified = stageParticipant?.qualification_status === 'qualified';
+  const isStageLocked = tahap.status === 'not_started' || tahap.status === 'completed';
 
   // Helper Selisih Hari Pengumuman
   const announcementStartDateObj = new Date(announcementTl?.start_date || tahap.end_date);
@@ -130,21 +134,6 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
           }
         }
       }
-
-      // Auto Eliminate jika lewat batas waktu dan belum submit
-      if (!data && isSubmissionExpired && stageParticipant?.qualification_status !== 'eliminated') {
-        const { data: updatedSp } = await supabase
-          .from('stage_participants')
-          .upsert({
-            stage_participant_id: stageParticipant?.stage_participant_id,
-            stage_id: tahap.stage_id,
-            entry_id: entryData.entry_id,
-            qualification_status: 'eliminated'
-          }, { onConflict: 'stage_id, entry_id' })
-          .select().single();
-
-        if (updatedSp) setStageParticipant(updatedSp);
-      }
     } catch (error) {
       console.log("Belum ada submission atau error fetch");
     } finally {
@@ -173,10 +162,12 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
   // Konfigurasi Item Timeline Dasar
   const timelineItems = [
     {
-      title: "Pengiriman Karya",
-      desc: `${getParticipantText(competition)} Peserta Mengirimkan Karya terbaik Mereka ke Website`,
-      status: subStatus,
-      icon: <UploadCloud size={18} strokeWidth={2.5} />
+      title: isPresentation ? "Presentasi" : "Pengiriman Karya",
+      desc: isPresentation 
+        ? `${getParticipantText(competition)} Peserta Melakukan Presentasi Karya` 
+        : `${getParticipantText(competition)} Peserta Mengirimkan Karya terbaik Mereka ke Website`,
+      status: isPresentation ? getTimelineStatus(presentationTl) : subStatus,
+      icon: isPresentation ? <Clock size={18} strokeWidth={2.5} /> : <UploadCloud size={18} strokeWidth={2.5} />
     },
     {
       title: "Penjurian",
@@ -316,80 +307,104 @@ export default function SubmissionStage({ tahap, competition, currentUserId, eve
           </div>
         </div>
 
-        {/* CARD PENGIRIMAN KARYA */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          {!submissionData ? (
-            // BELUM UPLOAD
+        {/* CARD PRESENTASI / PENGIRIMAN KARYA */}
+        {isPresentation ? (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="p-6">
-              <h2 className="font-bold text-lg text-primary">Unggah Karya</h2>
-              <p className="text-sm text-primary mb-6">Silahkan unggah karya {getParticipantText(competition)} Anda sesuai dengan ketentuan lomba</p>
-
-              <div className="border-t border-gray-100 pt-5 flex justify-between items-center mb-6">
-                <div>
-                  <h3 className="font-bold text-s text-gray-900">Deadline</h3>
-                  <p className="text-sm text-gray-500">Karya harus diunggah sebelum waktu:</p>
-                </div>
-                <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-sm font-bold text-primary flex items-center gap-1.5">
-                  <Hourglass size={14} />
-                  {diffSubDays > 0 ? `${diffSubDays} Hari` : (diffSubDays === 0 ? 'Hari Ini' : 'Lewat')} | {submissionEndDateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
-                </div>
-              </div>
-
-              <button
-                disabled={isSubmissionExpired || isEliminated || isSubmissionNotStarted}
-                onClick={() => setIsModalOpen(true)}
-                className={`w-full py-3 rounded-lg flex justify-center items-center gap-2 font-bold text-sm transition-colors ${isSubmissionExpired || isEliminated
-                    ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                    : "bg-primary hover:bg-blue-700 text-white shadow-md"
-                  }`}
-              >
-                <Upload size={18} /> {isSubmissionNotStarted ? "Belum Dimulai" : "Upload Karya"}
-              </button>
-            </div>
-          ) : (
-            // SUDAH UPLOAD (PREVIEW)
-            <div className="p-6">
-              <h2 className="font-bold text-lg text-primary">Unggah Karya</h2>
-              <p className="text-sm text-primary mb-6">Karya {getParticipantText(competition)} Anda telah diunggah</p>
-
+              <h2 className="font-bold text-lg text-primary">Informasi Presentasi</h2>
+              <p className="text-sm text-primary mb-6">Berikut adalah detail lokasi atau tautan untuk tahap presentasi Anda.</p>
+              
               <div className="border-t border-gray-100 pt-5 space-y-4">
                 <div>
-                  <h3 className="font-bold text-s text-gray-900">{submissionData.title}</h3>
-                  <p className="text-sm text-gray-500 mt-1 line-clamp-2">{submissionData.description || "Tidak ada deskripsi"}</p>
-                </div>
-
-                {submissionData.file_url && (
-                  <div
-                    onClick={() => signedFileUrl && window.open(signedFileUrl, '_blank')}
-                    className="border border-gray-200 rounded-xl flex justify-between items-stretch cursor-pointer hover:shadow-md transition-shadow overflow-hidden group"
-                  >
-                    <div className="p-5 flex-1 flex flex-col justify-center">
-                      <p className="text-sm font-semibold text-gray-800 line-clamp-1 group-hover:text-primary transition-colors">{submissionData.file_url.split('/').pop()}</p>
-                      <p className="text-sm text-gray-400 mt-0.5">Berkas Terunggah (Klik untuk buka)</p>
-                    </div>
-                    <div className="w-24 bg-gray-800 relative shrink-0">
-                      <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
-                        <File size={28} className="text-white/40" />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {submissionData.link_url && (
-                  <div>
-                    <h4 className="font-bold text-s mb-1">Link Pendukung</h4>
-                    <a href={submissionData.link_url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline break-all">
-                      {submissionData.link_url}
+                  <h3 className="font-bold text-sm text-gray-900">Lokasi / Tautan Meeting</h3>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {presentationTl?.location ? presentationTl.location : "-"}
+                  </p>
+                  {presentationTl?.meeting_link && (
+                    <a href={presentationTl.meeting_link} target="_blank" rel="noreferrer" className="text-sm text-blue-500 hover:underline break-all mt-2 inline-block">
+                      {presentationTl.meeting_link}
                     </a>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+            {!submissionData ? (
+              // BELUM UPLOAD
+              <div className="p-6">
+                <h2 className="font-bold text-lg text-primary">Unggah Karya</h2>
+                <p className="text-sm text-primary mb-6">Silahkan unggah karya {getParticipantText(competition)} Anda sesuai dengan ketentuan lomba</p>
+  
+                <div className="border-t border-gray-100 pt-5 flex justify-between items-center mb-6">
+                  <div>
+                    <h3 className="font-bold text-s text-gray-900">Deadline</h3>
+                    <p className="text-sm text-gray-500">Karya harus diunggah sebelum waktu:</p>
+                  </div>
+                  <div className="bg-[#D1E4FF] px-3 py-1.5 rounded-lg text-sm font-bold text-primary flex items-center gap-1.5">
+                    <Hourglass size={14} />
+                    {diffSubDays > 0 ? `${diffSubDays} Hari` : (diffSubDays === 0 ? 'Hari Ini' : 'Lewat')} | {submissionEndDateObj.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </div>
+                </div>
+  
+                <button
+                  disabled={isSubmissionExpired || isEliminated || isSubmissionNotStarted || isStageLocked}
+                  onClick={() => setIsModalOpen(true)}
+                  className={`w-full py-3 rounded-lg flex justify-center items-center gap-2 font-bold text-sm transition-colors ${
+                    isSubmissionExpired || isEliminated || isStageLocked
+                      ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                      : "bg-primary hover:bg-blue-700 text-white shadow-md"
+                    }`}
+                >
+                  <Upload size={18} /> {isSubmissionNotStarted ? "Belum Dimulai" : "Upload Karya"}
+                </button>
+              </div>
+            ) : (
+              // SUDAH UPLOAD (PREVIEW)
+              <div className="p-6">
+                <h2 className="font-bold text-lg text-primary">Unggah Karya</h2>
+                <p className="text-sm text-primary mb-6">Karya {getParticipantText(competition)} Anda telah diunggah</p>
+  
+                <div className="border-t border-gray-100 pt-5 space-y-4">
+                  <div>
+                    <h3 className="font-bold text-s text-gray-900">{submissionData.title}</h3>
+                    <p className="text-sm text-gray-500 mt-1 line-clamp-2">{submissionData.description || "Tidak ada deskripsi"}</p>
+                  </div>
+  
+                  {submissionData.file_url && (
+                    <div
+                      onClick={() => signedFileUrl && window.open(signedFileUrl, '_blank')}
+                      className="border border-gray-200 rounded-xl flex justify-between items-stretch cursor-pointer hover:shadow-md transition-shadow overflow-hidden group"
+                    >
+                      <div className="p-5 flex-1 flex flex-col justify-center">
+                        <p className="text-sm font-semibold text-gray-800 line-clamp-1 group-hover:text-primary transition-colors">{submissionData.file_url.split('/').pop()}</p>
+                        <p className="text-sm text-gray-400 mt-0.5">Berkas Terunggah (Klik untuk buka)</p>
+                      </div>
+                      <div className="w-24 bg-gray-800 relative shrink-0">
+                        <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
+                          <File size={28} className="text-white/40" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+  
+                  {submissionData.link_url && (
+                    <div>
+                      <h4 className="font-bold text-s mb-1">Link Pendukung</h4>
+                      <a href={submissionData.link_url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline break-all">
+                        {submissionData.link_url}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
-        {/* CARD PENGUMUMAN (Tampil jika sudah upload) */}
-        {submissionData && (
+        {/* CARD PENGUMUMAN (Tampil jika sudah upload atau presentasi) */}
+        {(submissionData || isPresentation) && (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             {annStatus === "upcoming" || stageParticipant?.qualification_status === 'pending' ? (
               // Countdown Pengumuman
