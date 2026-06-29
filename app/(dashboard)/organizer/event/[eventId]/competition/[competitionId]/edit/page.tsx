@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
     X, Save, Settings, Users, User, Plus, Minus,
     CreditCard, UploadCloud, ChevronRight, FileText, Calendar,
-    Flag, Search, Trash2, Pencil
+    Flag, Search, Trash2, Pencil, Trophy
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import Toast from "@/components/ui/Toast";
@@ -178,6 +178,13 @@ export default function OrganizerEditCompetitionPage() {
     const [stages, setStages] = useState<any[]>([]);
     const [initialCriteria, setInitialCriteria] = useState<any[]>([]);
     const [maxStages, setMaxStages] = useState<number>(2);
+
+    // Awards
+    const [awardCategories, setAwardCategories] = useState<any[]>([]);
+    const [initialAwardCategories, setInitialAwardCategories] = useState<any[]>([]);
+    const [isAwardModalOpen, setIsAwardModalOpen] = useState(false);
+    const [newAwardName, setNewAwardName] = useState("");
+    const [newAwardOrder, setNewAwardOrder] = useState("");
 
     // Judges
     const [allJudges, setAllJudges] = useState<any[]>([]);
@@ -564,6 +571,15 @@ export default function OrganizerEditCompetitionPage() {
                         setAssignments(assignmentsData);
                         setInitialAssignments(assignmentsData);
                     }
+
+                    // Fetch award categories
+                    const { data: awardsData } = await supabase
+                        .from("award_categories")
+                        .select("*")
+                        .eq("competition_id", Number(competitionId))
+                        .order("order", { ascending: true });
+                    setAwardCategories(awardsData || []);
+                    setInitialAwardCategories(awardsData || []);
                 }
 
             } catch (err: any) {
@@ -1018,6 +1034,11 @@ export default function OrganizerEditCompetitionPage() {
     const handleSave = async () => {
         setIsSaving(true);
         try {
+            // Fetch current organizer id (needed for award categories)
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data: orgData } = await supabase.from("organizers").select("organizer_id").eq("profile_id", user?.id).single();
+            const currentOrganizerId = orgData?.organizer_id;
+
             // Validate stage names are not empty
             for (const stage of stages) {
                 if (!stage.stage_name || stage.stage_name.trim() === "") {
@@ -1409,7 +1430,6 @@ export default function OrganizerEditCompetitionPage() {
             }
 
             // 7. Save judge assignments (multi-stage per judge)
-            // Delete all existing assignments for this competition's stages first
             const allStageIds = stages.map((s: any) => {
                 const realId = stageIdMap[s.stage_id?.toString()] || s.stage_id;
                 return realId;
@@ -1423,7 +1443,6 @@ export default function OrganizerEditCompetitionPage() {
                 if (delAllAssignErr) throw delAllAssignErr;
             }
 
-            // Re-insert current assignments
             for (const assign of assignments) {
                 const realStageId = stageIdMap[assign.stage_id?.toString()] || assign.stage_id;
                 if (!realStageId) continue;
@@ -1435,6 +1454,41 @@ export default function OrganizerEditCompetitionPage() {
                         stage_id: realStageId
                     });
                 if (insAssignErr) throw insAssignErr;
+            }
+
+            // 8. Save Award Categories
+            const dbAwardIds = initialAwardCategories.map(a => a.category_id);
+            const activeAwardIds = awardCategories.filter(a => a.category_id).map(a => a.category_id);
+            const awardsToDelete = dbAwardIds.filter(id => !activeAwardIds.includes(id));
+
+            if (awardsToDelete.length > 0) {
+                const { error: delAwardErr } = await supabase
+                    .from("award_categories")
+                    .delete()
+                    .in("category_id", awardsToDelete);
+                if (delAwardErr) throw delAwardErr;
+            }
+
+            for (const award of awardCategories) {
+                const awardData = {
+                    organizer_id: currentOrganizerId,
+                    competition_id: Number(competitionId),
+                    category_name: award.category_name,
+                    "order": award.order || null
+                };
+
+                if (award.category_id) {
+                    const { error: updAwardErr } = await supabase
+                        .from("award_categories")
+                        .update(awardData)
+                        .eq("category_id", award.category_id);
+                    if (updAwardErr) throw updAwardErr;
+                } else {
+                    const { error: insAwardErr } = await supabase
+                        .from("award_categories")
+                        .insert(awardData);
+                    if (insAwardErr) throw insAwardErr;
+                }
             }
 
             showToast("Perubahan berhasil disimpan!", "success");
@@ -2481,6 +2535,131 @@ export default function OrganizerEditCompetitionPage() {
                                 )}
                             </div>
                         </div>
+
+                        {/* Card 5: Kriteria Juara */}
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+                            <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                    <Trophy size={20} className="text-gray-700" />
+                                    <h2 className="text-lg font-bold text-gray-900">Kriteria Juara</h2>
+                                </div>
+                                <p className="text-xs text-gray-400">Atur jenis-jenis juara yang akan diberikan untuk lomba ini.</p>
+                            </div>
+
+                            <div className="border border-gray-300 rounded-lg p-3 space-y-3 bg-white">
+                                {awardCategories.length === 0 ? (
+                                    <p className="text-xs text-gray-400 italic text-center py-4">Belum ada kriteria juara</p>
+                                ) : (
+                                    awardCategories.map((award: any, idx: number) => (
+                                        <div key={award.category_id || idx} className="flex items-center justify-between border border-gray-200 p-3 rounded-lg bg-white">
+                                            <div className="flex flex-col">
+                                                <span className="text-sm font-bold text-gray-900">{award.category_name}</span>
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-sm font-medium text-gray-500">Urutan: {award.order || "-"}</span>
+                                                <button
+                                                    onClick={() => setAwardCategories(prev => prev.filter((_, i) => i !== idx))}
+                                                    className="text-gray-400 hover:text-red-500 transition-colors"
+                                                >
+                                                    <X size={18} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+
+                                <div className="flex justify-center pt-2">
+                                    <button
+                                        onClick={() => setIsAwardModalOpen(true)}
+                                        className="flex items-center gap-2 border border-gray-400 text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                                    >
+                                        <Plus size={16} /> Tambah Kriteria Juara
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* MODAL: TAMBAH KRITERIA JUARA */}
+                        {isAwardModalOpen && (
+                            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
+                                <div className="bg-white rounded-xl w-full max-w-[500px] p-6 relative shadow-xl">
+                                    <button
+                                        onClick={() => {
+                                            setIsAwardModalOpen(false);
+                                            setNewAwardName("");
+                                            setNewAwardOrder("");
+                                        }}
+                                        className="absolute top-6 right-6 text-gray-500 hover:text-gray-800 transition-colors"
+                                    >
+                                        <X size={20} />
+                                    </button>
+                                    <div className="mb-6">
+                                        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                            <Trophy size={18} className="text-gray-800" /> Tambah Kriteria Juara
+                                        </h3>
+                                        <p className="text-sm text-gray-500 mt-1 ml-6.5 pl-1">
+                                            Kriteria ini akan muncul pada penilaian babak final.
+                                        </p>
+                                    </div>
+                                    <div className="space-y-5">
+                                        <div className="space-y-1.5">
+                                            <label className="text-sm font-bold text-gray-800">Nama Juara</label>
+                                            <input
+                                                type="text"
+                                                placeholder="Contoh: Juara 1, Juara Harapan"
+                                                value={newAwardName}
+                                                onChange={(e) => setNewAwardName(e.target.value)}
+                                                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary text-gray-900 text-sm"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <label className="text-sm font-bold text-gray-800">Urutan (Opsional)</label>
+                                            <input
+                                                type="number"
+                                                placeholder="Contoh: 1, 2, 3"
+                                                value={newAwardOrder}
+                                                onChange={(e) => setNewAwardOrder(e.target.value)}
+                                                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-primary text-gray-900 text-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-gray-100">
+                                        <button
+                                            onClick={() => {
+                                                setIsAwardModalOpen(false);
+                                                setNewAwardName("");
+                                                setNewAwardOrder("");
+                                            }}
+                                            className="px-5 py-2 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 text-sm transition-colors"
+                                        >
+                                            Batal
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                if (!newAwardName.trim()) {
+                                                    showToast("Nama juara tidak boleh kosong!", "error");
+                                                    return;
+                                                }
+                                                setAwardCategories(prev => [...prev, {
+                                                    category_name: newAwardName,
+                                                    order: newAwardOrder ? Number(newAwardOrder) : null
+                                                }].sort((a, b) => {
+                                                    if (a.order === null) return 1;
+                                                    if (b.order === null) return -1;
+                                                    return a.order - b.order;
+                                                }));
+                                                setIsAwardModalOpen(false);
+                                                setNewAwardName("");
+                                                setNewAwardOrder("");
+                                            }}
+                                            className="px-5 py-2 bg-primary text-white rounded-lg font-semibold hover:bg-blue-700 text-sm transition-colors"
+                                        >
+                                            Simpan
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
                     </div>
                 </div>

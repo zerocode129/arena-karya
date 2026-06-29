@@ -86,6 +86,7 @@ export default function QualificationPage() {
           const { data: awardData } = await supabase
             .from("award_categories")
             .select("*")
+            .eq("competition_id", competitionId)
             .eq("organizer_id", compData.events.organizer_id)
             .order("order", { ascending: true });
           setAwardCategories(awardData || []);
@@ -100,29 +101,75 @@ export default function QualificationPage() {
             entries (
               entry_id,
               entry_name,
+              entry_type,
+              entry_members (
+                member_id,
+                participants ( public_profiles ( username ) )
+              ),
               submissions (
                 submission_id, file_url, link_url,
-                evaluations ( judge_id, score )
+                evaluations ( criteria_id, judge_id, score )
               )
             )
           `)
           .eq("stage_id", stageId);
 
+        const { data: criteriaData } = await supabase
+          .from("evaluation_criteria")
+          .select("criteria_id")
+          .eq("stage_id", stageId);
+        const currentCriteriaIds = new Set(criteriaData?.map((c: any) => c.criteria_id) || []);
+
         // --- MENGOLAH DATA MATEMATIKA ---
         let processedRows: any[] = [];
 
         participants?.forEach((p: any) => {
-          // Cari submission milik stage ini
           const entriesArr: any = p.entries;
           const entry = Array.isArray(entriesArr) ? entriesArr[0] : entriesArr;
-          const submission = entry?.submissions?.[0];
-          const evals = submission?.evaluations || [];
+          const submissions = entry?.submissions || [];
+          
+          // Gabungkan evaluasi dan cari submission yang dievaluasi
+          const validEvals: any[] = [];
+          let evaluatedSubmission: any = null;
+          
+          submissions.forEach((sub: any) => {
+             const evals = sub.evaluations || [];
+             let hasValidEval = false;
+             evals.forEach((ev: any) => {
+                if (currentCriteriaIds.has(ev.criteria_id)) {
+                   validEvals.push(ev);
+                   hasValidEval = true;
+                }
+             });
+             if (hasValidEval && !evaluatedSubmission) {
+               evaluatedSubmission = sub;
+             }
+          });
+
+          // Dapatkan file & link terbaru sebagai fallback jika tidak ada yang dievaluasi
+          let latestFileUrl = null;
+          let latestLinkUrl = null;
+          
+          if (evaluatedSubmission) {
+            latestFileUrl = evaluatedSubmission.file_url;
+            latestLinkUrl = evaluatedSubmission.link_url;
+          }
+          
+          // Jika masih kosong, cari submission terbaru yang benar-benar memiliki file/link
+          if (!latestFileUrl) {
+            const fileSubs = [...submissions].filter(s => s.file_url).sort((a: any, b: any) => b.submission_id - a.submission_id);
+            latestFileUrl = fileSubs.length > 0 ? fileSubs[0].file_url : null;
+          }
+          if (!latestLinkUrl) {
+            const linkSubs = [...submissions].filter(s => s.link_url).sort((a: any, b: any) => b.submission_id - a.submission_id);
+            latestLinkUrl = linkSubs.length > 0 ? linkSubs[0].link_url : null;
+          }
 
           // Kalkulasi rata-rata per juri
           const judgeScores: Record<number, number> = {};
           const judgeEvalCounts: Record<number, number> = {};
 
-          evals.forEach((ev: any) => {
+          validEvals.forEach((ev: any) => {
             if (!judgeScores[ev.judge_id]) {
               judgeScores[ev.judge_id] = 0;
               judgeEvalCounts[ev.judge_id] = 0;
@@ -149,8 +196,10 @@ export default function QualificationPage() {
             participantId: p.stage_participant_id,
             entryId: entry?.entry_id,
             entryName: entry?.entry_name || "Tanpa Nama",
-            fileUrl: submission?.file_url,
-            linkUrl: submission?.link_url,
+            entryType: entry?.entry_type,
+            members: entry?.entry_members || [],
+            fileUrl: latestFileUrl,
+            linkUrl: latestLinkUrl,
             judgeScores,
             finalScore,
             rank: 0,
@@ -239,11 +288,18 @@ export default function QualificationPage() {
 
   const handleOpenFile = async (filePath: string) => {
     try {
-      const { data, error } = await supabase.storage.from('submissions').createSignedUrl(filePath, 3600);
+      const { data, error } = await supabase.storage
+        .from('submissions')
+        .createSignedUrl(filePath, 60 * 60);
+
       if (error) throw error;
-      if (data?.signedUrl) window.open(data.signedUrl, '_blank');
+
+      if (data?.signedUrl) {
+        window.open(data.signedUrl, '_blank');
+      }
     } catch (err) {
-      showToast("Gagal membuka file", "error");
+      console.error("Error generating signed URL:", err);
+      showToast("Gagal membuka file karya.", "error");
     }
   };
 
@@ -263,8 +319,22 @@ export default function QualificationPage() {
       }
 
       // Update Qualification Status di stage_participants
+      // 1. Ambil nextStageId jika bukan final
+      let nextStageId = null;
+      if (!isFinal) {
+        const { data: nextStage } = await supabase
+          .from('stages')
+          .select('stage_id')
+          .eq('competition_id', competitionId)
+          .eq('stage_order', stage.stage_order + 1)
+          .single();
+        if (nextStage) {
+          nextStageId = nextStage.stage_id;
+        }
+      }
+
       const updatePromises = rows.map(row => {
-        const isQualified = selectedQualifications[row.participantId];
+        const isQualified = isFinal ? !!selectedAwards[row.participantId] : selectedQualifications[row.participantId];
         return supabase
           .from("stage_participants")
           .update({
@@ -277,6 +347,24 @@ export default function QualificationPage() {
       });
 
       await Promise.all(updatePromises);
+
+      // 2. Jika bukan final, promosikan yang qualified ke stage berikutnya
+      if (nextStageId) {
+        const qualifiedEntryIds = rows.filter(r => selectedQualifications[r.participantId]).map(r => r.entryId);
+        const eliminatedEntryIds = rows.filter(r => !selectedQualifications[r.participantId]).map(r => r.entryId);
+        
+        if (qualifiedEntryIds.length > 0) {
+          const inserts = qualifiedEntryIds.map(eid => ({
+            stage_id: nextStageId,
+            entry_id: eid,
+            qualification_status: 'pending'
+          }));
+          await supabase.from('stage_participants').upsert(inserts, { onConflict: 'stage_id, entry_id' });
+        }
+        if (eliminatedEntryIds.length > 0) {
+          await supabase.from('stage_participants').delete().eq('stage_id', nextStageId).in('entry_id', eliminatedEntryIds);
+        }
+      }
 
       // Jika Final, Simpan Gelar Juara ke tabel awards
       if (isFinal) {
@@ -304,6 +392,25 @@ export default function QualificationPage() {
 
     } catch (error: any) {
       showToast(error.message || "Terjadi kesalahan saat menyimpan", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetAwards = async () => {
+    if (!confirm("Apakah Anda yakin ingin membatalkan pengumuman juara? Semua gelar juara yang telah diberikan akan dihapus.")) return;
+    
+    setSaving(true);
+    try {
+      const entryIds = rows.map(r => r.entryId).filter(Boolean);
+      if (entryIds.length > 0) {
+        await supabase.from("awards").delete().in("entry_id", entryIds);
+      }
+      setSelectedAwards({});
+      setIsAnnounced(false);
+      showToast("Pengumuman juara berhasil dibatalkan. Silakan atur ulang gelar juara.", "success");
+    } catch (error: any) {
+      showToast(error.message || "Gagal membatalkan pengumuman", "error");
     } finally {
       setSaving(false);
     }
@@ -350,32 +457,45 @@ export default function QualificationPage() {
               {isFinal ? "Masa pengumuman juara belum dimulai" : "Masa pengumuman kelulusan belum dimulai"}
             </div>
           )}
-          <button
-            onClick={handleSave}
-            disabled={saving || (isFinal && isAnnounced) || isBeforeAnnouncement}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-sm shadow-sm transition-colors ${((isFinal && isAnnounced) || isBeforeAnnouncement)
-                ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                : "bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
-              }`}
-          >
-            <Save size={18} />
-            {saving ? "Menyimpan..." : (isFinal && isAnnounced) ? "Telah Diumumkan" : isBeforeAnnouncement ? "Belum Waktunya" : (isFinal ? "Umumkan Juara" : "Loloskan Peserta")}
-          </button>
+          <div className="flex items-center gap-3">
+            {isFinal && isAnnounced && (
+              <button
+                onClick={handleResetAwards}
+                disabled={saving}
+                className="px-4 py-2.5 rounded-lg font-semibold text-sm transition-colors bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 disabled:opacity-50"
+              >
+                Batalkan Pengumuman
+              </button>
+            )}
+            <button
+              onClick={handleSave}
+              disabled={saving || (isFinal && isAnnounced) || isBeforeAnnouncement}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-semibold text-sm shadow-sm transition-colors ${((isFinal && isAnnounced) || isBeforeAnnouncement)
+                  ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                }`}
+            >
+              <Save size={18} />
+              {saving ? "Menyimpan..." : (isFinal && isAnnounced) ? "Telah Diumumkan" : isBeforeAnnouncement ? "Belum Waktunya" : (isFinal ? "Umumkan Juara" : "Loloskan Peserta")}
+            </button>
+          </div>
         </div>
       </div>
 
-      <QualificationTable
-        isFinal={isFinal}
-        judges={judges}
-        rows={rows}
-        awardCategories={awardCategories}
-        selectedQualifications={selectedQualifications}
-        selectedAwards={selectedAwards}
-        onToggleQualification={handleToggleQualification}
-        onAwardChange={handleAwardChange}
-        onOpenFile={handleOpenFile}
-        isAnnounced={isAnnounced || isBeforeAnnouncement}
-      />
+      <div className="mt-4 pb-12">
+        <QualificationTable
+          isFinal={isFinal}
+          judges={judges}
+          rows={rows}
+          awardCategories={awardCategories}
+          selectedQualifications={selectedQualifications}
+          selectedAwards={selectedAwards}
+          onToggleQualification={handleToggleQualification}
+          onAwardChange={handleAwardChange}
+          onOpenFile={handleOpenFile}
+          isAnnounced={isAnnounced || isBeforeAnnouncement}
+        />
+      </div>
     </div>
   );
 }

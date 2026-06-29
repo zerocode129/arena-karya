@@ -228,6 +228,7 @@ export default function JudgingPage() {
               .select(`
                 submission_id, file_url, link_url,
                 entries (
+                  entry_id,
                   entry_name,
                   entry_members (
                     member_id,
@@ -239,8 +240,23 @@ export default function JudgingPage() {
               .eq("stage_id", prevStage.stage_id);
               
             if (prevSubData && prevSubData.length > 0) {
-              rawSubmissions = prevSubData;
-              foundSubmissions = true;
+              // Ambil daftar entry_id yang terdaftar di stage saat ini
+              const { data: currentParticipants } = await supabase
+                .from('stage_participants')
+                .select('entry_id')
+                .eq('stage_id', stgId);
+                
+              const validEntryIds = new Set(currentParticipants?.map(p => p.entry_id) || []);
+              
+              // Filter submission dari prevStage yang entry-nya lolos ke stage ini
+              const filteredSub = prevSubData.filter((sub: any) => 
+                sub.entries && validEntryIds.has(sub.entries.entry_id)
+              );
+              
+              if (filteredSub.length > 0) {
+                rawSubmissions = filteredSub;
+                foundSubmissions = true;
+              }
             }
           }
           order--;

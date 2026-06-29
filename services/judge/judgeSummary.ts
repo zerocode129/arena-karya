@@ -125,19 +125,33 @@ export async function getAssignmentSummary(assignmentId: string | number) {
         .single();
       
       if (prevStage) {
-        const { data: prevSubData } = await supabase
-          .from("submissions")
-          .select(`
-            submission_id, file_url, link_url,
-            entries ( entry_name, entry_members ( member_id, participants ( public_profiles ( username ) ) ) ),
-            evaluations ( criteria_id, score )
-          `)
-          .eq("stage_id", prevStage.stage_id);
-          
-        if (prevSubData && prevSubData.length > 0) {
-          rawSubmissions = prevSubData;
-          foundSubmissions = true;
-        }
+          const { data: prevSubData } = await supabase
+            .from("submissions")
+            .select(`
+              submission_id, file_url, link_url,
+              entries ( entry_id, entry_name, entry_members ( member_id, participants ( public_profiles ( username ) ) ) ),
+              evaluations ( criteria_id, score )
+            `)
+            .eq("stage_id", prevStage.stage_id);
+            
+          if (prevSubData && prevSubData.length > 0) {
+            // Ambil daftar entry_id yang terdaftar di stage saat ini
+            const { data: currentParticipants } = await supabase
+              .from('stage_participants')
+              .select('entry_id')
+              .eq('stage_id', stageId);
+              
+            const validEntryIds = new Set(currentParticipants?.map(p => p.entry_id) || []);
+            
+            // Filter submission dari prevStage yang entry-nya lolos ke stage ini
+            rawSubmissions = prevSubData.filter((sub: any) => 
+              sub.entries && validEntryIds.has(sub.entries.entry_id)
+            );
+            
+            if (rawSubmissions.length > 0) {
+              foundSubmissions = true;
+            }
+          }
       }
       order--;
     }

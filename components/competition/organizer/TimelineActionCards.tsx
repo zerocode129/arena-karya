@@ -33,15 +33,19 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
     location: preTimeline?.location || "",
     meeting_link: preTimeline?.meeting_link || ""
   });
+  const [presentationType, setPresentationType] = useState<"offline" | "online">("offline");
   const [toast, setToast] = useState({ show: false, message: "", type: "success" as any });
 
   const handleSavePresentation = async () => {
     if (!preTimeline) return;
+    const finalLocation = presentationType === "offline" ? presentationData.location : "";
+    const finalLink = presentationType === "online" ? presentationData.meeting_link : "";
+
     const { error } = await supabase
       .from('stage_timelines')
       .update({
-        location: presentationData.location,
-        meeting_link: presentationData.meeting_link
+        location: finalLocation,
+        meeting_link: finalLink
       })
       .eq('timeline_id', preTimeline.timeline_id);
 
@@ -50,8 +54,8 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
     } else {
       setToast({ show: true, message: "Data presentasi berhasil disimpan", type: "success" });
       setEditPresentation(false);
-      preTimeline.location = presentationData.location;
-      preTimeline.meeting_link = presentationData.meeting_link;
+      preTimeline.location = finalLocation;
+      preTimeline.meeting_link = finalLink;
     }
     setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3000);
   };
@@ -80,28 +84,27 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
         </div>
       </div>
 
-      {/* 2. Card Verifikasi Pembayaran */}
+      {/* 2. Card Verifikasi Peserta */}
       {regTimeline && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
           <div className="border-b border-gray-100 p-4 bg-gray-50 flex items-center gap-2">
-            <CreditCard size={18} className="text-gray-800" />
-            <h3 className="font-bold text-gray-900 text-sm">Verifikasi Pembayaran Peserta Lomba</h3>
+            <Users size={18} className="text-gray-800" />
+            <h3 className="font-bold text-gray-900 text-sm">Verifikasi Peserta Lomba</h3>
           </div>
           <div className="p-5 space-y-4">
             <div className="flex justify-between items-center rounded-lg border border-gray-200 p-4 bg-gray-50/50">
-              <span className="text-sm font-semibold text-gray-600">Biaya Lomba</span>
+              <span className="text-sm font-semibold text-gray-600">Jumlah {participantText} Terdaftar</span>
               <span className="text-base font-bold text-gray-900">
-                Rp {competition.price?.toLocaleString('id-ID')}
+                {totalEntries}
               </span>
             </div>
             <button 
               onClick={() => {
-                const compName = encodeURIComponent(competition.competition_name);
-                router.push(`/organizer/payment?competition=${compName}`);
+                router.push(`/organizer/participant-verification`);
               }}
               className="w-full py-2.5 rounded-lg font-semibold text-sm flex items-center justify-center gap-1.5 transition-all bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
             >
-              Verifikasi Pembayaran <ArrowRight size={16} />
+              Verifikasi Peserta <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -118,6 +121,7 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
             {!editPresentation && (
               <button onClick={() => {
                 setPresentationData({ location: preTimeline.location || "", meeting_link: preTimeline.meeting_link || "" });
+                setPresentationType(preTimeline.meeting_link ? "online" : "offline");
                 setEditPresentation(true);
               }} className="text-blue-600 hover:text-blue-700 text-sm flex items-center gap-1 font-medium">
                 <Edit size={14} /> Edit
@@ -127,33 +131,50 @@ export default function TimelineActionCards({ group, competition, totalEntries, 
           <div className="p-5 space-y-4">
             {editPresentation ? (
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Lokasi Fisik</label>
-                  <input type="text" className="w-full border rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-600" value={presentationData.location} onChange={(e) => setPresentationData({...presentationData, location: e.target.value})} placeholder="Contoh: Gedung A Lantai 3" />
+                <div className="flex gap-4 mb-2">
+                  <label className="flex items-center gap-2 text-sm cursor-pointer text-gray-700 font-medium">
+                    <input type="radio" checked={presentationType === "offline"} onChange={() => setPresentationType("offline")} className="text-blue-600 focus:ring-blue-600" />
+                    Offline (Lokasi Fisik)
+                  </label>
+                  <label className="flex items-center gap-2 text-sm cursor-pointer text-gray-700 font-medium">
+                    <input type="radio" checked={presentationType === "online"} onChange={() => setPresentationType("online")} className="text-blue-600 focus:ring-blue-600" />
+                    Online (Link Meeting)
+                  </label>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Link Meeting (Zoom/Meet)</label>
-                  <input type="url" className="w-full border rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-600" value={presentationData.meeting_link} onChange={(e) => setPresentationData({...presentationData, meeting_link: e.target.value})} placeholder="https://zoom.us/j/..." />
-                </div>
-                <div className="flex gap-2 justify-end mt-2">
-                  <button onClick={() => setEditPresentation(false)} className="px-4 py-2 text-xs text-gray-600 bg-gray-100 rounded-lg font-semibold hover:bg-gray-200">Batal</button>
-                  <button onClick={handleSavePresentation} className="px-4 py-2 text-xs text-white bg-blue-600 rounded-lg font-semibold hover:bg-blue-700">Simpan</button>
+                {presentationType === "offline" ? (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Lokasi Fisik</label>
+                    <input type="text" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-600 transition-colors" value={presentationData.location} onChange={(e) => setPresentationData({...presentationData, location: e.target.value})} placeholder="Contoh: Gedung A Lantai 3" />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Link Meeting (Zoom/Meet)</label>
+                    <input type="url" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-600 transition-colors" value={presentationData.meeting_link} onChange={(e) => setPresentationData({...presentationData, meeting_link: e.target.value})} placeholder="https://zoom.us/j/..." />
+                  </div>
+                )}
+                <div className="flex gap-2 justify-end mt-4">
+                  <button onClick={() => setEditPresentation(false)} className="px-4 py-2 text-xs text-gray-600 bg-gray-100 rounded-lg font-semibold hover:bg-gray-200 transition-colors">Batal</button>
+                  <button onClick={handleSavePresentation} className="px-4 py-2 text-xs text-white bg-blue-600 rounded-lg font-semibold hover:bg-blue-700 transition-colors shadow-sm">Simpan</button>
                 </div>
               </div>
             ) : (
               <div className="space-y-4">
-                <div>
-                  <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Lokasi Fisik</h4>
-                  <p className="text-sm text-gray-900 font-medium mt-1">{preTimeline.location || "-"}</p>
-                </div>
-                <div>
-                  <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Link Meeting</h4>
-                  {preTimeline.meeting_link ? (
+                {preTimeline.meeting_link ? (
+                  <div>
+                    <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Link Meeting</h4>
                     <a href={preTimeline.meeting_link} target="_blank" rel="noreferrer" className="text-sm text-blue-600 hover:underline mt-1 flex items-center gap-1 font-medium"><LinkIcon size={14}/> Buka Link</a>
-                  ) : (
-                    <p className="text-sm text-gray-900 font-medium mt-1">-</p>
-                  )}
-                </div>
+                  </div>
+                ) : preTimeline.location ? (
+                  <div>
+                    <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Lokasi Fisik</h4>
+                    <p className="text-sm text-gray-900 font-medium mt-1">{preTimeline.location}</p>
+                  </div>
+                ) : (
+                  <div>
+                    <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Informasi Tempat</h4>
+                    <p className="text-sm text-gray-500 font-medium mt-1 italic">Belum diatur</p>
+                  </div>
+                )}
               </div>
             )}
           </div>

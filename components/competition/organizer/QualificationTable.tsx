@@ -4,6 +4,7 @@ import { Link as LinkIcon, FileText, Info, Award, UserCheck } from "lucide-react
 import Link from "next/link";
 import Tooltip from "@/components/ui/Tooltip";
 import { supabase } from "@/lib/supabase";
+import { getProfileImageUrl } from "@/services/profile/getProfileImage";
 
 interface QualificationTableProps {
   isFinal: boolean;
@@ -31,12 +32,7 @@ export default function QualificationTable({
   isAnnounced = false,
 }: QualificationTableProps) {
 
-  // Helper untuk mendapatkan gambar profil juri
-  const getImageUrl = (fileName: string | null) => {
-    if (!fileName) return "/placeholder-avatar.png";
-    if (fileName.startsWith("http")) return fileName;
-    return supabase.storage.from("profiles").getPublicUrl(`judges/${fileName}`).data.publicUrl;
-  };
+  // Helper untuk mendapatkan gambar profil juri dihapus dan diganti getProfileImageUrl
 
   return (
     <div className="w-full max-h-[65vh] overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -56,7 +52,7 @@ export default function QualificationTable({
                     content={
                       <div className="flex items-center gap-3 text-left p-1">
                         <img 
-                          src={getImageUrl(judge.judges?.profiles?.profile_image)} 
+                          src={getProfileImageUrl(judge.judges?.profiles?.profile_image, "judges")} 
                           alt="Profil Juri" 
                           className="w-10 h-10 rounded-full object-cover bg-gray-800"
                         />
@@ -112,7 +108,30 @@ export default function QualificationTable({
               return (
                 <tr key={row.participantId} className={`transition-colors ${isChecked ? 'bg-blue-50/30' : 'hover:bg-gray-50/50'}`}>
                   <td className="px-4 py-3 text-center font-medium text-gray-500">{idx + 1}</td>
-                  <td className="px-4 py-3 font-bold text-gray-900">{row.entryName}</td>
+                  <td className="px-4 py-3 font-bold text-gray-900">
+                    <div className="flex items-center gap-2">
+                      {row.entryName}
+                      {row.entryType === 'team' && (
+                        <Tooltip
+                          content={
+                            <div className="text-left w-48 p-1">
+                              <p className="text-xs font-semibold text-gray-100 mb-1 border-b border-gray-600 pb-1">Anggota Tim:</p>
+                              <ul className="text-xs text-gray-300 list-disc list-inside">
+                                {row.members?.map((m: any) => (
+                                  <li key={m.member_id}>{m.participants?.public_profiles?.username || "Anggota"}</li>
+                                ))}
+                                {(!row.members || row.members.length === 0) && <li>Belum ada anggota</li>}
+                              </ul>
+                            </div>
+                          }
+                        >
+                          <div className="flex items-center justify-center p-1 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-colors cursor-help">
+                            <UserCheck className="w-3.5 h-3.5" />
+                          </div>
+                        </Tooltip>
+                      )}
+                    </div>
+                  </td>
                   
                   {/* Kolom Karya[cite: 7] */}
                   <td className="px-4 py-3 text-center">

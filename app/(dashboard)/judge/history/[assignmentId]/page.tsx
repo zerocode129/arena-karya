@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, MapPin } from "lucide-react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
 import { getAssignmentSummary } from "@/services/judge/judgeSummary";
 import Toast from "@/components/ui/Toast";
 import Pagination from "@/components/ui/Pagination";
@@ -65,6 +66,23 @@ export default function HistoryDetailPage() {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const currentItems = submissions.slice(startIndex, startIndex + itemsPerPage);
 
+  const handleOpenFile = async (filePath: string) => {
+    try {
+      const { data, error } = await supabase.storage
+        .from('submissions')
+        .createSignedUrl(filePath, 60 * 60); // 1 jam
+
+      if (error) throw error;
+
+      if (data?.signedUrl) {
+        window.open(data.signedUrl, '_blank');
+      }
+    } catch (err) {
+      console.error("Error generating signed URL:", err);
+      showToast("Gagal membuka file karya. Pastikan akses Anda valid.", "error");
+    }
+  };
+
   if (loading) return <div className="p-8 text-center">Memuat detail riwayat...</div>;
 
   return (
@@ -114,7 +132,7 @@ export default function HistoryDetailPage() {
           competitionType={headerInfo.compType}
           scores={scores}
           ranks={ranks}
-          onOpenFile={() => { }}
+          onOpenFile={handleOpenFile}
           startIndex={startIndex}
         />
 

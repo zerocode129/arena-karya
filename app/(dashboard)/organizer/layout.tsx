@@ -116,6 +116,23 @@ export default function OrganizerLayout({
                         }
                     }
                 }
+
+                // Jalur detail stage
+                if (segment === "stage" && currentSegments[i + 1]) {
+                    const stageId = currentSegments[i + 1];
+                    if (!isNaN(Number(stageId)) && !breadcrumbNames[stageId]) {
+                        const { data, error } = await supabase
+                            .from("stages")
+                            .select("stage_name")
+                            .eq("stage_id", stageId)
+                            .single();
+
+                        if (data && !error) {
+                            updates[stageId] = "Babak " + data.stage_name;
+                            hasNewId = true;
+                        }
+                    }
+                }
             }
 
             if (hasNewId) {
@@ -139,6 +156,7 @@ export default function OrganizerLayout({
     const segments = pathname.split("/").filter(Boolean);
     const breadcrumbs = segments
         .slice(2)
+        .filter(path => !["competition", "stage"].includes(path))
         .map((path) => {
             // Jika segmen ada di state (sudah difetch namanya)
             if (breadcrumbNames[path]) {
@@ -148,6 +166,14 @@ export default function OrganizerLayout({
             // Jika segmen adalah ANGKA (ID) dan belum ada di state
             if (/^\d+$/.test(path)) {
                 return { name: "", isLoading: true };
+            }
+
+            if (path === "qualification") {
+                return { name: "Kualifikasi", isLoading: false };
+            }
+
+            if (path === "awards") {
+                return { name: "Penghargaan", isLoading: false };
             }
 
             return {
