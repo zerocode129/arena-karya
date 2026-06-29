@@ -13,6 +13,7 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
   onItemsPerPageChange: (items: number) => void;
   itemName?: string;
+  itemsPerPageOptions?: number[];
 }
 
 export default function Pagination({
@@ -24,7 +25,8 @@ export default function Pagination({
   endIndex,
   onPageChange,
   onItemsPerPageChange,
-  itemName = 'item'
+  itemName = 'item',
+  itemsPerPageOptions = [5, 10, 20, 50]
 }: PaginationProps) {
   return (
     <div className="flex flex-col md:flex-row items-center justify-between gap-6 mt-8 py-4 w-full">
@@ -43,7 +45,7 @@ export default function Pagination({
               value={itemsPerPage}
               onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
             >
-              {[5, 10, 20, 50].map((val) => (
+              {itemsPerPageOptions.map((val) => (
                 <option key={val} value={val}>{val}</option>
               ))}
             </select>

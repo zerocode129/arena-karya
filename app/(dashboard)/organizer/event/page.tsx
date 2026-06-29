@@ -27,7 +27,7 @@ export default function OrganizerEventPage() {
 
   // State Pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(5);
+  const [itemsPerPage, setItemsPerPage] = useState(4);
 
   // State Toast
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
@@ -213,7 +213,7 @@ export default function OrganizerEventPage() {
       </div>
 
       {/* --- STATISTIK & TOMBOL BUAT EVENT --- */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 px-2">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div className="flex flex-wrap items-center gap-3">
 
           {/* Card Total Event */}
@@ -290,6 +290,7 @@ export default function OrganizerEventPage() {
           endIndex={endIndex}
           onPageChange={setCurrentPage}
           onItemsPerPageChange={setItemsPerPage}
+          itemsPerPageOptions={[4, 8, 12, 16, 20, 24]}
           itemName="Event"
         />
       )}

@@ -61,7 +61,7 @@ function VerificationContent() {
   const [toast, setToast] = useState({ show: false, type: "success", message: "" });
 
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   const showToast = (message: string, type: "success" | "error" | "warning" = "success") => {
     setToast({ show: true, type, message });
@@ -290,7 +290,7 @@ function VerificationContent() {
         }
       />
 
-      <div className="grid grid-cols-4 gap-4 mb-6 mx-6">
+      <div className="grid grid-cols-4 gap-4 mb-6">
         <div className="bg-white rounded-xl border border-[#ECECEC] p-5">
           <p className="text-sm text-[#777777]">Total Peserta</p>
           <h2 className="text-3xl font-bold mt-2 text-[#2A2A2A]">{totalMembers}</h2>
@@ -309,7 +309,7 @@ function VerificationContent() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[1.6fr_1fr] gap-6 mx-6 pb-6">
+      <div className="grid grid-cols-[1.6fr_1fr] gap-6 pb-6">
         <div className="bg-white border border-[#ECECEC] rounded-xl overflow-hidden min-h-[500px]">
           <div className="grid grid-cols-[50px_1.5fr_1.8fr_1fr_1fr] px-5 py-4 border-b border-[#ECECEC] bg-[#FAFAFA]">
             <div className="text-sm font-medium text-[#777777]">No</div>
