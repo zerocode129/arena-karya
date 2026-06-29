@@ -4,16 +4,17 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import ConfirmPopup from '@/components/ui/ConfirmPopup';
-import PaymentModal from './PaymentModal';
 import Toast from '@/components/ui/Toast';
 import { Trophy, Flag, FileUp, Headphones, ArrowLeft } from 'lucide-react';
 
+import { useEventForm } from '../EventFormContext';
+
 export default function OrganizerSelectPackagePage() {
   const router = useRouter();
+  const { formData, setFormData } = useEventForm();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isProcessingPay, setIsProcessingPay] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [selectedPackage, setSelectedPackage] = useState<{ id: string; name: string; price: number } | null>(null);
 
   // State dinamis untuk menampung data dari Supabase
   const [packagesList, setPackagesList] = useState<any[]>([]);
@@ -37,7 +38,7 @@ export default function OrganizerSelectPackagePage() {
         const { data: dbPackages, error: pkgError } = await supabase
           .from('packages')
           .select('*')
-          .order('package_id', { ascending: true }); // Urutkan dari ID terkecil
+          .order('package_id', { ascending: true });
 
         if (pkgError) throw pkgError;
 
@@ -66,7 +67,8 @@ export default function OrganizerSelectPackagePage() {
               desc: dbPkg.description || `Pilihan paket ${dbPkg.package_name}`,
               price: Number(dbPkg.price), // Pastikan formatnya angka
               features: features,
-              isIdeal: dbPkg.package_name.toLowerCase() === 'karya' // Hardcode penanda banner biru
+              isIdeal: dbPkg.package_name.toLowerCase() === 'karya', // Hardcode penanda banner biru
+              isActive: dbPkg.is_active
             };
           });
           setPackagesList(formattedPackages);
@@ -83,12 +85,13 @@ export default function OrganizerSelectPackagePage() {
             .single();
 
           if (organizer && !orgError) {
-            // Gunakan organizer_id untuk mencari payment yang sudah 'verified'
+            // Gunakan organizer_id untuk mencari payment yang valid dan belum digunakan
             const { data: payments, error: payError } = await supabase
               .from('package_payments')
               .select('package_id')
               .eq('organizer_id', organizer.organizer_id)
-              .eq('status', 'verified'); // Filter status
+              .in('status', ['success', 'verified'])
+              .eq('is_used', false);
 
             if (!payError && payments) {
               const counts: Record<string, number> = {};
@@ -112,18 +115,95 @@ export default function OrganizerSelectPackagePage() {
     fetchDatabase();
   }, []);
 
-  const handleUsePackage = () => {
+  const handleUsePackage = (pkg: { id: string; name: string }) => {
+    setFormData({
+      ...formData,
+      package_id: parseInt(pkg.id),
+      packageName: pkg.name,
+      package_payment_id: 0, // Reset so detail page will pick an available payment_id for this package
+    });
     router.push('/organizer/event/create/detail');
   };
 
-  const handleOpenPayment = (pkg: { id: string; name: string; price: number }) => {
-    setSelectedPackage(pkg);
-    setIsModalOpen(true);
-  };
+  const handleBuyMidtrans = async (pkg: { id: string; name: string; price: number }) => {
+    if (isProcessingPay) return;
+    setIsProcessingPay(true);
 
-  const handlePaymentUploaded = () => {
-    setIsModalOpen(false);
-    showToastMsg("Bukti pembayaran berhasil diunggah! Mohon tunggu verifikasi admin.", "success");
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Silakan login terlebih dahulu.");
+
+      const { data: orgData, error: orgError } = await supabase
+        .from('organizers')
+        .select('organizer_id')
+        .eq('profile_id', user.id)
+        .single();
+
+      if (orgError || !orgData) throw new Error("Data organizer tidak ditemukan.");
+
+      const orderId = `PKG-${user.id.substring(0, 8).toUpperCase()}-${Date.now()}`;
+      const amount = Math.round(pkg.price);
+
+      const { error: insertError } = await supabase
+        .from('package_payments')
+        .insert({
+          order_id: orderId,
+          organizer_id: orgData.organizer_id,
+          package_id: parseInt(pkg.id),
+          amount: amount,
+          status: 'pending',
+          is_used: false
+        });
+
+      if (insertError) throw insertError;
+
+      const { data: profile } = await supabase
+        .from('public_profiles')
+        .select('username')
+        .eq('id', user.id)
+        .single();
+      const username = profile?.username || "Penyelenggara";
+
+      const res = await fetch("/api/midtrans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: orderId,
+          gross_amount: amount,
+          first_name: username
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.token) throw new Error("Gagal mendapatkan token");
+
+      // @ts-ignore
+      window.snap.pay(data.token, {
+        onSuccess: async function () {
+          await supabase
+            .from('package_payments')
+            .update({ status: 'success' })
+            .eq('order_id', orderId);
+
+          showToastMsg("Pembayaran berhasil! Paket ditambahkan ke kuota Anda.", "success");
+          setTimeout(() => window.location.reload(), 1500);
+        },
+        onPending: function () {
+          showToastMsg("Menunggu pembayaran Anda diselesaikan.", "warning");
+        },
+        onError: function () {
+          showToastMsg("Pembayaran gagal.", "error");
+        },
+        onClose: function () {
+          showToastMsg("Popup ditutup sebelum pembayaran selesai.", "warning");
+        }
+      });
+
+    } catch (error: any) {
+      showToastMsg(`Gagal: ${error.message}`, "error");
+    } finally {
+      setIsProcessingPay(false);
+    }
   };
 
   if (isLoading) {
@@ -147,7 +227,11 @@ export default function OrganizerSelectPackagePage() {
             
             {/* Lencana Kuota (UI Diperbarui) */}
             <div className="flex gap-3 mt-6 md:mt-0 overflow-x-auto pb-2 md:pb-0 w-full md:w-auto">
-              {packagesList.map((pkg) => (
+              {packagesList.map((pkg) => {
+                const hasQuota = (ownedCount[pkg.id] || 0) > 0;
+                if (!pkg.isActive && !hasQuota) return null;
+
+                return (
                 <div key={`badge-${pkg.id}`} className="bg-blue-50 border border-blue-100/50 rounded-2xl px-5 py-3 flex flex-col items-center justify-center min-w-[110px] transition-all hover:bg-blue-50">
                   <span className="text-[11px] text-primary font-bold mb-1 uppercase tracking-wider">{pkg.name}</span>
                   <span className="text-3xl font-black text-primary leading-none">
@@ -155,7 +239,7 @@ export default function OrganizerSelectPackagePage() {
                   </span>
                   <span className="text-[10px] text-blue-400 mt-1 font-medium">Tersedia</span>
                 </div>
-              ))}
+              )})}
             </div>
           </div>
 
@@ -163,6 +247,8 @@ export default function OrganizerSelectPackagePage() {
             {packagesList.map((pkg) => {
               const hasQuota = (ownedCount[pkg.id] || 0) > 0;
               const isIdeal = pkg.isIdeal;
+
+              if (!pkg.isActive && !hasQuota) return null;
 
               return (
                 <div 
@@ -205,28 +291,30 @@ export default function OrganizerSelectPackagePage() {
 
                   <div className="mt-auto pt-6 border-t border-gray-50">
                     {hasQuota ? (
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className={`grid ${pkg.isActive ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
                         <button 
-                          onClick={handleUsePackage} 
+                          onClick={() => handleUsePackage(pkg)}
                           className="bg-gradient-to-r from-[#1E62FF] to-blue-700 text-white rounded-xl py-3.5 text-[14px] font-bold hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 active:scale-95"
                         >
                           Gunakan
                         </button>
-                        <button 
-                          onClick={() => handleOpenPayment(pkg)} 
-                          className="bg-white text-[#1E62FF] border border-[#1E62FF] rounded-xl py-3.5 text-[14px] font-bold hover:bg-blue-50 transition-colors active:scale-95"
-                        >
-                          Beli Lagi
-                        </button>
+                        {pkg.isActive && (
+                          <button 
+                            onClick={() => handleBuyMidtrans(pkg)} 
+                            className="bg-white text-[#1E62FF] border border-[#1E62FF] rounded-xl py-3.5 text-[14px] font-bold hover:bg-blue-50 transition-colors active:scale-95"
+                          >
+                            Beli Lagi
+                          </button>
+                        )}
                       </div>
-                    ) : (
+                    ) : pkg.isActive ? (
                       <button 
-                        onClick={() => handleOpenPayment(pkg)} 
+                        onClick={() => handleBuyMidtrans(pkg)} 
                         className="w-full bg-gray-900 text-white rounded-xl py-4 text-[15px] font-bold hover:bg-[#1E62FF] hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 active:scale-95"
                       >
                         Beli Paket
                       </button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );
@@ -234,13 +322,7 @@ export default function OrganizerSelectPackagePage() {
           </div>
         </div>
 
-        <PaymentModal 
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
-          packageData={selectedPackage}
-          onUploadSuccess={handlePaymentUploaded}
-          onError={(msg) => showToastMsg(msg, "error")}
-        />
+
 
         <Toast show={toast.show} message={toast.message} type={toast.type} />
 

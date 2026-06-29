@@ -21,8 +21,8 @@ export default function OrganizerCreateEventDetailPage() {
   const router = useRouter();
   const { formData, setFormData } = useEventForm();
 
-  // State Manajemen Data & UI
   const [packages, setPackages] = useState<PackageData[]>([]);
+  const [ownedCounts, setOwnedCounts] = useState<Record<number, number>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("error");
@@ -54,7 +54,8 @@ export default function OrganizerCreateEventDetailPage() {
           .from("package_payments")
           .select(`payment_id, package_id, status, packages (package_name, max_competitions)`)
           .eq("organizer_id", orgData.organizer_id)
-          .eq("status", "verified");
+          .in("status", ["success", "verified"])
+          .eq("is_used", false);
 
         if (error) throw error;
 
@@ -65,13 +66,22 @@ export default function OrganizerCreateEventDetailPage() {
 
           setPackages(uniquePackages);
 
-          if (!formData.package_payment_id) {
-            const defaultPkg = uniquePackages[0];
+          const counts: Record<number, number> = {};
+          data.forEach(p => {
+             counts[p.package_id] = (counts[p.package_id] || 0) + 1;
+          });
+          setOwnedCounts(counts);
+
+          // Jika belum ada paket yang terpilih atau payment_id invalid, assign yg sesuai
+          if (!formData.package_payment_id || (formData.package_id && data.some(p => p.package_id === formData.package_id && p.payment_id !== formData.package_payment_id))) {
+            const targetPkgId = formData.package_id || uniquePackages[0].package_id;
+            const pkgToUse = data.find(p => p.package_id === targetPkgId) || uniquePackages[0];
+            
             setFormData({
               ...formData,
-              package_payment_id: defaultPkg.payment_id,
-              package_id: defaultPkg.package_id,
-              packageName: defaultPkg.packages?.package_name || "MAHAKARYA",
+              package_payment_id: pkgToUse.payment_id,
+              package_id: pkgToUse.package_id,
+              packageName: (pkgToUse.packages as any)?.package_name || "MAHAKARYA",
             });
           }
         }
@@ -173,7 +183,7 @@ export default function OrganizerCreateEventDetailPage() {
 
         <div className="relative z-10 bg-white rounded-md px-6 py-2 min-w-[120px] flex flex-col items-center justify-center shadow-sm">
           <span className="text-primary text-[12px] font-normal mb-0.5">Paket Tersisa</span>
-          <span className="text-primary text-[24px] font-bold leading-none">1</span>
+          <span className="text-primary text-[24px] font-bold leading-none">{ownedCounts[formData.package_id || 0] || 0}</span>
         </div>
       </div>
 

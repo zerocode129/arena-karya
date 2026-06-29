@@ -46,11 +46,14 @@ export default function EventCard({ event }: { event: any }) {
         <div className="mb-1 flex items-center gap-2">
           <span className="text-xs text-gray-600">Status :</span>
           <span className={`text-xs px-3 py-1 rounded-lg font-semibold ${
-            event.status === 'active' 
-              ? 'bg-green-100 text-green-500' 
-              : 'bg-amber-100 text-amber-500'
+            event.status === 'active' ? 'bg-green-100 text-green-500' : 
+            event.status === 'cancelled' ? 'bg-red-100 text-red-500' : 
+            event.status === 'end' ? 'bg-gray-100 text-gray-500' : 
+            'bg-amber-100 text-amber-500'
           }`}>
-            {event.status === 'active' ? 'Aktif' : 'Draft'}
+            {event.status === 'active' ? 'Aktif' : 
+             event.status === 'cancelled' ? 'Dibatalkan' : 
+             event.status === 'end' ? 'Berakhir' : 'Draft'}
           </span>
         </div>
 

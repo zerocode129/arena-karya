@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import DashboardBannerHeader from "@/components/ui/DashboardBannerHeader";
-import { CalendarDays, PlayCircle, FileText, CheckCircle, Filter } from "lucide-react";
+import { CalendarDays, PlayCircle, FileText, CheckCircle, XCircle, Filter } from "lucide-react";
 import EventCard from "@/components/competition/organizer/OrganizerEventCard";
 import Pagination from '@/components/ui/Pagination';
 import FilterDropdown from '@/components/ui/FilterDropdown';
@@ -16,7 +16,7 @@ export default function OrganizerEventPage() {
 
   // State Data
   const [allEvents, setAllEvents] = useState<any[]>([]);
-  const [stats, setStats] = useState({ totalEvent: 0, activeEvent: 0, draftEvent: 0, endEvent: 0 });
+  const [stats, setStats] = useState({ totalEvent: 0, activeEvent: 0, draftEvent: 0, endEvent: 0, cancelledEvent: 0 });
   const [isLoading, setIsLoading] = useState(true);
 
   // State Filter & Pencarian
@@ -91,6 +91,7 @@ export default function OrganizerEventPage() {
           activeEvent: safeEvents.filter((e) => e.status === "active").length,
           draftEvent: safeEvents.filter((e) => e.status === "draft").length,
           endEvent: safeEvents.filter((e) => e.status === "end").length,
+          cancelledEvent: safeEvents.filter((e) => e.status === "cancelled").length,
         });
 
       } catch (error) {
@@ -193,6 +194,7 @@ export default function OrganizerEventPage() {
                   { label: "Aktif", value: "active" },
                   { label: "Draft", value: "draft" },
                   { label: "Berakhir", value: "end" },
+                  { label: "Dibatalkan", value: "cancelled" },
                 ]}
               />
 
@@ -236,9 +238,16 @@ export default function OrganizerEventPage() {
 
           {/* Card Event Selesai */}
           <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-padded-white">
-            <CheckCircle className="h-4 w-4 text-purple-500" />
+            <CheckCircle className="h-4 w-4 text-gray-500" />
             <span className="text-lg font-bold text-gray-800">{stats.endEvent}</span>
             <span className="text-xs font-medium text-gray-500">Event Selesai</span>
+          </div>
+
+          {/* Card Event Dibatalkan */}
+          <div className="flex items-center gap-2.5 bg-white px-4 py-2.5 rounded-xl border border-padded-white">
+            <XCircle className="h-4 w-4 text-red-500" />
+            <span className="text-lg font-bold text-gray-800">{stats.cancelledEvent}</span>
+            <span className="text-xs font-medium text-gray-500">Dibatalkan</span>
           </div>
 
         </div>

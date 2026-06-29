@@ -41,6 +41,7 @@ export default function OrganizerCreateEventPreviewPage() {
   };
 
   const handleFinalSubmit = async () => {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setShowConfirm(false);
 
@@ -101,7 +102,10 @@ export default function OrganizerCreateEventPreviewPage() {
 
       const { error: updatePaymentErr } = await supabase
         .from("package_payments")
-        .update({ status: "used" })
+        .update({ 
+          is_used: true,
+          used_at: new Date().toISOString()
+        })
         .eq("payment_id", formData.package_payment_id);
 
       if (updatePaymentErr) throw new Error(`Gagal mengonfirmasi penggunaan paket: ${updatePaymentErr.message}`);
