@@ -157,6 +157,17 @@ export default function OrganizerSelectPackagePage() {
 
       if (insertError) throw insertError;
 
+      if (amount === 0) {
+        await supabase
+          .from('package_payments')
+          .update({ status: 'success' })
+          .eq('order_id', orderId);
+
+        showToastMsg("Pembayaran berhasil! Paket ditambahkan ke kuota Anda.", "success");
+        setTimeout(() => window.location.reload(), 1500);
+        return;
+      }
+
       const { data: profile } = await supabase
         .from('public_profiles')
         .select('username')

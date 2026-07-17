@@ -52,12 +52,12 @@ export default function QualificationTable({
                     content={
                       <div className="flex items-center gap-3 text-left p-1">
                         <img 
-                          src={getProfileImageUrl(judge.judges?.profiles?.profile_image, "judges")} 
+                          src={getProfileImageUrl(judge.judges?.public_profiles?.profile_image, "judges")} 
                           alt="Profil Juri" 
                           className="w-10 h-10 rounded-full object-cover bg-gray-800"
                         />
                         <div>
-                          <p className="font-bold text-white">{judge.judges?.profiles?.username || "Nama Juri"}</p>
+                          <p className="font-bold text-white">{judge.judges?.public_profiles?.username || "Nama Juri"}</p>
                           <p className="text-xs text-gray-300">{judge.judges?.institution || "Instansi"}</p>
                         </div>
                       </div>

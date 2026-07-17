@@ -74,7 +74,7 @@ export default function QualificationPage() {
           .from("judge_assignments")
           .select(`
             judge_id,
-            judges ( institution, profiles ( username, profile_image ) )
+            judges ( institution, public_profiles ( username, profile_image ) )
           `)
           .eq("stage_id", stageId)
           .eq("status", "active")
@@ -92,27 +92,24 @@ export default function QualificationPage() {
           setAwardCategories(awardData || []);
         }
 
-        // Fetch Stage Participants + Entries + Submissions + Evaluations
-        const { data: participants } = await supabase
-          .from("stage_participants")
+        // Fetch Entries + Stage Participants + Submissions + Evaluations
+        const { data: entriesData } = await supabase
+          .from("entries")
           .select(`
-            stage_participant_id,
-            qualification_status,
-            entries (
-              entry_id,
-              entry_name,
-              entry_type,
-              entry_members (
-                member_id,
-                participants ( public_profiles ( username ) )
-              ),
-              submissions (
-                submission_id, file_url, link_url,
-                evaluations ( criteria_id, judge_id, score )
-              )
+            entry_id,
+            entry_name,
+            entry_type,
+            stage_participants ( stage_participant_id, qualification_status, stage_id ),
+            entry_members (
+              member_id,
+              participants ( public_profiles ( username ) )
+            ),
+            submissions (
+              submission_id, file_url, link_url, stage_id,
+              evaluations ( criteria_id, judge_id, score )
             )
           `)
-          .eq("stage_id", stageId);
+          .eq("competition_id", competitionId);
 
         const { data: criteriaData } = await supabase
           .from("evaluation_criteria")
@@ -123,10 +120,15 @@ export default function QualificationPage() {
         // --- MENGOLAH DATA MATEMATIKA ---
         let processedRows: any[] = [];
 
-        participants?.forEach((p: any) => {
-          const entriesArr: any = p.entries;
-          const entry = Array.isArray(entriesArr) ? entriesArr[0] : entriesArr;
-          const submissions = entry?.submissions || [];
+        entriesData?.forEach((entry: any) => {
+          const sp = entry.stage_participants?.find((s: any) => String(s.stage_id) === String(stageId));
+          const stageSubmissions = entry.submissions?.filter((s: any) => String(s.stage_id) === String(stageId)) || [];
+
+          if (!sp && stageSubmissions.length === 0) {
+             return;
+          }
+
+          const submissions = stageSubmissions;
           
           // Gabungkan evaluasi dan cari submission yang dievaluasi
           const validEvals: any[] = [];
@@ -146,24 +148,12 @@ export default function QualificationPage() {
              }
           });
 
-          // Dapatkan file & link terbaru sebagai fallback jika tidak ada yang dievaluasi
-          let latestFileUrl = null;
-          let latestLinkUrl = null;
+          // Urutkan submission dari yang terbaru (submission_id terbesar)
+          const sortedSubmissions = [...submissions].sort((a: any, b: any) => b.submission_id - a.submission_id);
           
-          if (evaluatedSubmission) {
-            latestFileUrl = evaluatedSubmission.file_url;
-            latestLinkUrl = evaluatedSubmission.link_url;
-          }
-          
-          // Jika masih kosong, cari submission terbaru yang benar-benar memiliki file/link
-          if (!latestFileUrl) {
-            const fileSubs = [...submissions].filter(s => s.file_url).sort((a: any, b: any) => b.submission_id - a.submission_id);
-            latestFileUrl = fileSubs.length > 0 ? fileSubs[0].file_url : null;
-          }
-          if (!latestLinkUrl) {
-            const linkSubs = [...submissions].filter(s => s.link_url).sort((a: any, b: any) => b.submission_id - a.submission_id);
-            latestLinkUrl = linkSubs.length > 0 ? linkSubs[0].link_url : null;
-          }
+          // Dapatkan file & link terbaru yang benar-benar ada isinya
+          const latestFileUrl = sortedSubmissions.find(s => s.file_url)?.file_url || null;
+          const latestLinkUrl = sortedSubmissions.find(s => s.link_url)?.link_url || null;
 
           // Kalkulasi rata-rata per juri
           const judgeScores: Record<number, number> = {};
@@ -193,17 +183,17 @@ export default function QualificationPage() {
           const finalScore = judgesCount > 0 ? (totalScoreAllJudges / judgesCount) : 0;
 
           processedRows.push({
-            participantId: p.stage_participant_id,
-            entryId: entry?.entry_id,
-            entryName: entry?.entry_name || "Tanpa Nama",
-            entryType: entry?.entry_type,
-            members: entry?.entry_members || [],
+            participantId: entry.entry_id, // Using entry_id as the unique key
+            entryId: entry.entry_id,
+            entryName: entry.entry_name || "Tanpa Nama",
+            entryType: entry.entry_type,
+            members: entry.entry_members || [],
             fileUrl: latestFileUrl,
             linkUrl: latestLinkUrl,
             judgeScores,
             finalScore,
             rank: 0,
-            dbStatus: p.qualification_status
+            dbStatus: sp?.qualification_status || 'pending'
           });
         });
 
@@ -337,13 +327,14 @@ export default function QualificationPage() {
         const isQualified = isFinal ? !!selectedAwards[row.participantId] : selectedQualifications[row.participantId];
         return supabase
           .from("stage_participants")
-          .update({
+          .upsert({
+            stage_id: stageId,
+            entry_id: row.entryId,
             qualification_status: isQualified ? 'qualified' : 'eliminated',
             final_score: row.finalScore,
             rank_position: row.rank,
             decided_by: competition?.events?.organizer_id
-          })
-          .eq("stage_participant_id", row.participantId);
+          }, { onConflict: 'stage_id, entry_id' });
       });
 
       await Promise.all(updatePromises);

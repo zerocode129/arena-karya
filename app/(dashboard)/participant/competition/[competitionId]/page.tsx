@@ -344,6 +344,17 @@ export default function ParticipantCompetitionDetailPage() {
         if (insertError) throw insertError;
       }
 
+      if (amount === 0) {
+        await supabase
+          .from('entry_payments')
+          .update({ status: 'verified', proof_image: 'FREE' })
+          .eq('order_id', orderId);
+
+        showToast("Pendaftaran gratis berhasil diverifikasi!", "success");
+        fetchDetailLomba();
+        return;
+      }
+
       // Token Midtrans (Kirim username profil)
       const myProfile = members.find((m: any) => m.participants?.profile_id === currentUserId);
       const username = myProfile?.participants?.profiles?.username || "Peserta";
