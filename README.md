@@ -1,12 +1,20 @@
 # Arena Karya 🎨
 
-Project web berbasis **Next.js** untuk platform Arena Karya.
+**Arena Karya** is a web-based platform developed to facilitate the organization and management of creative competitions and events.
 
----
+Built with modern web technologies, the platform provides dedicated interfaces and functionality for different user roles, including administrators, organizers, judges, and participants.
 
-## 🚀 Cara Menjalankan Project
+## 🚀 Getting Started
 
-Ikuti langkah berikut setelah clone repository ini:
+Follow these steps to run the project locally.
+
+### Prerequisites
+
+Make sure you have installed:
+
+- [Node.js](https://nodejs.org/) (LTS recommended)
+- npm (included with Node.js)
+- Git
 
 ### 1. Clone Repository
 
@@ -21,76 +29,120 @@ cd arena-karya
 npm install
 ```
 
-> ⚠️ Penting: Folder `node_modules` tidak ikut ke Git, jadi wajib install dulu.
+> **Note:** The `node_modules` directory is excluded from Git. Dependencies must be installed before running the application.
 
-### 3. Jalankan Development Server
+### 3. Configure Environment Variables
+
+Create a `.env.local` file in the root directory and configure the required environment variables.
+
+Refer to the project's configuration or contact the project maintainers for the required credentials.
+
+Do not commit sensitive credentials or API keys to the repository.
+
+### 4. Run Development Server
 
 ```bash
 npm run dev
 ```
 
-Buka di browser:
-
-```
-http://localhost:3000
-```
-
----
-
-## 🧠 Catatan Penting
-
-* Jika muncul error:
-
-  ```
-  next: not found
-  ```
-
-  artinya dependencies belum di-install. Jalankan:
-
-  ```bash
-  npm install
-  ```
-
-* Jika masih error, coba:
-
-  ```bash
-  rm -rf node_modules package-lock.json
-  npm install
-  ```
-
----
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## ⚙️ Tech Stack
 
-* Next.js
-* React
-* TypeScript
+The project uses the following technologies and services:
 
----
+- **Next.js** — React framework for building the web application.
+- **React** — Component-based user interface library.
+- **TypeScript** — Static typing for more maintainable code.
+- **Tailwind CSS** — Utility-first CSS framework.
+- **Supabase** — Backend services, authentication, and PostgreSQL database.
+- **Brevo** — Email delivery service for account verification.
+- **Midtrans** — Payment gateway integration (Sandbox environment).
 
-## 📁 Struktur Project
+## 👥 User Roles
 
+Arena Karya supports multiple user roles with different responsibilities:
+
+| Role | Description |
+|---|---|
+| Administrator | Manages platform operations and overall data. |
+| Organizer | Manages competitions and event information. |
+| Judge | Evaluates and scores participant submissions. |
+| Participant | Registers and participates in competitions. |
+
+## 📁 Project Structure
+
+```text
+arena-karya/
+├── app/                # Application routes and pages
+├── components/         # Reusable UI components
+├── public/             # Static assets
+├── lib/                # Utilities and service configurations
+├── hooks/              # Custom React hooks
+├── types/              # TypeScript type definitions
+├── .env.local          # Local environment variables
+├── package.json        # Dependencies and scripts
+└── README.md
 ```
-app/
- ├── layout.tsx
- ├── page.tsx
- └── globals.css
+
+*The directory structure may vary depending on the current implementation.*
+
+## 🛠️ Troubleshooting
+
+### `next: not found`
+
+This error usually indicates that project dependencies have not been installed.
+
+Run:
+
+```bash
+npm install
 ```
 
----
+### Dependency Installation Issues
 
-## 👨‍💻 Developer
+If dependency installation fails or the existing `node_modules` directory becomes corrupted, try reinstalling dependencies:
 
-* Your Name
+```bash
+rm -rf node_modules
+npm install
+```
 
----
+On Windows PowerShell:
 
-## 📌 Notes
+```powershell
+Remove-Item -Recurse -Force node_modules
+npm install
+```
 
-Project ini dibuat menggunakan:
+## 📦 Production Build
+
+To generate a production build:
+
+```bash
+npm run build
+```
+
+To run the production server:
+
+```bash
+npm run start
+```
+
+## 👨‍💻 Development
+
+This project was initialized using:
 
 ```bash
 npx create-next-app
 ```
 
+Further development and maintenance are carried out collaboratively.
+
+## 📄 License
+
+This project is developed for educational and project-based learning purposes.
+
 ---
+
+**Arena Karya** — A Platform for Creative Competitions.
