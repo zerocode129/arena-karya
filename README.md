@@ -129,15 +129,87 @@ To run the production server:
 npm run start
 ```
 
-## 👨‍💻 Development
+## 👨‍💻 Development Team
+### Frontend Development
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/hasenars">
+        <img src="https://github.com/hasenars.png" width="100px;" alt="Hasna Ramadhani Salim"/>
+        <br />
+        <sub><b>Hasna Ramadhani Salim</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/Novianast">
+        <img src="https://github.com/Novianast.png" width="100px;" alt="Novia Nastiti Aulianisa"/>
+        <br />
+        <sub><b>Novia Nastiti Aulianisa</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/halimaelfath">
+        <img src="https://github.com/halimaelfath.png" width="100px;" alt="Siti Halimatun Nisak"/>
+        <br />
+        <sub><b>Siti Halimatun Nisak</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/labib-coder">
+        <img src="https://github.com/labib-coder.png" width="100px;" alt="Muhammad Ihsanul Labib"/>
+        <br />
+        <sub><b>Muhammad Ihsanul Labib</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/zidnnnp27">
+        <img src="https://github.com/zidnnnp27.png" width="100px;" alt="Zidane Putra Buana"/>
+        <br />
+        <sub><b>Zidane Putra Buana</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
 
-This project was initialized using:
+### Backend Development
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/yosanosora">
+        <img src="https://github.com/yosanosora.png" width="100px;" alt="Yosan"/>
+        <br />
+        <sub><b>Yosan</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/Hans3381">
+        <img src="https://github.com/Hans3381.png" width="100px;" alt="Raihan"/>
+        <br />
+        <sub><b>Raihan</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/auliaradz">
+        <img src="https://github.com/auliaradz.png" width="100px;" alt="Aulia Radzaky Aria"/>
+        <br />
+        <sub><b>Aulia Radzaky Aria</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
 
-```bash
-npx create-next-app
-```
-
-Further development and maintenance are carried out collaboratively.
+### UI/UX Design
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/AlifHakimGP">
+        <img src="https://github.com/AlifHakimGP.png" width="100px;" alt="Alif Hakim Ghifari Pramudianto"/>
+        <br />
+        <sub><b>Alif Hakim Ghifari Pramudianto</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
 
 ## 📄 License
 
