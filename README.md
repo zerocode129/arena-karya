@@ -178,14 +178,14 @@ npm run start
       <a href="https://github.com/yosanosora">
         <img src="https://github.com/yosanosora.png" width="100px;" alt="Yosan"/>
         <br />
-        <sub><b>Yosan</b></sub>
+        <sub><b>Yosan Sonjaya</b></sub>
       </a>
     </td>
     <td align="center">
       <a href="https://github.com/Hans3381">
         <img src="https://github.com/Hans3381.png" width="100px;" alt="Raihan"/>
         <br />
-        <sub><b>Raihan</b></sub>
+        <sub><b>Raihan Ata Putra</b></sub>
       </a>
     </td>
     <td align="center">
